@@ -29,14 +29,16 @@ const App = () => {
 
   useEffect(() => onSignedOut(() => void refetch()), [refetch]);
   useEffect(() => void SystemUI.setBackgroundColorAsync(colors.page), [colors.page]);
-  useEffect(() => {
-    if (!isPending) void SplashScreen.hideAsync();
-  }, [isPending]);
-
   // The session is checked again whenever the app comes back to the front. Only the first check
   // may hold the screens back, or a half-finished form would be lost.
   const [checked, setChecked] = useState(false);
   if (!checked && (session || (!isPending && !error))) setChecked(true);
+
+  // A session remembered from last time opens the app without waiting for the network.
+  const ready = checked || !isPending;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
   const signedIn = Boolean(session);
   if (!checked) {
