@@ -1,0 +1,20 @@
+# What Vercel doesn't need. The command line tool uploads everything that isn't listed here, even
+# files that git ignores. Settings reach Vercel through "npm run vercel:env" and nothing else.
+.env
+.env.*
+.localdb
+.claude
+.git
+node_modules
+dist
+docs
+mobile
+scripts
+server/tests
+*.log
+*.pem
+*.key
+*.jks
+*.keystore
+credentials.json
+google-services.json
