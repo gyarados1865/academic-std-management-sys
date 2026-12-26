@@ -74,6 +74,7 @@ try {
         email,
         name: email.split("@")[0],
         role: env.ADMIN_EMAILS.includes(email) ? "admin" : "teacher",
+        approval: "APPROVED",
       },
     });
 

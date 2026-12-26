@@ -9,6 +9,7 @@ import { env } from "../config/env.js";
 import { logActivity } from "./activity.js";
 import { inBackground } from "./background.js";
 import { sendEmail } from "./email.js";
+import { accountWaiting, deleteOldNotifications } from "./notify.js";
 import prisma from "./prisma.js";
 import { clearThrottle, deleteExpiredThrottles, throttle } from "./throttle.js";
 
@@ -109,6 +110,7 @@ export const auth = betterAuth({
     additionalFields: {
       // input: false means nobody can set these through sign-up or their profile.
       role: { type: "string", input: false, defaultValue: "teacher" },
+      approval: { type: "string", input: false, defaultValue: "PENDING" },
       suspendedAt: { type: "date", input: false, required: false },
       minimumAttendance: {
         type: "number",
@@ -192,14 +194,19 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user, ctx) => ({
-          data: {
-            ...user,
-            name: cleanName(user.name),
-            image: null,
-            role: roleFor(user.email, ctx?.body?.portal),
-          },
-        }),
+        before: async (user, ctx) => {
+          const role = roleFor(user.email, ctx?.body?.portal);
+          return {
+            data: {
+              ...user,
+              name: cleanName(user.name),
+              image: null,
+              role,
+              // There may be nobody else to approve the first admin.
+              approval: role === "admin" ? "APPROVED" : "PENDING",
+            },
+          };
+        },
         after: async (user) => {
           await logActivity(user.id, "account.created");
         },
@@ -231,6 +238,13 @@ export const auth = betterAuth({
         after: async (session) => {
           await logActivity(session.userId, "signed.in");
           inBackground(deleteExpiredThrottles());
+          inBackground(deleteOldNotifications(session.userId));
+          // Every way of confirming an address ends here, so this is when an admin hears about it.
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { id: true, name: true, email: true, role: true, approval: true },
+          });
+          if (user?.approval === "PENDING") await accountWaiting(user);
         },
       },
     },

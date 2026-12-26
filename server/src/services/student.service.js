@@ -1,4 +1,5 @@
 import { conflict, invalid, notFound } from "../lib/errors.js";
+import { requestClosed, requestSent } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
 import { literal } from "./crud.service.js";
 import { getPhoto } from "./photo.service.js";
@@ -173,10 +174,14 @@ export const askToJoin = async (user, { subjectId, registrationNumber, gender })
     // They were in the class once and have left it since.
     update: { ...details, status: "PENDING", createdAt: new Date(), decidedAt: null },
   });
+  await requestSent(subject.ownerId, { subjectId, user });
   return { id };
 };
 
 export const withdrawRequest = async (user, id) => {
-  const { count } = await prisma.joinRequest.deleteMany({ where: { id, userId: user.id, status: "PENDING" } });
+  const where = { id, userId: user.id, status: "PENDING" };
+  const request = await prisma.joinRequest.findFirst({ where, select: { ownerId: true, subjectId: true } });
+  const { count } = await prisma.joinRequest.deleteMany({ where });
   if (!count) throw notFound("Request");
+  await requestClosed(request.ownerId, { subjectId: request.subjectId, userId: user.id });
 };

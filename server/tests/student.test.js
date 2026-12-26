@@ -40,17 +40,6 @@ describe("signing up", () => {
       expect(await roleOf(await signUp({ portal: wanted }))).toBe("teacher");
     }
   });
-
-  it("can be put right later, but not into an admin", async () => {
-    const { cookie } = await signUp();
-    await api("put", "/account/portal", cookie, { portal: "student" }).expect(200);
-    await api("get", "/student", cookie).expect(200);
-    await api("get", "/students", cookie).expect(403);
-    await api("put", "/account/portal", cookie, { portal: "admin" }).expect(400);
-    await api("put", "/account/portal", cookie, { portal: "teacher" }).expect(200);
-    await api("get", "/students", cookie).expect(200);
-    await api("put", "/account/portal", admin.cookie, { portal: "student" }).expect(400);
-  });
 });
 
 describe("a student account", () => {
@@ -199,7 +188,7 @@ it("shows admins how many people and records there are, and no names from inside
   expect(overview.people.student).toBeGreaterThan(2);
   expect(overview.people.admin).toBe(1);
   expect(overview.newest).toHaveLength(6);
-  expect(overview.attendances).toBeGreaterThan(1);
+  expect(overview.totals.attendances).toBeGreaterThan(1);
   expect(JSON.stringify(overview)).not.toContain("Ayesha Malik");
   await api("get", "/admin/overview", alice.cookie).expect(403);
 });

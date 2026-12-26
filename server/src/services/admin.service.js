@@ -11,6 +11,7 @@ const userFields = {
   email: true,
   emailVerified: true,
   role: true,
+  approval: true,
   suspendedAt: true,
   createdAt: true,
   _count: { select: { students: true, subjects: true, attendances: true, results: true } },
@@ -23,10 +24,13 @@ const present = ({ sessions, _count, ...user }) => ({
   records: _count,
 });
 
+/** Every account is in exactly one of these, checked from the top. */
 const statusWhere = {
-  active: { suspendedAt: null, emailVerified: true },
   suspended: { suspendedAt: { not: null } },
-  unconfirmed: { emailVerified: false },
+  disapproved: { suspendedAt: null, approval: "DISAPPROVED" },
+  unconfirmed: { suspendedAt: null, approval: { not: "DISAPPROVED" }, emailVerified: false },
+  waiting: { suspendedAt: null, approval: "PENDING", emailVerified: true },
+  active: { suspendedAt: null, approval: "APPROVED", emailVerified: true },
 };
 
 export const listUsers = async ({ page, limit, search, role, status, sortBy, sortOrder }) => {
@@ -81,19 +85,20 @@ const refuseSelf = (admin, id) => {
   }
 };
 
-export const updateUser = async (admin, id, { role, suspended }) => {
+export const updateUser = async (admin, id, { role, approval, suspended }) => {
   refuseSelf(admin, id);
-  await getUser(id);
+  const before = await getUser(id);
 
   await prisma.$transaction([
     prisma.user.update({
       where: { id },
-      data: { role, ...(suspended !== undefined && { suspendedAt: suspended ? new Date() : null }) },
+      // Making someone an admin says yes to the account as well.
+      data: { role, approval: approval ?? (role === "admin" ? "APPROVED" : undefined), ...(suspended !== undefined && { suspendedAt: suspended ? new Date() : null }) },
     }),
     ...(suspended ? [prisma.session.deleteMany({ where: { userId: id } })] : []),
   ]);
 
-  return getUser(id);
+  return { before, user: await getUser(id) };
 };
 
 export const signOutUser = async (admin, id) => {
@@ -109,28 +114,27 @@ export const deleteUser = async (admin, id) => {
   await prisma.user.delete({ where: { id } });
 };
 
+const accountFields = { id: true, name: true, email: true, role: true, approval: true, emailVerified: true, suspendedAt: true, createdAt: true };
+
 /** The front page of the admin portal: how many people, how much is kept, who is new. */
 export const getOverview = async () => {
   const week = new Date(Date.now() - 7 * DAY);
-  const [roles, [totals], newest] = await Promise.all([
-    prisma.user.groupBy({ by: ["role"], _count: true }),
+  const [roles, [totals], waiting, newest] = await Promise.all([
+    prisma.user.groupBy({ by: ["role"], where: statusWhere.active, _count: true }),
     prisma.$queryRaw`SELECT
       (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${week}) AS "newUsers",
       (SELECT count(DISTINCT "userId")::int FROM "Activity" WHERE "createdAt" >= ${week}) AS "activeUsers",
       (SELECT count(*)::int FROM "User" WHERE "suspendedAt" IS NOT NULL) AS suspended,
-      (SELECT count(*)::int FROM "User" WHERE NOT "emailVerified") AS unconfirmed,
       (SELECT count(*)::int FROM "Subject") AS classes,
       (SELECT count(*)::int FROM "Attendance") AS attendances,
       (SELECT count(*)::int FROM "Result") AS results,
-      (SELECT count(*)::int FROM "JoinRequest" WHERE "status" = 'PENDING') AS requests`,
-    prisma.user.findMany({
-      select: { id: true, name: true, email: true, role: true, emailVerified: true, suspendedAt: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-    }),
+      (SELECT count(*)::int FROM "User"
+        WHERE "approval" = 'PENDING' AND "emailVerified" AND "suspendedAt" IS NULL) AS waiting`,
+    prisma.user.findMany({ where: statusWhere.waiting, select: accountFields, orderBy: { createdAt: "asc" }, take: 6 }),
+    prisma.user.findMany({ where: { NOT: statusWhere.waiting }, select: accountFields, orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
   const count = (role) => roles.find((row) => row.role === role)?._count ?? 0;
-  return { people: { teacher: count("teacher"), student: count("student"), admin: count("admin") }, ...totals, newest };
+  return { people: { teacher: count("teacher"), student: count("student"), admin: count("admin") }, totals, waiting, newest };
 };
 
 export const getActivity = async ({ days }) => {

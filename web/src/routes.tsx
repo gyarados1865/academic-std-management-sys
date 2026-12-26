@@ -18,6 +18,13 @@ const Student = page(() => import("./pages/student"), "Student");
 const Account = page(() => import("./pages/account"), "Account");
 const AdminUsers = page(() => import("./pages/admin-users"), "AdminUsers");
 const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivity");
+const AdminOverview = page(() => import("./pages/admin-overview"), "AdminOverview");
+const Requests = page(() => import("./pages/requests"), "Requests");
+const studentPages = () => import("./pages/student-portal");
+const StudentOverview = page(studentPages, "StudentOverview");
+const StudentAttendance = page(studentPages, "StudentAttendance");
+const StudentResults = page(studentPages, "StudentResults");
+const FindClass = page(studentPages, "FindClass");
 const Records = lazy(() => import("./pages/records").then((module) => ({ default: module.Records })));
 
 /** New pages open at the top, and going back returns to where you were. */
@@ -60,7 +67,13 @@ export const router = createBrowserRouter([
               { path: "/courses", element: <Records key="courses" name="courses" /> },
               { path: "/semesters", element: <Records key="semesters" name="semesters" /> },
               { path: "/subjects", element: <Records key="subjects" name="subjects" /> },
+              { path: "/requests", element: <Requests /> },
+              { path: "/student", element: <StudentOverview /> },
+              { path: "/student/attendance", element: <StudentAttendance /> },
+              { path: "/student/results", element: <StudentResults /> },
+              { path: "/student/classes", element: <FindClass /> },
               { path: "/account", element: <Account /> },
+              { path: "/admin", element: <AdminOverview /> },
               { path: "/admin/users", element: <AdminUsers /> },
               { path: "/admin/activity", element: <AdminActivity /> },
             ],

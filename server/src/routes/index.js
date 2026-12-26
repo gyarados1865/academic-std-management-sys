@@ -4,18 +4,18 @@ import { limitWrites, requireTeacher, requireUser } from "../middleware/session.
 import { resources } from "../resources/index.js";
 import adminRoutes from "./admin.routes.js";
 import { crudRoutes } from "./crud.routes.js";
-import portalRoutes from "./portal.routes.js";
+import notificationRoutes from "./notification.routes.js";
 import studentRoutes from "./student.routes.js";
 import workspaceRoutes from "./workspace.routes.js";
 
 const router = Router();
 
-// Nothing below this line can be reached without signing in.
+// Nothing below this line can be reached without signing in to an approved account.
 router.use(requireUser, limitWrites);
 
 router.use("/admin", adminRoutes);
 router.use("/student", studentRoutes);
-router.use("/account/portal", portalRoutes);
+router.use("/notifications", notificationRoutes);
 
 // Everything from here on works on the caller's own workspace.
 router.use(requireTeacher);

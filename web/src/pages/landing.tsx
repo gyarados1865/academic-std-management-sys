@@ -1,10 +1,12 @@
+import { ArrowRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import type { DrawingName } from "@shared/drawings";
 import { gradeFor, gradeLabel, statusLabel } from "@shared/format";
 import { type Marks, STATUSES, attendanceRate } from "@shared/marks";
-import type { AttendanceStatus, RegisterStudent } from "@shared/types";
+import { PORTALS, portals } from "@shared/portals";
+import type { AttendanceStatus, Portal, RegisterStudent } from "@shared/types";
 import { PersonLine } from "../components/avatar";
 import { Drawing } from "../components/drawing";
 import { Brand, Logo } from "../components/logo";
@@ -12,10 +14,12 @@ import { Mark, Strip } from "../components/marks";
 import { Meter } from "../components/meter";
 import { Reveal } from "../components/motion";
 import { Photo } from "../components/photo";
+import { portalPhoto } from "../components/portal";
 import { MarkKey, RegisterGrid } from "../components/register";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
+import { homeOf } from "../lib/portal";
 import type { PhotoName } from "../photos";
 
 const letters: Record<string, AttendanceStatus> = { P: "PRESENT", A: "ABSENT", L: "LATE" };
@@ -212,8 +216,9 @@ const Minimum = () => {
   );
 };
 
-const access: [string, boolean, boolean, boolean][] = [
-  ["Names, attendance and marks", true, false, false],
+const access: [string, ...boolean[]][] = [
+  ["Everyone's names and marks", true, false, false],
+  ["One student's own marks", true, true, false],
   ["How many records there are", true, false, true],
   ["Download and clear", true, false, false],
 ];
@@ -223,16 +228,16 @@ const Access = () => (
   <table className="w-full text-sm">
     <thead>
       <tr className="border-b border-rule text-[13px] text-muted">
-        <th className="h-10 text-left font-normal">Your workspace</th>
-        <th className="w-18 font-normal">You</th>
-        <th className="w-18 font-normal">Others</th>
-        <th className="w-18 font-normal">Admins</th>
+        <th className="h-10 text-left font-normal">A teacher's workspace</th>
+        <th className="w-18 font-normal max-sm:w-15">Teacher</th>
+        <th className="w-18 font-normal max-sm:w-15">Student</th>
+        <th className="w-18 font-normal max-sm:w-15">Admin</th>
       </tr>
     </thead>
     <tbody>
       {access.map(([label, ...allowed]) => (
         <tr key={label} className="border-b border-rule last:border-0">
-          <th scope="row" className="h-13 pr-3 text-left font-normal">
+          <th scope="row" className="h-13 py-2.5 pr-3 text-left font-normal">
             {label}
           </th>
           {allowed.map((yes, index) => (
@@ -248,6 +253,32 @@ const Access = () => (
       ))}
     </tbody>
   </table>
+);
+
+/** The three ways in, each with its photograph. */
+const Portals = () => (
+  <Reveal>
+    <section className="mx-auto max-w-[1200px] px-6 py-16 max-md:px-4 max-md:py-10">
+      <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">One register, seen from three sides</h2>
+      <p className="mt-3 max-w-[60ch] text-base leading-6 text-text-2">What a teacher marks, the student sees straight away. New accounts wait for an admin, so nobody walks in unannounced.</p>
+      <ul className="mt-9 grid gap-5 sm:grid-cols-3 max-sm:gap-4">
+        {PORTALS.map((portal, index) => (
+          <li key={portal} className="rise" style={{ "--delay": `${index * 90}ms` } as CSSProperties}>
+            <Link to={`/sign-in?portal=${portal}`} className="group block overflow-hidden rounded-[20px] bg-card ring-1 ring-line transition-shadow duration-150 hover:ring-muted/60">
+              <Photo name={portalPhoto[portal].name} alt="" position={portalPhoto[portal].position} sizes="(min-width: 640px) 380px, 100vw" className="aspect-4/3 max-sm:aspect-2/1" />
+              <span className="flex items-center gap-4 p-5 max-sm:p-4">
+                <span className="mr-auto min-w-0">
+                  <span className="block text-lg leading-7 font-medium">{portals[portal].label}</span>
+                  <span className="block text-sm text-text-2">{portals[portal].does}</span>
+                </span>
+                <ArrowRight size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-accent-text transition-transform duration-150 group-hover:translate-x-1" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </Reveal>
 );
 
 type Picture = { name: PhotoName; alt: string; position?: string };
@@ -297,9 +328,10 @@ export const Landing = () => {
     document.title = "SMS: student management for attendance and results";
   }, []);
 
+  const home = session ? homeOf(session.user.role as Portal) : "";
   const start = session ? (
-    <Link to="/overview" className={buttonClass("primary", true)}>
-      Open your workspace
+    <Link to={home} className={buttonClass("primary", true)}>
+      Open your portal
     </Link>
   ) : (
     <Link to="/sign-up" className={buttonClass("primary", true)}>
@@ -315,7 +347,7 @@ export const Landing = () => {
         </Link>
         <ThemeSwitch className="max-md:size-11!" />
         {session ? (
-          <Link to="/overview" className={buttonClass("secondary")}>
+          <Link to={home} className={buttonClass("secondary")}>
             Overview
           </Link>
         ) : (
@@ -352,6 +384,7 @@ export const Landing = () => {
         </section>
 
         <div className="mt-20 rounded-t-[32px] bg-page py-12 max-md:mt-12">
+          <Portals />
           <Feature
             drawing="calendar"
             photo={{ name: "classroom", alt: "An empty classroom with a green board" }}
@@ -371,8 +404,8 @@ export const Landing = () => {
           </Feature>
           <Feature
             drawing="school"
-            title="Your records stay yours"
-            text="Every account has its own private workspace, ready as soon as you sign up. Download everything or delete it whenever you like."
+            title="Everyone sees only their part"
+            text="Each teacher has a private workspace. A student sees their own attendance and marks in it, and nobody else's. Admins look after accounts and see totals, not names."
           >
             <Access />
           </Feature>

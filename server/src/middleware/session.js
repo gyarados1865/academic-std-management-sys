@@ -2,7 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 
 import { env } from "../config/env.js";
 import { auth } from "../lib/auth.js";
-import { AppError, forbidden, unauthorized } from "../lib/errors.js";
+import { AppError, forbidden, notApproved, unauthorized } from "../lib/errors.js";
 import { throttle } from "../lib/throttle.js";
 
 /** Reads the session from the database every time, so a suspension takes effect at once. */
@@ -11,6 +11,7 @@ export const requireUser = async (req, res, next) => {
 
   if (!session) throw unauthorized();
   if (session.user.suspendedAt) throw forbidden("This account is suspended.");
+  if (session.user.approval !== "APPROVED") throw notApproved(session.user.approval);
 
   req.user = session.user;
   next();

@@ -37,13 +37,15 @@ export const cookieFrom = (response) =>
 /** Requests in one test file all come from one address, so the per-address limits are cleared. */
 export const resetLimits = () => prisma.$transaction([prisma.rateLimit.deleteMany(), prisma.throttle.deleteMany()]);
 
-/** Signs up through the real flow: form, emailed code, session. */
-export const signUp = async ({ name = "Test Person", email = `${unique("user")}@example.test`, portal } = {}) => {
+/** Signs up through the real flow: form, emailed code, session. Then an admin says yes, unless the test is about waiting. */
+export const signUp = async ({ name = "Test Person", email = `${unique("user")}@example.test`, portal, approved = true } = {}) => {
   await resetLimits();
   await api("post", "/auth/sign-up/email", null, { name, email, password: PASSWORD, portal }).expect(200);
   const otp = await codeFor(email);
   const response = await api("post", "/auth/email-otp/verify-email", null, { email, otp }).expect(200);
-  return { id: response.body.user.id, email, cookie: cookieFrom(response) };
+  const { id } = response.body.user;
+  if (approved) await prisma.user.update({ where: { id }, data: { approval: "APPROVED" } });
+  return { id, email, cookie: cookieFrom(response) };
 };
 
 const create = async (path, cookie, body) => {

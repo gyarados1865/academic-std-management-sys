@@ -4,10 +4,9 @@ import { Link, useNavigate } from "react-router";
 
 import { ago, day, deviceName, number } from "@shared/format";
 import { Presence } from "../components/motion";
-import { signOut } from "../components/shell";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
-import { authClient, must, useSession } from "../lib/auth";
+import { authClient, must, signOut, useSession } from "../lib/auth";
 import { useOptions, useSubmit, useUser } from "../lib/hooks";
 import { type Theme, setTheme, useTheme } from "../lib/theme";
 
@@ -151,24 +150,26 @@ const Preferences = () => {
           ["dark", "Dark"],
         ]}
       />
-      <form {...form(submit)} className="mt-6 space-y-5 border-t border-line pt-5">
-        <Input
-          label="Minimum attendance, percent"
-          type="number"
-          min={1}
-          max={100}
-          step={1}
-          value={minimum}
-          onChange={(event) => setMinimum(event.target.value)}
-          required
-          className="max-w-32"
-          hint="Students below this are listed on your overview and in analytics"
-        />
-        {message && <Notice>{message}</Notice>}
-        <Button type="submit" busy={busy} disabled={Number(minimum) === user.minimumAttendance}>
-          Save minimum
-        </Button>
-      </form>
+      {user.role !== "student" && (
+        <form {...form(submit)} className="mt-6 space-y-5 border-t border-line pt-5">
+          <Input
+            label="Minimum attendance, percent"
+            type="number"
+            min={1}
+            max={100}
+            step={1}
+            value={minimum}
+            onChange={(event) => setMinimum(event.target.value)}
+            required
+            className="max-w-32"
+            hint="Students below this are listed on your overview and in analytics"
+          />
+          {message && <Notice>{message}</Notice>}
+          <Button type="submit" busy={busy} disabled={Number(minimum) === user.minimumAttendance}>
+            Save minimum
+          </Button>
+        </form>
+      )}
     </Section>
   );
 };
@@ -291,7 +292,7 @@ const Data = () => {
   });
 
   return (
-    <Section title="Your data" note="Other accounts can't open your workspace. Admins only see totals. Photos aren't part of the download">
+    <Section title="Your data" note="Other teachers can't open your workspace, and admins only see totals. A student sees the records that hold their email address. Photos aren't part of the download">
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" busy={download.busy} onClick={() => download.submit()}>
           Download everything
@@ -331,6 +332,7 @@ const Data = () => {
 };
 
 const DeleteAccount = () => {
+  const student = useUser().role === "student";
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const { refetch } = useSession();
@@ -340,7 +342,7 @@ const DeleteAccount = () => {
     await refetch();
   });
   return (
-    <Section title="Delete account" note="Your account and everything in it, for good">
+    <Section title="Delete account" note={student ? "Your account and class requests, for good" : "Your account and everything in it, for good"}>
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete account
       </Button>
@@ -350,7 +352,11 @@ const DeleteAccount = () => {
             <form {...form(submit)} className="contents">
               <DialogBody>
                 <div className="space-y-5">
-                  <p className="text-text-2">Your account and every record in it will be deleted straight away. This can't be undone.</p>
+                  <p className="text-text-2">
+                    {student
+                      ? "Your account will be deleted straight away. The attendance and marks your teachers keep stay with them. This can't be undone."
+                      : "Your account and every record in it will be deleted straight away. This can't be undone."}
+                  </p>
                   <Input
                     label="Password"
                     type="password"
@@ -385,6 +391,7 @@ const DeleteAccount = () => {
 };
 
 export const Account = () => {
+  const { role } = useUser();
   const navigate = useNavigate();
   return (
     <>
@@ -405,7 +412,7 @@ export const Account = () => {
         <Preferences />
         <Password />
         <Devices />
-        <Data />
+        {role !== "student" && <Data />}
         <DeleteAccount />
       </div>
     </>

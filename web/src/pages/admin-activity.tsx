@@ -6,15 +6,9 @@ import { ChartCard, LineChart } from "../components/charts";
 import { Stat } from "../components/stats";
 import { Card, Failed, Loading, PageHeader, Segmented } from "../components/ui";
 import { api } from "../lib/api";
-import { useUrlState, useUser } from "../lib/hooks";
-import { NotFound } from "./problem";
+import { useUrlState } from "../lib/hooks";
 
 export const AdminActivity = () => {
-  const { role } = useUser();
-  return role === "admin" ? <Overview /> : <NotFound />;
-};
-
-const Overview = () => {
   const url = useUrlState();
   const days = url.get("days") || "30";
   const query = useQuery({

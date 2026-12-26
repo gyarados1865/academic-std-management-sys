@@ -9,6 +9,9 @@ export const PHOTO_SIZE = 384;
 /** The photoId changes with every upload, so an old picture is never shown from a cache. */
 export const photoPath = ({ id, photoId }: Person) => (photoId ? `/api/students/${encodeURIComponent(id)}/photo?v=${encodeURIComponent(photoId)}` : null);
 
+/** Students read their own photo from their own address. */
+export const ownPhotoPath = ({ id, photoId }: Person) => (photoId ? `/api/student/photo/${encodeURIComponent(id)}?v=${encodeURIComponent(photoId)}` : null);
+
 /** "Ayesha Malik" → "AM" */
 export const initials = (name: string) => {
   const words = name.trim().split(/\s+/);

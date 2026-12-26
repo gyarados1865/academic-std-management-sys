@@ -1,4 +1,5 @@
 import { conflict, notFound } from "../lib/errors.js";
+import { enrolled, requestClosed } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
 
 const studentFields = { id: true, name: true, registrationNumber: true, photoId: true, email: true };
@@ -48,8 +49,8 @@ export const listRequests = async (ownerId) => {
   });
 };
 
-export const acceptRequest = (ownerId, id) =>
-  prisma.$transaction(async (tx) => {
+export const acceptRequest = async (ownerId, id) => {
+  const { studentId, subjectId, userId } = await prisma.$transaction(async (tx) => {
     const request = await tx.joinRequest.findFirst({
       where: { id, ownerId, status: { not: "ACCEPTED" } },
       include: {
@@ -88,15 +89,19 @@ export const acceptRequest = (ownerId, id) =>
       update: { status: "ENROLLED" },
     });
     await tx.joinRequest.update({ where: { id }, data: { status: "ACCEPTED", decidedAt: new Date() } });
-    return { studentId: student.id };
+    return { studentId: student.id, subjectId, userId: request.userId };
   });
+  await requestClosed(ownerId, { subjectId, userId });
+  await enrolled(ownerId, { subjectId, studentIds: [studentId] });
+  return { studentId };
+};
 
 export const declineRequest = async (ownerId, id) => {
-  const { count } = await prisma.joinRequest.updateMany({
-    where: { id, ownerId, status: "PENDING" },
-    data: { status: "DECLINED", decidedAt: new Date() },
-  });
+  const where = { id, ownerId, status: "PENDING" };
+  const request = await prisma.joinRequest.findFirst({ where, select: { subjectId: true, userId: true } });
+  const { count } = await prisma.joinRequest.updateMany({ where, data: { status: "DECLINED", decidedAt: new Date() } });
   if (!count) throw notFound("Request");
+  await requestClosed(ownerId, { ...request, declined: true });
 };
 
 export const setOpen = async (ownerId, { subjectIds, open }) => {

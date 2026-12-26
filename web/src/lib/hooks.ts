@@ -2,13 +2,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router";
 
-import type { Analytics, Options, Page, Row } from "@shared/types";
+import type { Analytics, JoinRequest, Options, Page, Portal, Row, StudentHome } from "@shared/types";
 import { ApiError, api } from "./api";
 import type { SessionUser } from "./auth";
 
 export const useUser = () => {
   const user = useOutletContext<SessionUser>();
-  return { ...user, minimumAttendance: user.minimumAttendance ?? 75 };
+  return { ...user, role: user.role as Portal, minimumAttendance: user.minimumAttendance ?? 75 };
 };
 
 /** Runs an action and keeps track of whether it is busy and what went wrong. */
@@ -65,6 +65,14 @@ export const useDebounced = <T>(value: T, milliseconds = 250) => {
 };
 
 export const useOptions = () => useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
+
+/** Everything a student can see, in one request. Their pages only show it differently. */
+export const useStudentHome = (enabled = true) =>
+  useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data), enabled });
+
+/** Students asking to join one of the teacher's classes. */
+export const useRequests = (enabled = true) =>
+  useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/requests").then(({ data }) => data), enabled });
 
 type Query = Record<string, string | number | undefined>;
 

@@ -1,16 +1,16 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 
-import type { DrawingName } from "@shared/drawings";
-import { Drawing } from "../components/drawing";
+import { PORTALS, isPortal, portalFor, portals, portalsOf, wrongPortal } from "@shared/portals";
+import type { Portal } from "@shared/types";
 import { Brand } from "../components/logo";
-import { Photo } from "../components/photo";
+import { PortalPicker, PortalScene } from "../components/portal";
 import { ThemeSwitch } from "../components/theme-switch";
-import { Button, Input, Notice, useTitle } from "../components/ui";
+import { Button, Input, Notice, useTitle, useToast } from "../components/ui";
 import { queryClient } from "../lib/api";
 import { AuthFailure, authClient, must, useSession } from "../lib/auth";
 import { useSubmit } from "../lib/hooks";
-import type { PhotoName } from "../photos";
+import { canOpen, homeOf, lastPortal, rememberPortal } from "../lib/portal";
 
 const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
 
@@ -18,52 +18,55 @@ const linkClass = "rounded text-accent-text underline decoration-accent-text/35 
 // the form: someone returning from their inbox with a code shouldn't find it gone.
 let sessionChecked = false;
 
-/** A form on one side, a photograph or a drawing on the other. */
-const AuthLayout = ({
-  title,
-  note,
-  drawing,
-  photo,
-  children,
-  footer,
-}: {
-  title: string;
-  note?: ReactNode;
-  drawing: DrawingName;
-  photo?: PhotoName;
-  children: ReactNode;
-  footer?: ReactNode;
-}) => {
-  const { data: session, isPending } = useSession();
+/** The portal in the address, then the one used last. It stays in the address, so a link can lead to one. */
+const usePortal = (options: Portal[]) => {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("portal") ?? lastPortal();
+  const portal = isPortal(asked) && options.includes(asked) ? asked : options[0]!;
+  const choose = (next: Portal) => setParams({ portal: next }, { replace: true, preventScrollReset: true, state: history.state?.usr });
+  return [portal, choose] as const;
+};
+
+/** Signed in: on to the page they came for, or the front page of their portal. */
+const Arrive = ({ role, wanted }: { role: Portal; wanted: Portal | null }) => {
   const { state } = useLocation();
+  const toast = useToast();
+  useEffect(() => {
+    if (wanted && !portalsOf(role).includes(wanted)) toast(wrongPortal(role));
+    rememberPortal(portalFor(role, wanted));
+  }, [role, wanted, toast]);
+  const from = (state as { from?: string } | null)?.from;
+  return <Navigate to={from && canOpen(role, from) ? from : homeOf(role, wanted)} replace />;
+};
+
+/** A form, and the photograph of the portal it leads to: beside it, or above it on a phone. */
+const AuthLayout = ({ title, note, portal, children, footer }: { title: string; note?: ReactNode; portal: Portal | null; children: ReactNode; footer?: ReactNode }) => {
+  const { data: session, isPending } = useSession();
   useTitle(title);
   if (!isPending) sessionChecked = true;
 
-  if (session) return <Navigate to={(state as { from?: string } | null)?.from ?? "/overview"} replace />;
+  if (session) return <Arrive role={session.user.role as Portal} wanted={portal} />;
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2 lg:p-3">
-      <main className="flex flex-col bg-page px-6 py-6 sm:px-10 lg:rounded-[20px]">
+    <div className="grid min-h-dvh max-sm:grid-rows-[auto_1fr] sm:grid-cols-2 sm:p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <main className="relative flex flex-col bg-page px-6 py-6 max-sm:-mt-5 max-sm:rounded-t-[24px] max-sm:px-5 max-sm:pt-3 sm:rounded-[20px] lg:px-10">
         <div className="flex h-11 items-center">
           <Link to="/" className="mr-auto rounded-lg">
             <Brand />
           </Link>
           <ThemeSwitch className="-mr-2 max-md:size-11!" />
         </div>
-        <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-12">
-          <Drawing name={drawing} className="mb-8 w-40 lg:hidden" />
+        <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-10 max-sm:max-w-none max-sm:justify-start max-sm:py-6">
           <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
           {note && <p className="mt-2 text-text-2">{note}</p>}
-          <div className={`mt-8 ${sessionChecked ? "" : "invisible"}`}>{children}</div>
+          <div className={`mt-6 ${sessionChecked ? "" : "invisible"}`}>{children}</div>
           {footer && <p className="mt-8 text-sm text-text-2">{footer}</p>}
         </div>
       </main>
-      <aside aria-hidden className={`grid max-lg:hidden ${photo ? "pl-3" : "place-items-center p-12"}`}>
-        {photo ? (
-          <Photo first name={photo} alt="" sizes="50vw" position={photo === "group" ? "46% 50%" : undefined} className="rise h-full rounded-[20px]" />
-        ) : (
-          <Drawing key={drawing} name={drawing} className="rise w-full max-w-120" delay={350} />
-        )}
+      <aside aria-hidden className="max-sm:order-first sm:pl-3">
+        <div className="relative overflow-hidden bg-raised max-sm:h-52 sm:sticky sm:top-3 sm:h-[calc(100dvh-24px)] sm:rounded-[20px]">
+          <PortalScene portal={portal} />
+        </div>
       </aside>
     </div>
   );
@@ -122,7 +125,7 @@ const ResendCode = ({ send }: { send: () => Promise<unknown> }) => {
   );
 };
 
-const ConfirmEmail = ({ email, back }: { email: string; back: () => void }) => {
+const ConfirmEmail = ({ email, portal, back }: { email: string; portal: Portal; back: () => void }) => {
   const [otp, setOtp] = useState("");
   const signedIn = useSignedIn();
   const { submit, busy, message } = useSubmit(async () => {
@@ -133,7 +136,7 @@ const ConfirmEmail = ({ email, back }: { email: string; back: () => void }) => {
   return (
     <AuthLayout
       title="Confirm your email address"
-      drawing="plane"
+      portal={portal}
       note={<>If {email} is new here, we've sent it a 6-digit code. It works for 10 minutes.</>}
       footer={
         <button type="button" onClick={back} className={linkClass}>
@@ -154,34 +157,40 @@ const ConfirmEmail = ({ email, back }: { email: string; back: () => void }) => {
 };
 
 export const SignUp = () => {
+  const [portal, choose] = usePortal(["student", "teacher"]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
   const { submit, busy, message } = useSubmit(async () => {
-    await must(authClient.signUp.email({ name, email, password }));
+    // The server reads the portal itself, and accepts nothing beyond these two.
+    const details = { name, email, password, portal };
+    await must(authClient.signUp.email(details));
     setConfirming(true);
   });
 
-  if (confirming) return <ConfirmEmail email={email} back={() => setConfirming(false)} />;
+  if (confirming) return <ConfirmEmail email={email} portal={portal} back={() => setConfirming(false)} />;
 
   return (
     <AuthLayout
       title="Create your account"
-      photo="group"
-      drawing="graduate"
-      note="You get a private workspace for your own classes, ready as soon as you confirm your email address."
+      portal={portal}
+      note="Are you here to learn or to teach?"
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/sign-in" className={linkClass}>
+          <Link to={`/sign-in?portal=${portal}`} className={linkClass}>
             Sign in
           </Link>
         </>
       }
     >
       <form onSubmit={onSubmit(submit)} className="space-y-5">
-        <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" minLength={2} maxLength={80} required autoFocus />
+        <PortalPicker options={["student", "teacher"]} value={portal} onChange={choose} />
+        <p className="text-sm text-text-2" aria-live="polite">
+          {portals[portal].signUpNote}
+        </p>
+        <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" minLength={2} maxLength={80} required />
         <Input label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
         <Input
           label="Password"
@@ -204,6 +213,7 @@ export const SignUp = () => {
 };
 
 export const SignIn = () => {
+  const [portal, choose] = usePortal(PORTALS);
   const [mode, setMode] = useState<"password" | "code" | "enter-code" | "confirm">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -227,13 +237,13 @@ export const SignIn = () => {
     await signedIn();
   });
 
-  if (mode === "confirm") return <ConfirmEmail email={email} back={() => setMode("password")} />;
+  if (mode === "confirm") return <ConfirmEmail email={email} portal={portal} back={() => setMode("password")} />;
 
   if (mode === "enter-code") {
     return (
       <AuthLayout
         title="Check your email"
-        drawing="plane"
+        portal={portal}
         note={<>If {email} has an account, we've sent it a 6-digit code. It works for 10 minutes.</>}
         footer={
           <button type="button" onClick={() => setMode("password")} className={linkClass}>
@@ -257,20 +267,24 @@ export const SignIn = () => {
   return (
     <AuthLayout
       title="Sign in"
-      photo="campus"
-      drawing="register"
-      note={withPassword ? undefined : "We'll email you a code, so you don't need your password."}
+      portal={portal}
+      note={portals[portal].does}
       footer={
-        <>
-          New here?{" "}
-          <Link to="/sign-up" className={linkClass}>
-            Create an account
-          </Link>
-        </>
+        portal === "admin" ? (
+          "Admin accounts are given out by another admin"
+        ) : (
+          <>
+            New here?{" "}
+            <Link to={`/sign-up?portal=${portal}`} className={linkClass}>
+              Create an account
+            </Link>
+          </>
+        )
       }
     >
       <form onSubmit={onSubmit(submit)} className="space-y-5">
-        <Input label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" required autoFocus />
+        <PortalPicker options={PORTALS} value={portal} onChange={choose} />
+        <Input label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" required hint={withPassword ? undefined : "We'll email you a code, so you don't need your password"} />
         {withPassword && (
           <div>
             <Input label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
@@ -312,7 +326,7 @@ export const ResetPassword = () => {
   return (
     <AuthLayout
       title={sent ? "Choose a new password" : "Reset your password"}
-      drawing={sent ? "plane" : "school"}
+      portal={null}
       note={sent ? <>If {email} has an account, we've sent it a 6-digit code. It works for 10 minutes.</> : "Enter your email address and we'll send you a code."}
       footer={
         <Link to="/sign-in" className={linkClass}>

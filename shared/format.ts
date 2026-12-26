@@ -71,7 +71,14 @@ const actions: Record<string, string> = {
   "data.exported": "Exported their data",
   "data.cleared": "Cleared their workspace",
   "sample.added": "Added sample data",
-  "admin.user.updated": "Changed an account",
+  "request.sent": "Asked to join a class",
+  "request.accepted": "Accepted a class request",
+  "request.declined": "Declined a class request",
+  "admin.user.approved": "Approved an account",
+  "admin.user.disapproved": "Disapproved an account",
+  "admin.user.suspended": "Suspended an account",
+  "admin.user.restored": "Restored an account",
+  "admin.user.updated": "Changed an account's role",
   "admin.user.signed-out": "Signed an account out",
   "admin.user.deleted": "Deleted an account",
 };
@@ -98,6 +105,9 @@ export const activityTotalLabel = ({ action, resource }: { action: string; resou
     "data.exported": "Exports",
     "data.cleared": "Records cleared",
     "sample.added": "Sample workspaces",
+    "request.sent": "Requests to join a class",
+    "request.accepted": "Requests accepted",
+    "request.declined": "Requests declined",
   };
   return totals[action] ?? actions[action] ?? action;
 };

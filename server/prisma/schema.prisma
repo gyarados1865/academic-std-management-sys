@@ -14,6 +14,12 @@ enum UserRole {
   student
 }
 
+enum Approval {
+  PENDING
+  APPROVED
+  DISAPPROVED
+}
+
 enum RequestStatus {
   PENDING
   ACCEPTED
@@ -69,6 +75,8 @@ model User {
   updatedAt     DateTime @updatedAt
 
   role              UserRole  @default(teacher)
+  /// Nothing but signing in works until an admin has approved the account.
+  approval          Approval  @default(PENDING)
   suspendedAt       DateTime?
   /// Students under this percentage are listed as falling behind.
   minimumAttendance Int       @default(75)
@@ -86,8 +94,9 @@ model User {
   attendances Attendance[]
   results     Result[]
 
-  joinRequests     JoinRequest[] @relation("asked")
-  receivedRequests JoinRequest[] @relation("received")
+  notifications    Notification[]
+  joinRequests     JoinRequest[]  @relation("asked")
+  receivedRequests JoinRequest[]  @relation("received")
 
   @@index([createdAt])
 }
@@ -163,6 +172,24 @@ model Activity {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Something one person should know. The key says what it is about, so nobody is told twice.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  kind      String
+  title     String
+  body      String?
+  /// The page it leads to on the website. The app has a screen for each.
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, key])
   @@index([userId, createdAt])
 }
 

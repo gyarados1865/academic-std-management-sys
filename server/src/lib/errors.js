@@ -30,6 +30,10 @@ export const tooMany = (seconds) => {
   return error;
 };
 
+/** Signed in, but an admin has not said yes. The website and the app show a page about it. */
+export const notApproved = (approval) =>
+  new AppError(403, "NOT_APPROVED", approval === "PENDING" ? "An admin still has to approve this account." : "This account was not approved.");
+
 /** `errors` is a list of { field, message } so a form can show each one in place. */
 export const invalid = (errors) =>
   new AppError(400, "VALIDATION_ERROR", errors[0]?.message ?? "Some fields are not valid.", errors);

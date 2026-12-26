@@ -233,6 +233,9 @@
   animation: rise 360ms var(--ease-out) both;
   animation-delay: var(--delay, 0ms);
 }
+.fade-in {
+  animation: fade 500ms ease-out backwards;
+}
 /* A photograph easing back into its frame. */
 .settle {
   animation: settle 1100ms var(--ease-out) backwards;
@@ -295,6 +298,15 @@ dialog[open].drawer.closing {
 }
 dialog.closing::backdrop {
   animation: fade-out 160ms ease-in forwards;
+}
+
+/* The list of notifications, which is not a dialog but moves like one. */
+.panel {
+  animation: rise 220ms var(--ease-out);
+}
+.panel.closing {
+  pointer-events: none;
+  animation: sink 160ms ease-in forwards;
 }
 
 /* Layers of a drawing drift towards the pointer. */

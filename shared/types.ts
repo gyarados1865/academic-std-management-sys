@@ -14,7 +14,7 @@ export type Options = {
   departments: { id: Id; name: string; code: string }[];
   courses: { id: Id; name: string; code: string; departmentId: Id }[];
   semesters: { id: Id; name: string; number: number; status: string; courseId: Id; course: { code: string } }[];
-  subjects: { id: Id; name: string; code: string; semesterId: Id; _count: { enrollments: number } }[];
+  subjects: { id: Id; name: string; code: string; semesterId: Id; openToRequests: boolean; _count: { enrollments: number } }[];
   teachers: { id: Id; name: string }[];
 };
 
@@ -73,12 +73,62 @@ export type Analytics = {
   };
 };
 
+export type Portal = "student" | "teacher" | "admin";
+
+export type Approval = "PENDING" | "APPROVED" | "DISAPPROVED";
+
+export type Notification = { id: Id; kind: string; title: string; body: string | null; link: string; readAt: string | null; createdAt: string };
+export type Notifications = { items: Notification[]; unread: number };
+
+// --- The student portal
+
+export type ClassInfo = { id: Id; code: string; name: string; teacher: string; semester: string; course: string };
+export type StudentClass = ClassInfo & {
+  status: "ENROLLED" | "DROPPED" | "COMPLETED" | null;
+  minimumAttendance: number;
+  attendance: { present: number; late: number; absent: number };
+  result: { marks: number; totalMarks: number; grade: Grade; remarks: string | null; updatedAt: string } | null;
+};
+export type ClassDay = { id: Id; date: string; status: AttendanceStatus; subjectId: Id; code: string; subject: string };
+export type StudentHome = {
+  records: { id: Id; name: string; registrationNumber: string; photoId: string | null; department: string; keptBy: string }[];
+  classes: StudentClass[];
+  /** Newest first. */
+  days: ClassDay[];
+};
+/** A class whose teacher takes requests. */
+export type OpenClass = ClassInfo & { standing: "ENROLLED" | "PENDING" | "DECLINED" | null; requestId: Id | null; isNew: boolean };
+
+/** What a teacher sees when a student asks to join. */
+export type JoinRequest = {
+  id: Id;
+  status: "PENDING" | "DECLINED";
+  registrationNumber: string | null;
+  createdAt: string;
+  user: { name: string; email: string };
+  subject: { id: Id; code: string; name: string };
+  match: { kind: "email" | "link" | "clash" | "new"; student: { id: Id; name: string; registrationNumber: string } | null };
+};
+
+// --- The admin portal
+
+export type AdminOverview = {
+  /** Accounts in use, without the ones that are waiting, suspended or turned down. */
+  people: Record<Portal, number>;
+  totals: Record<"newUsers" | "activeUsers" | "suspended" | "waiting" | "classes" | "attendances" | "results" | "requests", number>;
+  /** Longest wait first. */
+  waiting: Account[];
+  newest: Account[];
+};
+export type Account = Pick<AdminUser, "id" | "name" | "email" | "role" | "approval" | "emailVerified" | "suspendedAt" | "createdAt">;
+
 export type AdminUser = {
   id: Id;
   name: string;
   email: string;
   emailVerified: boolean;
-  role: "user" | "admin";
+  role: Portal;
+  approval: Approval;
   suspendedAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;

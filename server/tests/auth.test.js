@@ -24,7 +24,7 @@ describe("signing up", () => {
     expect(wrong.status).toBe(400);
   });
 
-  it("signs in once the code is confirmed, with no approval step", async () => {
+  it("signs in once the code is confirmed", async () => {
     const { cookie, email } = await signUp();
     expect((await me(cookie)).user).toMatchObject({ email, role: "teacher", emailVerified: true, minimumAttendance: 75 });
     expect((await api("get", "/students", cookie)).status).toBe(200);

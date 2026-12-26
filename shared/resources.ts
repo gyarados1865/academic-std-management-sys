@@ -50,7 +50,7 @@ export type ResourceConfig = {
 };
 
 const active: Choice[] = [["true", "Active"], ["false", "Inactive"]];
-const genders: Choice[] = [["FEMALE", "Female"], ["MALE", "Male"], ["OTHER", "Other"]];
+export const genders: Choice[] = [["FEMALE", "Female"], ["MALE", "Male"], ["OTHER", "Other"]];
 const semesterStatuses: Choice[] = [["ACTIVE", "Active"], ["UPCOMING", "Upcoming"], ["COMPLETED", "Completed"]];
 const enrollmentStatuses: Choice[] = [["ENROLLED", "Enrolled"], ["COMPLETED", "Completed"], ["DROPPED", "Dropped"]];
 const attendanceStatuses: Choice[] = [["PRESENT", "Present"], ["LATE", "Late"], ["ABSENT", "Absent"]];
@@ -88,7 +88,7 @@ export const resources = {
       { name: "registrationNumber", label: "Registration number" },
       { name: "departmentId", label: "Department", from: "departments" },
       { name: "gender", label: "Gender", choices: genders },
-      { name: "email", label: "Email", type: "email", optional: true },
+      { name: "email", label: "Email", type: "email", optional: true, hint: "Signing up with this address shows them their own attendance and marks" },
       { name: "phone", label: "Phone", type: "tel", optional: true },
       { name: "dateOfBirth", label: "Date of birth", type: "date", optional: true },
       { name: "address", label: "Address", type: "textarea", optional: true, wide: true },

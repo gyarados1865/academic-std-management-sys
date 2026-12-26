@@ -3,13 +3,13 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { day, gradeLabel, monthOf, percent, sentence, shortDay, statusLabel } from "@shared/format";
+import { day, gradeLabel, sentence } from "@shared/format";
 import { attendanceRate, averageOf } from "@shared/marks";
 import { resources } from "@shared/resources";
 import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
 import { PhotoButton } from "../components/avatar";
 import { BarList } from "../components/charts";
-import { Mark } from "../components/marks";
+import { MarkHistory } from "../components/history";
 import { Presence } from "../components/motion";
 import { RecordForm } from "../components/record-form";
 import { Stat } from "../components/stats";
@@ -97,7 +97,6 @@ export const Student = () => {
     const value = attendanceRate(entries);
     return value === null ? [] : [{ ...subject, value, detail: `${subject.name}: ${value}% of ${entries.length} classes` }];
   });
-  const months = Map.groupBy(attendances, ({ date }) => date.slice(0, 7));
   const subjectName = new Map(subjects.map(({ id: key, name }) => [key, name]));
 
   const facts: [string, string | null | undefined][] = [
@@ -132,27 +131,7 @@ export const Student = () => {
         <div className="space-y-4">
           <Card>
             <h2 className="mb-4 font-medium">Attendance</h2>
-            {attendances.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted">No attendance yet</p>
-            ) : (
-              <div className="max-h-96 space-y-4 overflow-y-auto">
-                {[...months].map(([month, entries]) => (
-                  <div key={month} className="border-b border-rule pb-3 last:border-0">
-                    <p className="mb-1 flex text-[13px] text-muted">
-                      <span className="mr-auto">{monthOf(`${month}-01`)}</span>
-                      <span className="tnum font-mono">{percent(attendanceRate(entries))}</span>
-                    </p>
-                    <ul className="flex flex-wrap gap-0.5">
-                      {[...entries].reverse().map(({ id: key, date, status, subjectId }) => (
-                        <li key={key} title={`${shortDay(date)}, ${subjectName.get(subjectId) ?? "Subject"}: ${statusLabel[status]}`}>
-                          <Mark status={status} size={20} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
+            <MarkHistory days={attendances.map((entry) => ({ ...entry, subject: subjectName.get(entry.subjectId) ?? "Subject" }))} />
           </Card>
 
           <Card>

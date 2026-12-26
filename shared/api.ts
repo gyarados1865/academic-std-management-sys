@@ -40,7 +40,8 @@ export const createApi =
 
     const json = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 401) onSignedOut();
+      // Signed out, or no longer approved: the session has to be looked at again.
+      if (response.status === 401 || json.code === "NOT_APPROVED") onSignedOut();
       throw new ApiError(response.status, json);
     }
     return json;

@@ -3,7 +3,7 @@ import Joi from "joi";
 import { createSchema, listSchema, updateSchema } from "../lib/schemas.js";
 import { resources } from "../resources/index.js";
 import { schemas as admin } from "../routes/admin.routes.js";
-import { schemas as portal } from "../routes/portal.routes.js";
+import { schemas as notification } from "../routes/notification.routes.js";
 import { schemas as student } from "../routes/student.routes.js";
 import { schemas as workspace } from "../routes/workspace.routes.js";
 
@@ -286,8 +286,12 @@ const studentPaths = {
   "/api/student/requests/{id}": {
     delete: operation("Student portal", "Withdraw a request", { id: true, fails: [401, 403, 404] }),
   },
-  "/api/account/portal": {
-    put: operation("Account", "Move between the student and teacher portals", { body: portal.portal }),
+  "/api/notifications": {
+    get: operation("Notifications", "Your latest notifications, and how many are unread", { fails: [401, 403] }),
+    delete: operation("Notifications", "Clear all your notifications", { fails: [401, 403] }),
+  },
+  "/api/notifications/read": {
+    put: operation("Notifications", "Mark some as read, or all of them", { body: notification.read, fails: [400, 401, 403] }),
   },
 };
 
@@ -301,7 +305,7 @@ const adminPaths = {
   },
   "/api/admin/users/{id}": {
     get: operation("Admin", "Get an account", { id: true, fails: adminFails }),
-    patch: operation("Admin", "Change a role, suspend or restore", {
+    patch: operation("Admin", "Approve, disapprove, suspend, restore or change a role", {
       id: true,
       body: admin.update,
       fails: adminFails,
@@ -370,7 +374,7 @@ export const openapi = {
     responses: {
       400: errorResponse("Some fields are not valid"),
       401: errorResponse("Not signed in"),
-      403: errorResponse("Signed in, but not allowed"),
+      403: errorResponse("Signed in, but not allowed, or not approved by an admin yet"),
       404: errorResponse("No such record"),
       409: errorResponse("Clashes with another record, or is still in use"),
       429: errorResponse("Too many attempts"),

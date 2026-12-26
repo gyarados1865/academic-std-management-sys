@@ -3,6 +3,7 @@ import Joi from "joi";
 import { invalid } from "../lib/errors.js";
 import { choice, id, optionalText } from "../lib/fields.js";
 import { GRADES, gradeFor } from "../lib/grades.js";
+import { resultsSaved } from "../lib/notify.js";
 import { recordInclude, recordSearch } from "../lib/records.js";
 
 const grade = choice("Grade", GRADES);
@@ -47,4 +48,7 @@ export default {
       ? { ...changes, grade: gradeFor(merged.marks, merged.totalMarks) }
       : changes;
   },
+
+  afterSave: (ownerId, { subjectId, ...result }) => resultsSaved(ownerId, { subjectId, results: [result] }),
+  afterRemove: (ownerId, { subjectId, studentId }) => resultsSaved(ownerId, { subjectId, results: [{ studentId }] }),
 };

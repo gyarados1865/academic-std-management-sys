@@ -68,22 +68,27 @@ export const crudService = (resource) => {
     async create(ownerId, body) {
       await resource.check?.(body, ownerId, prisma);
       const data = resource.prepare?.(body, body) ?? body;
-      return table.create({ data: { ...data, ownerId }, include });
+      const record = await table.create({ data: { ...data, ownerId }, include });
+      await resource.afterSave?.(ownerId, record, "created");
+      return record;
     },
 
     async update(ownerId, id, body) {
       const merged = { ...(await findOrThrow(ownerId, id)), ...body };
       await resource.check?.(merged, ownerId, prisma);
       const data = resource.prepare?.(body, merged) ?? body;
-      return table.update({ where: { id, ownerId }, data, include });
+      const record = await table.update({ where: { id, ownerId }, data, include });
+      await resource.afterSave?.(ownerId, record, "updated");
+      return record;
     },
 
     async remove(ownerId, id) {
-      await findOrThrow(ownerId, id);
+      const record = await findOrThrow(ownerId, id);
       await prisma.$transaction(async (tx) => {
         await resource.beforeRemove?.(tx, ownerId, id);
         await tx[resource.model].delete({ where: { id, ownerId } });
       });
+      await resource.afterRemove?.(ownerId, record);
     },
   };
 };

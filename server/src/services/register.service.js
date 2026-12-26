@@ -1,5 +1,6 @@
 import { invalid, notFound } from "../lib/errors.js";
 import { gradeFor } from "../lib/grades.js";
+import { attendanceSaved, enrolled, resultsSaved } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
@@ -100,6 +101,7 @@ export const saveRegister = async (ownerId, { subjectId, date, marks }) => {
       skipDuplicates: true,
     }),
   ]);
+  await attendanceSaved(ownerId, { subjectId, date, marks });
 };
 
 /** Every enrolled student's marks for one subject, ready to fill in. */
@@ -131,16 +133,17 @@ export const saveMarksheet = async (ownerId, { subjectId, totalMarks, marks }) =
   await findSubject(ownerId, subjectId);
   await requireEnrolled(ownerId, subjectId, marks.map((entry) => entry.studentId));
 
+  const results = marks.map(({ studentId, marks: scored }) => ({ studentId, marks: scored, totalMarks, grade: gradeFor(scored, totalMarks) }));
   await prisma.$transaction(
-    marks.map(({ studentId, marks: scored }) => {
-      const values = { marks: scored, totalMarks, grade: gradeFor(scored, totalMarks) };
-      return prisma.result.upsert({
+    results.map(({ studentId, ...values }) =>
+      prisma.result.upsert({
         where: { ownerId_studentId_subjectId: { ownerId, studentId, subjectId } },
         create: { ...values, ownerId, studentId, subjectId },
         update: values,
-      });
-    })
+      })
+    )
   );
+  await resultsSaved(ownerId, { subjectId, results });
 };
 
 /** Adds several students to a subject. Anyone already on it is left as they are. */
@@ -149,5 +152,6 @@ export const enrollStudents = async (ownerId, { subjectId, studentIds }) => {
     data: studentIds.map((studentId) => ({ ownerId, subjectId, studentId })),
     skipDuplicates: true,
   });
+  if (count) await enrolled(ownerId, { subjectId, studentIds });
   return count;
 };
