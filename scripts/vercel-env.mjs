@@ -21,6 +21,10 @@ if (missing.length) {
 const host = settings.SMTP_HOST || "smtp.gmail.com";
 const port = Number(settings.SMTP_PORT || 465);
 const pass = host.endsWith("gmail.com") ? settings.SMTP_PASS.replace(/\s/g, "") : settings.SMTP_PASS;
+if (host.endsWith("gmail.com") && !/^[a-z]{16}$/i.test(pass)) {
+  console.error(`SMTP_PASS is ${pass.length} characters, but a Gmail app password is always 16 letters. Create one at https://myaccount.google.com/apppasswords`);
+  process.exit(1);
+}
 try {
   await nodemailer.createTransport({ host, port, secure: port === 465, auth: { user: settings.SMTP_USER, pass } }).verify();
   console.log("Mail login works.");
