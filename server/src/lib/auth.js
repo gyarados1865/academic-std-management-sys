@@ -198,7 +198,8 @@ export const auth = betterAuth({
       update: {
         before: async (user) => {
           const data = { ...user };
-          if ("name" in data) data.name = cleanName(data.name);
+          // Better Auth passes every known field, including the ones that are not being changed.
+          if (data.name !== undefined) data.name = cleanName(data.name);
           delete data.image;
           return { data };
         },

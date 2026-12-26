@@ -203,6 +203,9 @@ describe("sessions and accounts", () => {
     await api("post", "/auth/update-user", cookie, { name: "  New   Name ", minimumAttendance: 80 }).expect(200);
     await api("post", "/auth/update-user", cookie, { role: "admin" });
     expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 80, role: "user" });
+    // Changing one setting leaves the rest alone.
+    await api("post", "/auth/update-user", cookie, { minimumAttendance: 70 }).expect(200);
+    expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 70 });
     expect((await api("post", "/auth/update-user", cookie, { minimumAttendance: 500 })).status).toBe(400);
     expect((await api("post", "/auth/update-user", cookie, { name: "x" })).status).toBe(400);
   });
