@@ -28,20 +28,21 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
   const colors = useColors();
   const rate = rateWith(student, status);
   return (
-    <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 8 }}>
-      <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12, paddingRight: 8, borderRightWidth: 1, borderColor: colors.margin, marginRight: 8 }}>
-        <Avatar person={student} size={34} />
+    <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 6 }}>
+      <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 6, borderRightWidth: 1, borderColor: colors.margin, marginRight: 6 }}>
+        <Avatar person={student} size={30} />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1}>{student.name}</Text>
-          <Text size="xs" mono tone="muted" numberOfLines={1}>
-            {student.registrationNumber}
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            <Text size="xs" mono tone="muted" numberOfLines={1} ellipsizeMode="head" style={{ flexShrink: 1, letterSpacing: -0.25 }}>
+              {student.registrationNumber}
+            </Text>
             {rate !== null && (
               <Text size="xs" mono tone={rate < minimum ? "danger" : "muted"}>
-                {"  "}
                 {rate}%
               </Text>
             )}
-          </Text>
+          </View>
         </View>
       </View>
       {past.map((day) => (

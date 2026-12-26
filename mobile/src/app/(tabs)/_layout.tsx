@@ -66,7 +66,7 @@ export default function TabLayout() {
         tabBarBackground: () => <Bar />,
         tabBarLabelPosition: "below-icon",
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, elevation: 0, height: 64 + bottom, paddingTop: 4, paddingBottom: bottom + 4 },
-        tabBarLabelStyle: { fontFamily: fonts.sans, fontSize: 12, lineHeight: 16, marginTop: 3 },
+        tabBarLabelStyle: { fontFamily: fonts.sans, fontSize: 11.5, lineHeight: 16, marginTop: 3 },
         tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.text2,
         tabBarHideOnKeyboard: true,

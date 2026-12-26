@@ -28,6 +28,9 @@ const Root = () => (
   </>
 );
 
+// Without a key, every fresh visit counts as the same page and opens where the last one was left.
+if (!history.state?.key) history.replaceState({ ...history.state, key: Math.random().toString(36).slice(2) }, "");
+
 export const router = createBrowserRouter([
   {
     element: <Root />,

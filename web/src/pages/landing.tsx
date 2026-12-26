@@ -383,7 +383,7 @@ export const Landing = () => {
               <div className="rise">
                 <Logo className="mb-8 w-40 max-md:w-32" />
                 <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">Look around with an example term</h2>
-                <p className="mt-3 mb-7 max-w-[46ch] text-base leading-6 text-text-2">
+                <p className="mt-3 mb-7 max-w-[46ch] text-pretty text-base leading-6 text-text-2">
                   One press fills a new workspace with sample students, registers and results. Clear it when you're ready to add your own.
                 </p>
                 {start}
