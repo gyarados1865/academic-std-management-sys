@@ -1,4 +1,4 @@
-import { portals, portalsOf } from "@shared/portals";
+import { portals } from "@shared/portals";
 import type { Person } from "@shared/people";
 import { ownPhotoPath } from "@shared/people";
 import type { Portal } from "@shared/types";
@@ -28,14 +28,14 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 
 import { type SessionUser, signOut, useSession } from "../lib/auth";
 import { useRequests, useStudentHome } from "../lib/hooks";
-import { canOpen, homeOf } from "../lib/portal";
+import { canOpen } from "../lib/portal";
 import { Waiting } from "../pages/waiting";
 import { Avatar } from "./avatar";
 import { Brand } from "./logo";
 import { Presence, useClosing, useGlide } from "./motion";
 import { NotificationBell, useNews } from "./notifications";
 import { ThemeSwitch } from "./theme-switch";
-import { Failed, IconButton, Loading, Segmented } from "./ui";
+import { Failed, IconButton, Loading } from "./ui";
 
 type Item = readonly [to: string, label: string, icon: LucideIcon];
 type Group = { title?: string; items: readonly Item[] };
@@ -111,7 +111,6 @@ const PendingRequests = () => {
 
 const Sidebar = ({ portal, user }: { portal: Portal; user: SessionUser }) => {
   const { id, name, email } = user;
-  const role = user.role as Portal;
   const navigate = useNavigate();
   const own = useStudentHome(portal === "student").data?.records.find(({ photoId }) => photoId);
   const person: Person = { id, name };
@@ -133,11 +132,6 @@ const Sidebar = ({ portal, user }: { portal: Portal; user: SessionUser }) => {
           <NotificationBell />
         </span>
       </div>
-      {portalsOf(role).length > 1 && (
-        <div className="mx-3 mt-3 grid [&>div]:grid [&>div]:grid-cols-2 [&_button]:justify-center">
-          <Segmented<Portal> label="Portal" value={portal} onChange={(next) => navigate(portals[next].home)} options={portalsOf(role).map((key) => [key, portals[key].label])} />
-        </div>
-      )}
       <nav ref={box} aria-label="Main" className="relative mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         <span ref={mark} className="glide rounded-[10px] bg-soft" aria-hidden />
         {nav[portal].map((group, index) => (
@@ -238,11 +232,6 @@ export const Shell = () => {
   const { data: session, isPending, error, refetch } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
-  // The account page belongs to every portal, so it stays in the one it was opened from.
-  const shared = pathname === "/account";
-  const [opened, setOpened] = useState<Portal | null>(null);
-  const here: Portal = pathname.startsWith("/admin") ? "admin" : pathname === "/student" || pathname.startsWith("/student/") ? "student" : "teacher";
-  if (!shared && opened !== here) setOpened(here);
 
   useEffect(() => {
     // The API says the session is over: ask again, which leads to the sign-in page.
@@ -260,10 +249,9 @@ export const Shell = () => {
 
   if (session.user.approval !== "APPROVED") return <Waiting user={session.user} />;
 
-  const role = session.user.role as Portal;
-  if (!canOpen(role, pathname)) return <Navigate to={homeOf(role)} replace />;
+  const portal = session.user.role as Portal;
+  if (!canOpen(portal, pathname)) return <Navigate to={portals[portal].home} replace />;
 
-  const portal = shared ? (opened ?? role) : here;
   const sidebar = <Sidebar portal={portal} user={session.user} />;
 
   return (

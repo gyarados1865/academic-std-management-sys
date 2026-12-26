@@ -56,10 +56,10 @@ it("refuses anything but a small JPEG", async () => {
 
 it("belongs to one account, and not even an admin can reach it", async () => {
   const { body } = await api("put", path, alice.cookie, upload(jpeg(3)));
-  for (const { cookie } of [bob, admin]) {
-    expect((await api("get", `${path}?v=${body.data.photoId}`, cookie)).status).toBe(404);
-    expect((await api("put", path, cookie, upload(jpeg(4)))).status).toBe(404);
-    expect((await api("delete", path, cookie)).status).toBe(404);
+  for (const [{ cookie }, status] of [[bob, 404], [admin, 403]]) {
+    expect((await api("get", `${path}?v=${body.data.photoId}`, cookie)).status).toBe(status);
+    expect((await api("put", path, cookie, upload(jpeg(4)))).status).toBe(status);
+    expect((await api("delete", path, cookie)).status).toBe(status);
   }
   expect((await api("get", path, alice.cookie)).body.equals(jpeg(3))).toBe(true);
 

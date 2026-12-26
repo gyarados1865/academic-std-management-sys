@@ -1,4 +1,4 @@
-import { isPortal, portalFor, portals } from "@shared/portals";
+import { isPortal } from "@shared/portals";
 import type { Portal } from "@shared/types";
 
 const KEY = "sms-portal";
@@ -12,12 +12,10 @@ export const rememberPortal = (portal: Portal) => localStorage.setItem(KEY, port
 
 const inside = (path: string, portal: string) => path === portal || path.startsWith(`${portal}/`);
 
-/** Whether a page belongs to one of this account's portals. The API has the last word on what is in it. */
+/** Whether a page belongs to this account's portal. The API has the last word on what is in it. */
 export const canOpen = (role: Portal, path: string) => {
   if (path === "/account") return true;
   if (inside(path, "/student")) return role === "student";
   if (inside(path, "/admin")) return role === "admin";
-  return role !== "student";
+  return role === "teacher";
 };
-
-export const homeOf = (role: Portal, wanted?: Portal | null) => portals[portalFor(role, wanted)].home;

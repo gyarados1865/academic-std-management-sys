@@ -1,6 +1,6 @@
 import type { Account, Portal } from "./types";
 
-/** The three sides of the product. An admin has a workspace too, so they can open two of them. */
+/** The three sides of the product. Every account has exactly one of them. */
 export const portals: Record<Portal, { label: string; home: string; does: string; signUpNote: string }> = {
   student: {
     label: "Student",
@@ -23,12 +23,6 @@ export const portals: Record<Portal, { label: string; home: string; does: string
 };
 export const PORTALS = Object.keys(portals) as Portal[];
 export const isPortal = (value: unknown): value is Portal => PORTALS.includes(value as Portal);
-
-/** Which portals an account can open. The API decides this again on every request. */
-export const portalsOf = (role: Portal): Portal[] => (role === "admin" ? ["admin", "teacher"] : [role]);
-
-/** The portal to open after signing in: the one that was asked for, if the account has it. */
-export const portalFor = (role: Portal, wanted?: Portal | null) => (wanted && portalsOf(role).includes(wanted) ? wanted : role);
 
 export type AccountStatus = "waiting" | "active" | "suspended" | "disapproved" | "unconfirmed";
 

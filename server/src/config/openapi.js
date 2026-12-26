@@ -330,7 +330,7 @@ export const openapi = {
     version: "1.0.0",
     description:
       "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +
-      "Teachers and admins each have their own workspace, and only see records in it. " +
+      "Each teacher has their own workspace, and only sees records in it. Admins have none. " +
       "Student accounts only see the records that hold their own confirmed email address.",
     license: { name: "MIT", url: "https://opensource.org/licenses/MIT" },
   },

@@ -47,8 +47,8 @@ it("covers every resource", () => {
   expect(Object.keys(recordKeys).sort()).toEqual([...paths].sort());
 });
 
-describe.each(["bob", "admin"])("%s cannot reach Alice's records", (who) => {
-  const cookie = () => ({ bob, admin })[who].cookie;
+describe("bob cannot reach Alice's records", () => {
+  const cookie = () => bob.cookie;
 
   it.each(paths)("in %s", async (path) => {
     const before = await snapshot();
@@ -158,9 +158,7 @@ describe("summaries only count the caller's records", () => {
   it("in analytics, options and exports", async () => {
     const range = "from=2026-08-01&to=2026-12-31";
     for (const filter of ["", `&subjectId=${hers.subject.id}`, `&departmentId=${hers.department.id}`]) {
-      const { body } = await api("get", `/analytics?${range}${filter}`, admin.cookie);
-      expect(body.data.attendance.total).toBe(0);
-      expect(body.data.results.total).toBe(0);
+      const { body } = await api("get", `/analytics?${range}${filter}`, bob.cookie);
       expect(JSON.stringify(body)).not.toContain("Ayesha");
     }
 
@@ -178,6 +176,34 @@ describe("summaries only count the caller's records", () => {
     await api("post", "/account/clear", carol.cookie, { confirm: "DELETE" }).expect(200);
     expect(await snapshot()).toEqual(before);
   });
+});
+
+it("has no workspace for admins", async () => {
+  const before = await snapshot();
+  const routes = [
+    ...paths.flatMap((path) => {
+      const one = `/${path}/${hers[recordKeys[path]].id}`;
+      return [["get", `/${path}`], ["get", one], ["post", `/${path}`, change[path]], ["put", one, change[path]], ["patch", one, change[path]], ["delete", one]];
+    }),
+    ["get", "/options"],
+    ["get", "/analytics?from=2026-08-01&to=2026-12-31"],
+    ["get", `/register?subjectId=${hers.subject.id}&date=2026-09-01`],
+    ["put", "/register", {}],
+    ["get", `/marksheet?subjectId=${hers.subject.id}`],
+    ["put", "/marksheet", {}],
+    ["post", "/enrollments/bulk", {}],
+    ["get", "/requests"],
+    ["put", "/requests/open", {}],
+    ["get", `/students/${hers.student.id}/photo`],
+    ["get", "/account/export"],
+    ["post", "/account/sample-data"],
+    ["post", "/account/clear", { confirm: "DELETE" }],
+  ];
+  for (const [method, path, body] of routes) {
+    const response = await api(method, path, admin.cookie, body);
+    expect([method, path, response.status]).toEqual([method, path, 403]);
+  }
+  expect(await snapshot()).toEqual(before);
 });
 
 describe("admin pages", () => {

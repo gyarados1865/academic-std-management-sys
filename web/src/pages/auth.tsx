@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 
-import { PORTALS, isPortal, portalFor, portals, portalsOf, wrongPortal } from "@shared/portals";
+import { PORTALS, isPortal, portals, wrongPortal } from "@shared/portals";
 import type { Portal } from "@shared/types";
 import { Brand } from "../components/logo";
 import { PortalPicker, PortalScene } from "../components/portal";
@@ -10,7 +10,7 @@ import { Button, Input, Notice, useTitle, useToast } from "../components/ui";
 import { queryClient } from "../lib/api";
 import { AuthFailure, authClient, must, useSession } from "../lib/auth";
 import { useSubmit } from "../lib/hooks";
-import { canOpen, homeOf, lastPortal, rememberPortal } from "../lib/portal";
+import { canOpen, lastPortal, rememberPortal } from "../lib/portal";
 
 const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
 
@@ -32,11 +32,11 @@ const Arrive = ({ role, wanted }: { role: Portal; wanted: Portal | null }) => {
   const { state } = useLocation();
   const toast = useToast();
   useEffect(() => {
-    if (wanted && !portalsOf(role).includes(wanted)) toast(wrongPortal(role));
-    rememberPortal(portalFor(role, wanted));
+    if (wanted && wanted !== role) toast(wrongPortal(role));
+    rememberPortal(role);
   }, [role, wanted, toast]);
   const from = (state as { from?: string } | null)?.from;
-  return <Navigate to={from && canOpen(role, from) ? from : homeOf(role, wanted)} replace />;
+  return <Navigate to={from && canOpen(role, from) ? from : portals[role].home} replace />;
 };
 
 /** A form, and the photograph of the portal it leads to: beside it, or above it on a phone. */

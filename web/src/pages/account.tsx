@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ago, day, deviceName, number } from "@shared/format";
+import type { Portal } from "@shared/types";
 import { Presence } from "../components/motion";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
@@ -150,7 +151,7 @@ const Preferences = () => {
           ["dark", "Dark"],
         ]}
       />
-      {user.role !== "student" && (
+      {user.role === "teacher" && (
         <form {...form(submit)} className="mt-6 space-y-5 border-t border-line pt-5">
           <Input
             label="Minimum attendance, percent"
@@ -332,7 +333,8 @@ const Data = () => {
 };
 
 const DeleteAccount = () => {
-  const student = useUser().role === "student";
+  const { role } = useUser();
+  const keeps = { student: "Your account and class requests, for good", teacher: "Your account and everything in it, for good", admin: "Your account, for good" }[role as Portal];
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const { refetch } = useSession();
@@ -342,7 +344,7 @@ const DeleteAccount = () => {
     await refetch();
   });
   return (
-    <Section title="Delete account" note={student ? "Your account and class requests, for good" : "Your account and everything in it, for good"}>
+    <Section title="Delete account" note={keeps}>
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete account
       </Button>
@@ -353,7 +355,7 @@ const DeleteAccount = () => {
               <DialogBody>
                 <div className="space-y-5">
                   <p className="text-text-2">
-                    {student
+                    {role === "student"
                       ? "Your account will be deleted straight away. The attendance and marks your teachers keep stay with them. This can't be undone."
                       : "Your account and every record in it will be deleted straight away. This can't be undone."}
                   </p>
@@ -412,7 +414,7 @@ export const Account = () => {
         <Preferences />
         <Password />
         <Devices />
-        {role !== "student" && <Data />}
+        {role === "teacher" && <Data />}
         <DeleteAccount />
       </div>
     </>

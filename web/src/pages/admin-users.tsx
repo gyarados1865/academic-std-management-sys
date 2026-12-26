@@ -45,7 +45,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
       <Confirm
         title={`Make ${user.name} an admin?`}
         action="Make admin"
-        body="Admins approve, suspend and delete accounts, and see the activity overview. They can't open anyone's records."
+        body={`Admins approve, suspend and delete accounts, and see the activity overview. They can't open anyone's records.${user.role === "teacher" ? " Their own workspace is kept, but stays closed while they are an admin." : ""}`}
         onClose={() => setAsking(null)}
         onConfirm={() => change({ role: "admin" }, `${user.name} is now an admin`)}
       />

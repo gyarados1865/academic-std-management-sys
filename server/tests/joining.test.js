@@ -133,15 +133,32 @@ it("is decided by the class's own teacher and nobody else", async () => {
   const { teacher, student, subject } = await start();
   await open(teacher, subject);
   const { id } = portal(await api("post", "/student/requests", student.cookie, { subjectId: subject.id, registrationNumber: "FA26-040", gender: "MALE" }).expect(201));
-  for (const other of [bob, admin]) {
-    expect(await requestsOf(other)).toEqual([]);
-    await api("post", `/requests/${id}/accept`, other.cookie).expect(404);
-    await api("post", `/requests/${id}/decline`, other.cookie).expect(404);
-    expect(portal(await api("put", "/requests/open", other.cookie, { subjectIds: [subject.id], open: false })).count).toBe(0);
+  expect(await requestsOf(bob)).toEqual([]);
+  expect(portal(await api("put", "/requests/open", bob.cookie, { subjectIds: [subject.id], open: false })).count).toBe(0);
+  for (const [other, status] of [[bob, 404], [admin, 403]]) {
+    await api("post", `/requests/${id}/accept`, other.cookie).expect(status);
+    await api("post", `/requests/${id}/decline`, other.cookie).expect(status);
   }
   expect((await prisma.joinRequest.findUnique({ where: { id } })).status).toBe("PENDING");
   // The database refuses a request that names one teacher's class under another.
   await expect(prisma.joinRequest.create({ data: { ownerId: bob.id, userId: hamza.id, subjectId: subject.id } })).rejects.toThrow();
+});
+
+it("closes a teacher's classes while they are an admin, and keeps their records", async () => {
+  const { teacher, student, subject } = await start();
+  await open(teacher, subject);
+  const found = async () => portal(await api("get", "/student/classes?search=", student.cookie).expect(200)).some(({ id }) => id === subject.id);
+  const become = (role) => api("patch", `/admin/users/${teacher.id}`, admin.cookie, { role }).expect(200);
+  expect(await found()).toBe(true);
+
+  await become("admin");
+  expect(await found()).toBe(false);
+  await api("post", "/student/requests", student.cookie, { subjectId: subject.id, registrationNumber: "FA26-041", gender: "MALE" }).expect(404);
+  await api("get", "/subjects", teacher.cookie).expect(403);
+
+  await become("teacher");
+  expect(await found()).toBe(true);
+  await api("get", `/subjects/${subject.id}`, teacher.cookie).expect(200);
 });
 
 it("is limited to a number a day", async () => {

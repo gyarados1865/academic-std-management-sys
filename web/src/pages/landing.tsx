@@ -19,7 +19,6 @@ import { MarkKey, RegisterGrid } from "../components/register";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
-import { homeOf } from "../lib/portal";
 import type { PhotoName } from "../photos";
 
 const letters: Record<string, AttendanceStatus> = { P: "PRESENT", A: "ABSENT", L: "LATE" };
@@ -328,7 +327,7 @@ export const Landing = () => {
     document.title = "SMS: student management for attendance and results";
   }, []);
 
-  const home = session ? homeOf(session.user.role as Portal) : "";
+  const home = session ? portals[session.user.role as Portal].home : "";
   const start = session ? (
     <Link to={home} className={buttonClass("primary", true)}>
       Open your portal

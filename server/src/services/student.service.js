@@ -15,6 +15,9 @@ export const recordsOf = (user, where = {}) => ({
   owner: { suspendedAt: null },
 });
 
+/** An admin's old classes are closed: nobody could answer the request. */
+const takesRequests = { openToRequests: true, owner: { role: "teacher", suspendedAt: null } };
+
 const MAX_DAYS = 600;
 
 const subjectFields = {
@@ -106,8 +109,7 @@ export const findClasses = async (user, { search }) => {
   const contains = search && { contains: literal(search), mode: "insensitive" };
   const subjects = await prisma.subject.findMany({
     where: {
-      openToRequests: true,
-      owner: { suspendedAt: null },
+      ...takesRequests,
       ...(contains && {
         OR: [{ name: contains }, { code: contains }, { teacher: { name: contains } }, { owner: { name: contains } }],
       }),
@@ -147,7 +149,7 @@ export const listOwnRequests = async (user) => {
 
 export const askToJoin = async (user, { subjectId, registrationNumber, gender }) => {
   const subject = await prisma.subject.findFirst({
-    where: { id: subjectId, openToRequests: true, owner: { suspendedAt: null } },
+    where: { id: subjectId, ...takesRequests },
     select: { ownerId: true, enrollments: { where: { student: recordsOf(user), status: "ENROLLED" }, select: { id: true } } },
   });
   if (!subject) throw notFound("Class");

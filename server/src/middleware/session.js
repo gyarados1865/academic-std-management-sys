@@ -22,9 +22,9 @@ export const requireAdmin = (req, res, next) => {
   next();
 };
 
-/** Teachers and admins each keep a workspace. Students have none. */
+/** Only teachers keep a workspace. Admins look after accounts, and students read their own records. */
 export const requireTeacher = (req, res, next) => {
-  if (req.user.role === "student") throw forbidden("Student accounts can't open this.");
+  if (req.user.role !== "teacher") throw forbidden("This is for teacher accounts.");
   next();
 };
 

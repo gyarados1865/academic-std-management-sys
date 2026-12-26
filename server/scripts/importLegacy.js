@@ -2,8 +2,9 @@
  * Copies the records from the first version of this project into one account.
  * The old database is only ever read. Safe to run again: rows already copied are skipped.
  *
- *   npm run db:import                          goes to the first address in ADMIN_EMAILS
- *   npm run db:import -- --owner you@x.com     goes to that account instead
+ *   npm run db:import -- --owner you@example.com
+ *
+ * The account has to be a teacher's. It is created if there is none yet.
  */
 import "dotenv/config";
 
@@ -27,8 +28,9 @@ const source = secureUrl(process.env.LEGACY_DATABASE_URL);
 if (!source) fail("Set LEGACY_DATABASE_URL in server/.env to the old database.");
 if (source === env.DATABASE_URL) fail("LEGACY_DATABASE_URL and DATABASE_URL are the same database.");
 
-const email = (values.owner ?? env.ADMIN_EMAILS[0])?.trim().toLowerCase();
-if (!email) fail("Set ADMIN_EMAILS in server/.env, or pass --owner with an email address.");
+const email = values.owner?.trim().toLowerCase();
+if (!email) fail("Say whose records these are: npm run db:import -- --owner you@example.com");
+if (env.ADMIN_EMAILS.includes(email)) fail("Admins keep no records. Pass a teacher's address instead.");
 
 // The old columns hold UTC times without saying so. The driver would otherwise read
 // them in this computer's time zone, which can move a date to the day before.
@@ -73,10 +75,12 @@ try {
         id: randomUUID(),
         email,
         name: email.split("@")[0],
-        role: env.ADMIN_EMAILS.includes(email) ? "admin" : "teacher",
+        role: "teacher",
         approval: "APPROVED",
       },
     });
+
+    if (owner.role !== "teacher") throw new Error("That address belongs to an account that is not a teacher's.");
 
     for (const [table, rows] of tables) {
       const taken = await tx[table].count({
