@@ -1,17 +1,26 @@
-# Academic
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" width="150" alt="Student Management System logo: a graduation cap in a laurel wreath">
+</picture>
 
-Attendance registers, marksheets and student records for people who teach. There is a website, an Android app and a REST API, and all three share the same account and data.
+# SMS
+
+SMS is a student management system: attendance registers, marksheets and student records for people who teach. There is a website, an Android app and a REST API, and all three share the same account and data.
 
 Anyone can sign up and start right away. Each account gets its own private workspace, so one teacher never sees another's students.
 
 **[Open the site](https://academic-std-management-sys.vercel.app)** or read the [API documentation](https://academic-std-management-sys.vercel.app/api/docs/).
 
-![The attendance register, with a column for each class and today's marks highlighted](docs/attendance.jpg)
+![The main page, with a photograph of a class where each student can be marked present, late or absent](docs/landing.jpg)
 
 <p>
-  <img src="docs/overview.jpg" width="59%" alt="The overview page, with attendance by week and the students below the minimum">
-  <img src="docs/app-attendance.jpg" width="18.5%" alt="Marking attendance in the app">
-  <img src="docs/app-analytics.jpg" width="18.5%" alt="Analytics in the app, in the dark theme">
+  <img src="docs/overview.jpg" width="49%" alt="The overview page, with attendance by week and the classes not marked today">
+  <img src="docs/attendance.jpg" width="49%" alt="The attendance register, with a column for each class and today's marks highlighted">
+</p>
+<p>
+  <img src="docs/app-overview.jpg" width="24%" alt="The overview in the app">
+  <img src="docs/app-attendance.jpg" width="24%" alt="Marking attendance in the app">
+  <img src="docs/app-analytics.jpg" width="24%" alt="Analytics in the app, in the dark theme">
 </p>
 
 ## What it does
@@ -20,6 +29,7 @@ Anyone can sign up and start right away. Each account gets its own private works
 - **Results.** Type marks down a sheet and see each grade as you go.
 - **Analytics.** Attendance over time and by subject, grades, averages, and who is below your minimum. Filter by period, department and subject. Every chart also has a table view.
 - **Records.** Students, teachers, departments, courses, semesters, subjects and enrollments, with search, filters, sorting and paging.
+- **Student photos.** Add one from your computer, your phone's gallery or its camera. They are cropped to a square and only your account can see them.
 - **Accounts.** Sign in with a password or an emailed code, reset your password, change your email address, sign out other devices, download your data, or delete everything.
 - **Admins.** Suspend, restore or delete accounts and see how the site is used. Admins see totals only and can't open anyone's records.
 
@@ -130,6 +140,10 @@ Errors are always JSON, with a message written for people:
 - **Codes** expire after 10 minutes and are stored hashed. Forms answer the same way whether or not an address has an account.
 - **Browser protection.** A strict content security policy, HTTPS only, no framing, and requests from other sites are refused.
 - **Secrets** live in `server/.env` and in Vercel's settings, never in the repository.
+
+## Photographs
+
+From [Unsplash](https://unsplash.com/license), free to use: [the class](https://unsplash.com/photos/professor-teaching-students-in-a-lecture-hall-1oefhxwrgP4) by Vitaly Gariev, [the classroom](https://unsplash.com/photos/a-classroom-filled-with-lots-of-desks-and-chairs-Qw6wa96IvvQ) by Nathan Cima, [the notebook](https://unsplash.com/photos/person-holding-on-red-pen-while-writing-on-book-333oj7zFsdg) by lilartsy, [the graduates](https://unsplash.com/photos/people-throwing-hats-on-air-_kd5cxwZOK4) by Pang Yuhao, [the friends](https://unsplash.com/photos/a-group-of-people-sitting-around-a-wooden-table-LCwo5opgr9M) by Sanket Mishra and [the campus](https://unsplash.com/photos/a-couple-of-people-that-are-standing-in-front-of-a-building-0UnuYI_HrTA) by The Jopwell Collection.
 
 ## Author
 
