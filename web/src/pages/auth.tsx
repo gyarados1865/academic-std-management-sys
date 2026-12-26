@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router";
 
 import type { AttendanceStatus } from "@shared/types";
 import { Brand, Mark } from "../components/marks";
+import { ThemeSwitch } from "../components/theme-switch";
 import { Button, Input, Notice, useTitle } from "../components/ui";
 import { queryClient } from "../lib/api";
 import { AuthFailure, authClient, must, useSession } from "../lib/auth";
@@ -30,9 +31,12 @@ const AuthLayout = ({ title, note, children, footer }: { title: string; note?: R
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <main className="flex flex-col px-6 py-6 sm:px-10">
-        <Link to="/" className="self-start rounded-lg">
-          <Brand />
-        </Link>
+        <div className="flex h-11 items-center">
+          <Link to="/" className="mr-auto rounded-lg">
+            <Brand />
+          </Link>
+          <ThemeSwitch className="-mr-2 max-md:size-11!" />
+        </div>
         <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-12">
           <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
           {note && <p className="mt-2 text-text-2">{note}</p>}

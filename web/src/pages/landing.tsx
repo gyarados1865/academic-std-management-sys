@@ -6,6 +6,7 @@ import type { Marks } from "@shared/marks";
 import type { AttendanceStatus, RegisterStudent } from "@shared/types";
 import { Brand, Mark, Strip } from "../components/marks";
 import { MarkKey, RegisterGrid } from "../components/register";
+import { ThemeSwitch } from "../components/theme-switch";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
 
@@ -157,10 +158,11 @@ export const Landing = () => {
 
   return (
     <>
-      <header className="mx-auto flex h-18 max-w-[1200px] items-center gap-6 px-6 max-md:px-4">
+      <header className="mx-auto flex h-18 max-w-[1200px] items-center gap-4 px-6 max-md:gap-2 max-md:px-4">
         <Link to="/" className="mr-auto rounded-lg">
           <Brand />
         </Link>
+        <ThemeSwitch className="max-md:size-11!" />
         {session ? (
           <Link to="/overview" className={buttonClass("secondary")}>
             Overview

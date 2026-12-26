@@ -178,6 +178,112 @@ dialog::backdrop {
   }
 }
 
+/* Switching between light and dark. Registered as colours, the values themselves can ease over. */
+@property --page {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f7f8fa;
+}
+@property --deep {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f1f2f5;
+}
+@property --card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #eff1f4;
+}
+@property --line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(23 25 31 / 0.1);
+}
+@property --rule {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(42 93 176 / 0.16);
+}
+@property --margin {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(200 57 63 / 0.42);
+}
+@property --text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #17191f;
+}
+@property --text-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4d5159;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #696d76;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2a5db0;
+}
+@property --accent-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #244f97;
+}
+@property --accent-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2a5db0;
+}
+@property --on-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --present {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2a5db0;
+}
+@property --late {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b87d12;
+}
+@property --absent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c8393f;
+}
+@property --danger-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b42f35;
+}
+@property --good-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #15803d;
+}
+.theme-fading {
+  /* "all" leaves custom properties out, so each one is named. */
+  transition-property: --page, --deep, --card, --raised, --line, --rule, --margin, --text, --text-2, --muted, --accent, --accent-hover, --accent-text, --on-accent, --present, --late, --absent, --danger-text, --good-text;
+  transition-duration: 280ms;
+  transition-timing-function: ease-out;
+}
+.theme-fading * {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

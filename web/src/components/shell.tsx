@@ -5,6 +5,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { queryClient } from "../lib/api";
 import { authClient, useSession } from "../lib/auth";
 import { Brand } from "./marks";
+import { ThemeSwitch } from "./theme-switch";
 import { Failed, IconButton, Loading } from "./ui";
 
 const groups = [
@@ -28,9 +29,12 @@ const Sidebar = ({ admin, name, email }: { admin: boolean; name: string; email: 
   const navigate = useNavigate();
   return (
     <div className="flex h-full flex-col">
-      <Link to="/overview" className="flex h-16 shrink-0 items-center rounded-lg px-5">
-        <Brand />
-      </Link>
+      <div className="flex h-16 shrink-0 items-center pr-3 pl-5">
+        <Link to="/overview" className="mr-auto rounded-lg">
+          <Brand />
+        </Link>
+        <ThemeSwitch className="max-lg:hidden" />
+      </div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {[...groups, ...(admin ? [adminGroup] : [])].map((group, index) => (
           <div key={index} className={index ? "mt-6" : ""}>
@@ -110,6 +114,7 @@ export const Shell = () => {
         <Link to="/overview" className="mr-auto">
           <Brand />
         </Link>
+        <ThemeSwitch className="size-11!" />
         <IconButton label="Open menu" onClick={() => setMenuOpen(true)} className="size-11!">
           <Menu size={20} strokeWidth={1.5} />
         </IconButton>

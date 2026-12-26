@@ -15,28 +15,45 @@ const read = (): Theme => {
 };
 let current = read();
 
+const isDark = () => current === "dark" || (current === "system" && media.matches);
+
 const apply = () => {
-  const dark = current === "dark" || (current === "system" && media.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const root = document.documentElement;
+  root.dataset.theme = isDark() ? "dark" : "light";
+  // The bar around the page on phones follows the choice, not the system. Same values as --page.
+  const page = isDark() ? "#141415" : "#f7f8fa";
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => (meta.content = page));
   listeners.forEach((listener) => listener());
 };
 media.addEventListener("change", apply);
+if (current !== "system") apply();
+
+let fading = 0;
+/** The colours ease over for a moment after a switch. See .theme-fading in styles.css. */
+const fade = () => {
+  const { classList } = document.documentElement;
+  classList.add("theme-fading");
+  window.clearTimeout(fading);
+  fading = window.setTimeout(() => classList.remove("theme-fading"), 320);
+};
 
 export const setTheme = (theme: Theme) => {
+  const before = isDark();
   current = theme;
   try {
     localStorage.setItem("theme", theme);
   } catch {
     // Without storage the choice lasts until the page is closed.
   }
+  if (before !== isDark()) fade();
   apply();
 };
 
-export const useTheme = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current
-  );
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+export const useTheme = () => useSyncExternalStore(subscribe, () => current);
+export const useIsDark = () => useSyncExternalStore(subscribe, isDark);
