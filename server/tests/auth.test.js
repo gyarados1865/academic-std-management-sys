@@ -26,7 +26,7 @@ describe("signing up", () => {
 
   it("signs in once the code is confirmed, with no approval step", async () => {
     const { cookie, email } = await signUp();
-    expect((await me(cookie)).user).toMatchObject({ email, role: "user", emailVerified: true, minimumAttendance: 75 });
+    expect((await me(cookie)).user).toMatchObject({ email, role: "teacher", emailVerified: true, minimumAttendance: 75 });
     expect((await api("get", "/students", cookie)).status).toBe(200);
   });
 
@@ -35,7 +35,7 @@ describe("signing up", () => {
     const body = { name: "Mallory", email, password: PASSWORD, image: "https://example.test/x.png" };
     const response = await api("post", "/auth/sign-up/email", null, { ...body, role: "admin", emailVerified: true });
     const user = await prisma.user.findUnique({ where: { email } });
-    if (response.status === 200) expect(user).toMatchObject({ role: "user", emailVerified: false, image: null });
+    if (response.status === 200) expect(user).toMatchObject({ role: "teacher", emailVerified: false, image: null });
     else expect(user).toBeNull();
   });
 
@@ -202,7 +202,7 @@ describe("sessions and accounts", () => {
     const { cookie } = await signUp();
     await api("post", "/auth/update-user", cookie, { name: "  New   Name ", minimumAttendance: 80 }).expect(200);
     await api("post", "/auth/update-user", cookie, { role: "admin" });
-    expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 80, role: "user" });
+    expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 80, role: "teacher" });
     // Changing one setting leaves the rest alone.
     await api("post", "/auth/update-user", cookie, { minimumAttendance: 70 }).expect(200);
     expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 70 });

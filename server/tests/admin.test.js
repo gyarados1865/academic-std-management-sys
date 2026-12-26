@@ -37,13 +37,13 @@ it("promotes and demotes, effective on the next request", async () => {
   const other = await signUp({ name: "Second Admin" });
   await api("patch", `/admin/users/${other.id}`, admin.cookie, { role: "admin" }).expect(200);
   expect((await api("get", "/admin/users", other.cookie)).status).toBe(200);
-  await api("patch", `/admin/users/${other.id}`, admin.cookie, { role: "user" }).expect(200);
+  await api("patch", `/admin/users/${other.id}`, admin.cookie, { role: "teacher" }).expect(200);
   expect((await api("get", "/admin/users", other.cookie)).status).toBe(403);
 });
 
 it("never lets admins lock themselves out", async () => {
   for (const [method, path, body] of [
-    ["patch", "", { role: "user" }],
+    ["patch", "", { role: "teacher" }],
     ["patch", "", { suspended: true }],
     ["post", "/sign-out"],
     ["delete", ""],

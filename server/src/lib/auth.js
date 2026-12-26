@@ -65,6 +65,16 @@ const accountLimits = {
   "/email-otp/change-email": { name: "change-email-code", max: 10, seconds: quarterHour },
 };
 
+/**
+ * The sign-up form may ask for the student portal and nothing else. Admins are
+ * named in ADMIN_EMAILS, or chosen by another admin.
+ */
+const roleFor = (email, portal) => {
+  // Safe to grant now: nobody can sign in before confirming the address.
+  if (env.ADMIN_EMAILS.includes(email.toLowerCase())) return "admin";
+  return portal === "student" ? "student" : "teacher";
+};
+
 /** The same limit, reported the way Better Auth reports its own errors. */
 const limitAuth = async (key, limit) => {
   try {
@@ -98,7 +108,7 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       // input: false means nobody can set these through sign-up or their profile.
-      role: { type: "string", input: false, defaultValue: "user" },
+      role: { type: "string", input: false, defaultValue: "teacher" },
       suspendedAt: { type: "date", input: false, required: false },
       minimumAttendance: {
         type: "number",
@@ -182,13 +192,12 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => ({
+        before: async (user, ctx) => ({
           data: {
             ...user,
             name: cleanName(user.name),
             image: null,
-            // Safe to grant now: nobody can sign in before confirming the address.
-            role: env.ADMIN_EMAILS.includes(user.email.toLowerCase()) ? "admin" : "user",
+            role: roleFor(user.email, ctx?.body?.portal),
           },
         }),
         after: async (user) => {

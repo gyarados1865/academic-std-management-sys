@@ -13,6 +13,7 @@ export default {
     description: optionalText("Description", 1000),
     semesterId: id("Semester"),
     teacherId: id("Teacher").allow(null, ""),
+    openToRequests: Joi.boolean().label("Open to requests"),
   }),
   required: ["name", "code", "creditHours", "semesterId"],
   search: ["name", "code"],

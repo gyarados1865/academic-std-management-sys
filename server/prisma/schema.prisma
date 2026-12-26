@@ -7,8 +7,17 @@ datasource db {
 }
 
 enum UserRole {
-  user
+  /// Keeps a workspace of their own.
+  teacher
   admin
+  /// Sees only their own attendance and results, in other people's workspaces.
+  student
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }
 
 enum Gender {
@@ -59,7 +68,7 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  role              UserRole  @default(user)
+  role              UserRole  @default(teacher)
   suspendedAt       DateTime?
   /// Students under this percentage are listed as falling behind.
   minimumAttendance Int       @default(75)
@@ -76,6 +85,9 @@ model User {
   enrollments Enrollment[]
   attendances Attendance[]
   results     Result[]
+
+  joinRequests     JoinRequest[] @relation("asked")
+  receivedRequests JoinRequest[] @relation("received")
 
   @@index([createdAt])
 }
@@ -208,6 +220,7 @@ model Student {
   ownerId            String
   owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   name               String
+  /// Always in lower case. A student account with this address can see the record.
   email              String?
   registrationNumber String
   gender             Gender
@@ -222,7 +235,7 @@ model Student {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  department  Department   @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
+  department  Department    @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
   enrollments Enrollment[]
   attendances Attendance[]
   results     Result[]
@@ -231,6 +244,7 @@ model Student {
   @@unique([ownerId, id])
   @@unique([ownerId, registrationNumber])
   @@index([ownerId, departmentId])
+  @@index([email])
 }
 
 /// Kept apart from Student, so lists of students never load the images.
@@ -283,23 +297,26 @@ model Semester {
 }
 
 model Subject {
-  id          String   @id @default(cuid())
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name        String
-  code        String
-  creditHours Int
-  description String?
-  semesterId  String
-  teacherId   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(cuid())
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name           String
+  code           String
+  creditHours    Int
+  description    String?
+  semesterId     String
+  teacherId      String?
+  /// Students can find the class and ask to join it.
+  openToRequests Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  semester    Semester     @relation(fields: [ownerId, semesterId], references: [ownerId, id], onDelete: Restrict)
-  teacher     Teacher?     @relation(fields: [ownerId, teacherId], references: [ownerId, id], onDelete: Restrict)
-  enrollments Enrollment[]
-  attendances Attendance[]
-  results     Result[]
+  semester     Semester      @relation(fields: [ownerId, semesterId], references: [ownerId, id], onDelete: Restrict)
+  teacher      Teacher?      @relation(fields: [ownerId, teacherId], references: [ownerId, id], onDelete: Restrict)
+  enrollments  Enrollment[]
+  attendances  Attendance[]
+  results      Result[]
+  joinRequests JoinRequest[]
 
   @@unique([ownerId, id])
   @@unique([ownerId, code])
@@ -323,6 +340,29 @@ model Enrollment {
 
   @@unique([ownerId, studentId, subjectId])
   @@index([ownerId, subjectId])
+}
+
+/// A student account asking to join a class. The teacher who owns it decides.
+model JoinRequest {
+  id        String  @id @default(cuid())
+  ownerId   String
+  owner     User    @relation("received", fields: [ownerId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation("asked", fields: [userId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject @relation(fields: [ownerId, subjectId], references: [ownerId, id], onDelete: Cascade)
+
+  /// Only sent when the teacher has no record of the student yet.
+  registrationNumber String?
+  gender             Gender?
+
+  status    RequestStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  decidedAt DateTime?
+
+  @@unique([subjectId, userId])
+  @@index([ownerId, status])
+  @@index([userId])
 }
 
 model Attendance {

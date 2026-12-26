@@ -8,13 +8,14 @@ import { validateBody, validateQuery } from "../middleware/validate.js";
 import {
   deleteUser,
   getActivity,
+  getOverview,
   getUser,
   listUsers,
   signOutUser,
   updateUser,
 } from "../services/admin.service.js";
 
-const role = choice("Role", ["user", "admin"]);
+const role = choice("Role", ["teacher", "student", "admin"]);
 
 export const schemas = {
   users: Joi.object({
@@ -33,6 +34,10 @@ export const schemas = {
 const router = Router();
 
 router.use(requireAdmin);
+
+router.get("/overview", async (req, res) => {
+  res.json({ success: true, data: await getOverview() });
+});
 
 router.get("/users", validateQuery(schemas.users), async (req, res) => {
   res.json({ success: true, ...(await listUsers(req.filters)) });

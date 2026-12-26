@@ -28,7 +28,7 @@ export const getOptions = async (ownerId) => {
     }),
     prisma.subject.findMany({
       where,
-      select: { id: true, name: true, code: true, semesterId: true, _count: { select: { enrollments: true } } },
+      select: { id: true, name: true, code: true, semesterId: true, openToRequests: true, _count: { select: { enrollments: true } } },
       orderBy: { code: "asc" },
     }),
     prisma.teacher.findMany({ where: { ownerId, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),

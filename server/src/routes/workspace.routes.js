@@ -7,6 +7,7 @@ import { throttle } from "../lib/throttle.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
 import { getAnalytics } from "../services/analytics.service.js";
 import { getPhoto, removePhoto, savePhoto } from "../services/photo.service.js";
+import { acceptRequest, declineRequest, listRequests, setOpen } from "../services/requests.service.js";
 import {
   enrollStudents,
   getMarksheet,
@@ -67,6 +68,10 @@ export const schemas = {
     subjectId: id("Subject").required(),
     studentIds: Joi.array().items(id("Student")).min(1).max(MAX_CLASS).unique().required().label("Students"),
   }),
+  open: Joi.object({
+    subjectIds: Joi.array().items(id("Class")).min(1).max(MAX_CLASS).unique().required().label("Classes"),
+    open: Joi.boolean().required().label("Open"),
+  }),
   photo: Joi.object({
     image: Joi.string()
       .base64()
@@ -113,6 +118,28 @@ router.post("/enrollments/bulk", validateBody(schemas.enroll), async (req, res) 
   const count = await enrollStudents(req.user.id, req.body);
   if (count) await logActivity(req.user.id, "record.created", "enrollment", count);
   res.status(201).json({ success: true, message: `${count} enrolled.`, data: { count } });
+});
+
+router.get("/requests", async (req, res) => {
+  res.json({ success: true, data: await listRequests(req.user.id) });
+});
+
+router.put("/requests/open", validateBody(schemas.open), async (req, res) => {
+  const count = await setOpen(req.user.id, req.body);
+  await logActivity(req.user.id, "record.updated", "subject", count);
+  res.json({ success: true, message: "Saved.", data: { count } });
+});
+
+router.post("/requests/:id/accept", async (req, res) => {
+  const data = await acceptRequest(req.user.id, req.params.id);
+  await logActivity(req.user.id, "request.accepted");
+  res.json({ success: true, message: "Added to the class.", data });
+});
+
+router.post("/requests/:id/decline", async (req, res) => {
+  await declineRequest(req.user.id, req.params.id);
+  await logActivity(req.user.id, "request.declined");
+  res.json({ success: true, message: "Request declined." });
 });
 
 router.get("/students/:id/photo", async (req, res) => {

@@ -1,9 +1,11 @@
 import { Router } from "express";
 
-import { limitWrites, requireUser } from "../middleware/session.js";
+import { limitWrites, requireTeacher, requireUser } from "../middleware/session.js";
 import { resources } from "../resources/index.js";
 import adminRoutes from "./admin.routes.js";
 import { crudRoutes } from "./crud.routes.js";
+import portalRoutes from "./portal.routes.js";
+import studentRoutes from "./student.routes.js";
 import workspaceRoutes from "./workspace.routes.js";
 
 const router = Router();
@@ -12,6 +14,11 @@ const router = Router();
 router.use(requireUser, limitWrites);
 
 router.use("/admin", adminRoutes);
+router.use("/student", studentRoutes);
+router.use("/account/portal", portalRoutes);
+
+// Everything from here on works on the caller's own workspace.
+router.use(requireTeacher);
 router.use(workspaceRoutes);
 
 for (const [path, resource] of Object.entries(resources)) {

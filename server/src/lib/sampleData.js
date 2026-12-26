@@ -77,6 +77,7 @@ export const buildSampleData = (ownerId, today = new Date()) => {
     return row({
       name,
       gender,
+      email: `${name.toLowerCase().replace(" ", ".")}@example.test`,
       registrationNumber: `FA${year}-${inComputing ? "BCS" : "BEE"}-${String(index + 1).padStart(3, "0")}`,
       departmentId: inComputing ? computing.id : electrical.id,
     });

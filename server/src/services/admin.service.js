@@ -109,6 +109,30 @@ export const deleteUser = async (admin, id) => {
   await prisma.user.delete({ where: { id } });
 };
 
+/** The front page of the admin portal: how many people, how much is kept, who is new. */
+export const getOverview = async () => {
+  const week = new Date(Date.now() - 7 * DAY);
+  const [roles, [totals], newest] = await Promise.all([
+    prisma.user.groupBy({ by: ["role"], _count: true }),
+    prisma.$queryRaw`SELECT
+      (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${week}) AS "newUsers",
+      (SELECT count(DISTINCT "userId")::int FROM "Activity" WHERE "createdAt" >= ${week}) AS "activeUsers",
+      (SELECT count(*)::int FROM "User" WHERE "suspendedAt" IS NOT NULL) AS suspended,
+      (SELECT count(*)::int FROM "User" WHERE NOT "emailVerified") AS unconfirmed,
+      (SELECT count(*)::int FROM "Subject") AS classes,
+      (SELECT count(*)::int FROM "Attendance") AS attendances,
+      (SELECT count(*)::int FROM "Result") AS results,
+      (SELECT count(*)::int FROM "JoinRequest" WHERE "status" = 'PENDING') AS requests`,
+    prisma.user.findMany({
+      select: { id: true, name: true, email: true, role: true, emailVerified: true, suspendedAt: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
+  ]);
+  const count = (role) => roles.find((row) => row.role === role)?._count ?? 0;
+  return { people: { teacher: count("teacher"), student: count("student"), admin: count("admin") }, ...totals, newest };
+};
+
 export const getActivity = async ({ days }) => {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);

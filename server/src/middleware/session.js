@@ -21,6 +21,18 @@ export const requireAdmin = (req, res, next) => {
   next();
 };
 
+/** Teachers and admins each keep a workspace. Students have none. */
+export const requireTeacher = (req, res, next) => {
+  if (req.user.role === "student") throw forbidden("Student accounts can't open this.");
+  next();
+};
+
+/** Records are matched by address, so the address has to be confirmed. */
+export const requireStudent = (req, res, next) => {
+  if (req.user.role !== "student" || !req.user.emailVerified) throw forbidden("This is for student accounts.");
+  next();
+};
+
 const isRead = (req) => req.method === "GET" || req.method === "HEAD";
 
 /**

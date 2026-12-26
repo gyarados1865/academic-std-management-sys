@@ -38,9 +38,9 @@ export const cookieFrom = (response) =>
 export const resetLimits = () => prisma.$transaction([prisma.rateLimit.deleteMany(), prisma.throttle.deleteMany()]);
 
 /** Signs up through the real flow: form, emailed code, session. */
-export const signUp = async ({ name = "Test Person", email = `${unique("user")}@example.test` } = {}) => {
+export const signUp = async ({ name = "Test Person", email = `${unique("user")}@example.test`, portal } = {}) => {
   await resetLimits();
-  await api("post", "/auth/sign-up/email", null, { name, email, password: PASSWORD }).expect(200);
+  await api("post", "/auth/sign-up/email", null, { name, email, password: PASSWORD, portal }).expect(200);
   const otp = await codeFor(email);
   const response = await api("post", "/auth/email-otp/verify-email", null, { email, otp }).expect(200);
   return { id: response.body.user.id, email, cookie: cookieFrom(response) };

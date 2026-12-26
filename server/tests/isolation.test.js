@@ -83,6 +83,13 @@ it("needs a session on every route", async () => {
     ["get", "/account/export"],
     ["post", "/account/sample-data"],
     ["post", "/account/clear"],
+    ["get", "/requests"],
+    ["put", "/requests/open"],
+    ["post", "/requests/x/accept"],
+    ["post", "/requests/x/decline"],
+    ["put", "/account/portal"],
+    ["get", "/student"],
+    ["get", "/admin/overview"],
     ["get", "/admin/users"],
     ["get", "/admin/activity"],
     ["patch", "/admin/users/x"],
@@ -177,6 +184,7 @@ describe("admin pages", () => {
       ["get", "/admin/users"],
       ["get", `/admin/users/${alice.id}`],
       ["get", "/admin/activity"],
+      ["get", "/admin/overview"],
       ["patch", `/admin/users/${bob.id}`, { role: "admin" }],
       ["post", `/admin/users/${alice.id}/sign-out`],
       ["delete", `/admin/users/${alice.id}`],
@@ -186,7 +194,7 @@ describe("admin pages", () => {
   });
 
   it("show accounts and totals, never names from inside a workspace", async () => {
-    const pages = await Promise.all(["/admin/users", `/admin/users/${alice.id}`, "/admin/activity"].map((path) => api("get", path, admin.cookie)));
+    const pages = await Promise.all(["/admin/users", `/admin/users/${alice.id}`, "/admin/activity", "/admin/overview"].map((path) => api("get", path, admin.cookie)));
     const text = JSON.stringify(pages.map(({ body }) => body));
     expect(text).toContain(alice.email);
     for (const record of Object.values(hers)) expect(text).not.toContain(record.id);

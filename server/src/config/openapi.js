@@ -3,6 +3,8 @@ import Joi from "joi";
 import { createSchema, listSchema, updateSchema } from "../lib/schemas.js";
 import { resources } from "../resources/index.js";
 import { schemas as admin } from "../routes/admin.routes.js";
+import { schemas as portal } from "../routes/portal.routes.js";
+import { schemas as student } from "../routes/student.routes.js";
 import { schemas as workspace } from "../routes/workspace.routes.js";
 
 /** Turns a Joi schema into the JSON Schema dialect OpenAPI 3.0 uses. */
@@ -22,9 +24,7 @@ const toJsonSchema = (joi) => {
     switch (node.type) {
       case "object": {
         const entries = Object.entries(node.keys ?? {});
-        const required = entries
-          .filter(([, child]) => child.flags?.presence === "required")
-          .map(([key]) => key);
+        const required = entries.filter(([, child]) => child.flags?.presence === "required").map(([key]) => key);
 
         return {
           type: "object",
@@ -69,10 +69,7 @@ const toJsonSchema = (joi) => {
 const json = (schema) => ({ content: { "application/json": { schema } } });
 const body = (joi) => ({ required: true, ...json(toJsonSchema(joi)) });
 
-const errors = (...statuses) =>
-  Object.fromEntries(
-    statuses.map((status) => [status, { $ref: `#/components/responses/${status}` }])
-  );
+const errors = (...statuses) => Object.fromEntries(statuses.map((status) => [status, { $ref: `#/components/responses/${status}` }]));
 
 const queryParameters = (joi) =>
   Object.entries(toJsonSchema(joi).properties).map(([name, schema]) => ({
@@ -178,6 +175,7 @@ const authPaths = {
     name: Joi.string().min(2).max(80).required(),
     email: address,
     password,
+    portal: Joi.string().valid("teacher", "student").default("teacher"),
   }),
   "/api/auth/email-otp/verify-email": account("Confirm the email address and sign in", {
     email: address,
@@ -228,6 +226,24 @@ const workspacePaths = {
   "/api/enrollments/bulk": {
     post: operation("Enrollments", "Enroll several students", { body: workspace.enroll }),
   },
+  "/api/requests": {
+    get: operation("Requests", "Students asking to join a class", { fails: [401, 403] }),
+  },
+  "/api/requests/open": {
+    put: operation("Requests", "Choose which classes students can ask to join", {
+      body: workspace.open,
+      fails: [400, 401, 403],
+    }),
+  },
+  "/api/requests/{id}/accept": {
+    post: operation("Requests", "Enroll the student, adding them first if they are new", {
+      id: true,
+      fails: [401, 403, 404, 409],
+    }),
+  },
+  "/api/requests/{id}/decline": {
+    post: operation("Requests", "Decline a request", { id: true, fails: [401, 403, 404] }),
+  },
   "/api/students/{id}/photo": {
     get: operation("Students", "A student's photo, as a JPEG", { id: true, fails: [401, 404] }),
     put: operation("Students", "Add or replace a photo", {
@@ -250,8 +266,36 @@ const workspacePaths = {
   },
 };
 
+const studentPaths = {
+  "/api/student": {
+    get: operation("Student portal", "Your own classes, attendance and results", { fails: [401, 403] }),
+  },
+  "/api/student/photo/{id}": {
+    get: operation("Student portal", "Your own photo, as a JPEG", { id: true, fails: [401, 403, 404] }),
+  },
+  "/api/student/classes": {
+    get: operation("Student portal", "Classes you can ask to join", { query: student.classes, fails: [400, 401, 403] }),
+  },
+  "/api/student/requests": {
+    get: operation("Student portal", "Requests that are waiting or declined", { fails: [401, 403] }),
+    post: operation("Student portal", "Ask to join a class", {
+      body: student.request,
+      fails: [400, 401, 403, 404, 409, 429],
+    }),
+  },
+  "/api/student/requests/{id}": {
+    delete: operation("Student portal", "Withdraw a request", { id: true, fails: [401, 403, 404] }),
+  },
+  "/api/account/portal": {
+    put: operation("Account", "Move between the student and teacher portals", { body: portal.portal }),
+  },
+};
+
 const adminFails = [400, 401, 403, 404];
 const adminPaths = {
+  "/api/admin/overview": {
+    get: operation("Admin", "People, records kept and the newest accounts", { fails: [401, 403] }),
+  },
   "/api/admin/users": {
     get: operation("Admin", "List accounts", { query: admin.users, fails: [400, 401, 403] }),
   },
@@ -282,7 +326,8 @@ export const openapi = {
     version: "1.0.0",
     description:
       "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +
-      "Every account has its own workspace, and every endpoint only sees records in it.",
+      "Teachers and admins each have their own workspace, and only see records in it. " +
+      "Student accounts only see the records that hold their own confirmed email address.",
     license: { name: "MIT", url: "https://opensource.org/licenses/MIT" },
   },
   servers: [{ url: "/" }],
@@ -334,6 +379,7 @@ export const openapi = {
   paths: {
     ...authPaths,
     ...workspacePaths,
+    ...studentPaths,
     ...adminPaths,
     ...Object.fromEntries(Object.entries(resources).flatMap(resourcePaths)),
   },
