@@ -28,7 +28,7 @@ const Sheet = ({ register }: { register: Register }) => {
     await api("/register", { method: "PUT", body: { subjectId: subject.id, date, marks: entries } });
     await queryClient.invalidateQueries();
     setChanges({});
-    toast(`Register saved for ${longDay(date)}`);
+    toast(`Register saved for ${longDay(date)}`, { saved: true });
   });
 
   const markRest = () => setChanges((all) => ({ ...Object.fromEntries(students.filter(({ id }) => !marks[id]).map(({ id }) => [id, "PRESENT" as const])), ...all }));
@@ -53,9 +53,10 @@ const Sheet = ({ register }: { register: Register }) => {
         )}
       </div>
       <RegisterGrid days={days} date={date} students={students} marks={marks} minimum={minimumAttendance} onMark={onMark} />
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-14 max-md:px-4">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-15 max-md:px-4">
         <p className="mr-auto text-[13px] text-muted max-md:hidden">
-          Click a mark to change it, or press <kbd className="font-mono text-text-2">P</kbd>, <kbd className="font-mono text-text-2">L</kbd> or <kbd className="font-mono text-text-2">A</kbd>
+          Click a mark to change it, or press <kbd className="font-mono text-text-2">P</kbd>, <kbd className="font-mono text-text-2">L</kbd> or{" "}
+          <kbd className="font-mono text-text-2">A</kbd>
         </p>
         {message && <Notice>{message}</Notice>}
         <Button disabled={!dirty} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">

@@ -71,7 +71,7 @@ export default function Student() {
         <Text size="sm" mono tone="text2">
           {student.registrationNumber}
         </Text>
-        <StatusDot tone={student.isActive ? "blue" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
+        <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
       </View>
       <StatGrid>
         <Stat label="Attendance" value={percent(overall)}>

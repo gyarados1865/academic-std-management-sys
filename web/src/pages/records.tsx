@@ -2,8 +2,11 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import type { DrawingName } from "@shared/drawings";
 import { type ResourceConfig, type ResourceName, type TableColumn, choicesFor, resources } from "@shared/resources";
 import type { Row } from "@shared/types";
+import { PersonLine } from "../components/avatar";
+import { Presence } from "../components/motion";
 import { EnrollForm, RecordForm } from "../components/record-form";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
 import { Tabs, attendanceTabs, resultTabs } from "../components/tabs";
@@ -29,6 +32,18 @@ const cell = ({ value, note, tone, mono }: TableColumn, row: Row, link?: string)
       {second && <span className="line-clamp-1 text-[13px] leading-5 break-all text-muted">{second}</span>}
     </>
   );
+};
+
+const drawingOf: Record<ResourceName, DrawingName> = {
+  students: "graduate",
+  teachers: "school",
+  departments: "school",
+  courses: "graduate",
+  semesters: "calendar",
+  subjects: "register",
+  enrollments: "calendar",
+  attendances: "register",
+  results: "marksheet",
 };
 
 /** Every list in the app: search, filters, sorting, pages, and forms to add and change records. */
@@ -64,8 +79,14 @@ export const Records = ({ name }: { name: ResourceName }) => {
     numeric: column.numeric,
     wide: column.wide,
     render: (row) => {
-      const student = name === "students" ? row.id : row.student?.id;
-      return cell(column, row, index === 0 && student ? `/students/${student}` : undefined);
+      if (index > 0) return cell(column, row);
+      const person = name === "students" || name === "teachers" ? row : row.student;
+      if (!person) return cell(column, row);
+      return (
+        <PersonLine person={person as Row & { name: string }} size={36}>
+          {cell(column, row, name === "teachers" ? undefined : `/students/${person.id}`)}
+        </PersonLine>
+      );
     },
   }));
 
@@ -95,7 +116,14 @@ export const Records = ({ name }: { name: ResourceName }) => {
           {config.dates &&
             (["from", "to"] as const).map((key) => (
               <div key={key} className="min-w-0 flex-1 basis-36 sm:max-w-42">
-                <Input hideLabel label={key === "from" ? "From date" : "To date"} title={key === "from" ? "From date" : "To date"} type="date" value={url.get(key)} onChange={(event) => url.set({ [key]: event.target.value })} />
+                <Input
+                  hideLabel
+                  label={key === "from" ? "From date" : "To date"}
+                  title={key === "from" ? "From date" : "To date"}
+                  type="date"
+                  value={url.get(key)}
+                  onChange={(event) => url.set({ [key]: event.target.value })}
+                />
               </div>
             ))}
         </div>
@@ -111,6 +139,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
         ) : rows.length === 0 ? (
           filtered ? (
             <Empty
+              drawing="search"
               title="Nothing matches"
               action={
                 <Button variant="secondary" onClick={() => url.set({ search: "", ...Object.fromEntries(Object.keys(filters).map((key) => [key, ""])) })}>
@@ -122,6 +151,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
             </Empty>
           ) : (
             <Empty
+              drawing={drawingOf[name]}
               title={missing ? `Add a ${missing.one} first` : `No ${config.title.toLowerCase()} yet`}
               action={
                 missing ? (
@@ -165,28 +195,32 @@ export const Records = ({ name }: { name: ResourceName }) => {
         )}
       </Card>
 
-      {editing === "new" && name === "enrollments" ? (
-        <EnrollForm subject={url.get("subjectId")} onClose={() => setEditing(null)} />
-      ) : (
-        editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
-      )}
-      {removing && (
-        <Confirm
-          title={`Delete this ${config.one}?`}
-          action="Delete"
-          body={
-            <>
-              <span className="text-text">{config.describe(removing)}</span> will be deleted for good. {config.removes}
-            </>
-          }
-          onClose={() => setRemoving(null)}
-          onConfirm={async () => {
-            await api(`/${config.path}/${removing.id}`, { method: "DELETE" });
-            await queryClient.invalidateQueries();
-            toast("Deleted");
-          }}
-        />
-      )}
+      <Presence>
+        {editing === "new" && name === "enrollments" ? (
+          <EnrollForm subject={url.get("subjectId")} onClose={() => setEditing(null)} />
+        ) : (
+          editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+        )}
+      </Presence>
+      <Presence>
+        {removing && (
+          <Confirm
+            title={`Delete this ${config.one}?`}
+            action="Delete"
+            body={
+              <>
+                <span className="text-text">{config.describe(removing)}</span> will be deleted for good. {config.removes}
+              </>
+            }
+            onClose={() => setRemoving(null)}
+            onConfirm={async () => {
+              await api(`/${config.path}/${removing.id}`, { method: "DELETE" });
+              await queryClient.invalidateQueries();
+              toast("Deleted");
+            }}
+          />
+        )}
+      </Presence>
     </>
   );
 };

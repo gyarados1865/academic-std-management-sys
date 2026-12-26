@@ -3,9 +3,11 @@ import { type KeyboardEvent, useRef } from "react";
 import { dayNumber, statusLabel, weekday } from "@shared/format";
 import { type Marks, STATUSES, rateWith } from "@shared/marks";
 import type { AttendanceStatus, RegisterStudent } from "@shared/types";
+import { PersonLine } from "./avatar";
 import { Mark } from "./marks";
 
 const next: Record<AttendanceStatus, AttendanceStatus> = { PRESENT: "ABSENT", ABSENT: "LATE", LATE: "PRESENT" };
+const columnDelay = (column: number, row: number) => 150 + column * 110 + row * 22;
 const keys: Record<string, AttendanceStatus> = { p: "PRESENT", a: "ABSENT", l: "LATE" };
 
 /**
@@ -27,7 +29,7 @@ export const RegisterGrid = ({
   marks: Marks;
   minimum: number;
   onMark: (studentId: string, status: AttendanceStatus) => void;
-  /** Draw every open mark one after another when the grid appears. */
+  /** Fill in every mark when the grid appears, a column at a time. */
   drawIn?: boolean;
 }) => {
   const grid = useRef<HTMLTableElement>(null);
@@ -64,7 +66,11 @@ export const RegisterGrid = ({
             <span className="sr-only">Student</span>
           </th>
           {days.map((day, index) => (
-            <th key={day} scope="col" className={`h-13 min-w-11 p-0 text-center font-mono text-[12px] leading-4 font-normal ${day === date ? "bg-accent/8 text-text" : columnClass(index)}`}>
+            <th
+              key={day}
+              scope="col"
+              className={`h-13 min-w-11 p-0 text-center font-mono text-[12px] leading-4 font-normal ${day === date ? "bg-accent/8 text-text" : columnClass(index)}`}
+            >
               {weekday(day)}
               <br />
               {dayNumber(day)}
@@ -83,19 +89,24 @@ export const RegisterGrid = ({
           const drawn = drawIn || touched.current.has(student.id);
           return (
             <tr key={student.id} className="border-b border-rule last:border-0 max-md:flex max-md:min-h-16 max-md:items-center max-md:pr-3">
-              <td className="h-11 pr-3 pl-5 font-mono text-[13px] whitespace-nowrap text-muted max-md:hidden">{student.registrationNumber}</td>
-              <th scope="row" className="margin-rule h-11 max-w-0 min-w-36 px-3 text-left font-normal max-md:mr-3 max-md:flex max-md:h-16 max-md:max-w-none max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:justify-center max-md:pl-4">
-                <span className="block truncate">{student.name}</span>
-                <span className="block truncate font-mono text-[12px] leading-4 text-muted md:hidden">
-                  {student.registrationNumber}
-                  {rate !== null && <span className={rate < minimum ? "text-danger-text" : ""}> {rate}%</span>}
-                </span>
+              <td className="h-12 pr-3 pl-5 font-mono text-[13px] whitespace-nowrap text-muted max-md:hidden">{student.registrationNumber}</td>
+              <th
+                scope="row"
+                className="margin-rule h-12 max-w-0 min-w-36 px-3 text-left font-normal max-md:mr-3 max-md:flex max-md:h-16 max-md:max-w-none max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:justify-center max-md:pl-4"
+              >
+                <PersonLine person={student} size={30}>
+                  <span className="block truncate">{student.name}</span>
+                  <span className="block truncate font-mono text-[12px] leading-4 text-muted md:hidden">
+                    {student.registrationNumber}
+                    {rate !== null && <span className={rate < minimum ? "text-danger-text" : ""}> {rate}%</span>}
+                  </span>
+                </PersonLine>
               </th>
               {pastDays.map((day, index) => (
                 <td key={day} className={`p-0 ${columnClass(index)}`}>
                   {student.marks[day] && (
                     <span className="grid place-items-center opacity-75">
-                      <Mark status={student.marks[day]} size={20} />
+                      <Mark status={student.marks[day]} size={20} drawn={drawIn} delay={columnDelay(index, row)} />
                     </span>
                   )}
                 </td>
@@ -107,9 +118,13 @@ export const RegisterGrid = ({
                   aria-label={label}
                   onClick={() => mark(student.id, status ? next[status] : "PRESENT")}
                   onKeyDown={(event) => onKeyDown(event, row)}
-                  className="grid h-11 w-full place-items-center rounded-md transition-colors duration-150 hover:bg-accent/12 focus-visible:-outline-offset-2 max-md:hidden"
+                  className="grid h-12 w-full place-items-center rounded-md transition-colors duration-150 hover:bg-accent/12 focus-visible:-outline-offset-2 max-md:hidden"
                 >
-                  {status ? <Mark key={status} status={status} drawn={drawn} delay={touched.current.has(student.id) ? 0 : 300 + row * 60} /> : <i className="size-1 rounded-full bg-muted/60" />}
+                  {status ? (
+                    <Mark key={status} status={status} drawn={drawn} delay={touched.current.has(student.id) ? 0 : columnDelay(pastDays.length, row)} />
+                  ) : (
+                    <i className="size-1 rounded-full bg-muted/60" />
+                  )}
                 </button>
                 <div role="radiogroup" aria-label={student.name} className="flex gap-1 md:hidden">
                   {STATUSES.map((choice) => (
@@ -122,12 +137,14 @@ export const RegisterGrid = ({
                       onClick={() => mark(student.id, choice)}
                       className={`grid size-11 place-items-center rounded-[9px] transition-colors duration-150 ${status === choice ? "bg-raised ring-1 ring-line" : "opacity-35"}`}
                     >
-                      <Mark key={String(status === choice)} status={choice} drawn={status === choice && drawn} delay={touched.current.has(student.id) ? 0 : 300 + row * 60} />
+                      <Mark key={String(status === choice)} status={choice} drawn={status === choice && drawn} delay={touched.current.has(student.id) ? 0 : 200 + row * 60} />
                     </button>
                   ))}
                 </div>
               </td>
-              <td className={`tnum pr-5 pl-3 text-right font-mono text-[13px] max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>{rate === null ? "" : `${rate}%`}</td>
+              <td className={`tnum pr-5 pl-3 text-right font-mono text-[13px] max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>
+                {rate === null ? "" : `${rate}%`}
+              </td>
             </tr>
           );
         })}

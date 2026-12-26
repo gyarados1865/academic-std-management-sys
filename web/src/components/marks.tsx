@@ -44,13 +44,3 @@ export const Strip = ({ recent }: { recent: AttendanceStatus[] }) => {
     </span>
   );
 };
-
-export const Brand = ({ size = 22 }: { size?: number }) => (
-  <span className="flex items-center gap-2 text-base font-medium">
-    <svg width={size} height={size} viewBox="0 0 22 22" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M6 2v18" className="stroke-absent" strokeWidth={1.5} />
-      <path d="M10 12l3.5 4L20 6" className="stroke-present" strokeWidth={2.2} />
-    </svg>
-    Academic
-  </span>
-);

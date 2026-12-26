@@ -1,8 +1,8 @@
-import { daysAgo, gradeLabel, number, percent, today } from "@shared/format";
-import { bucketName, periods, trendPoints } from "@shared/trend";
-import { BarList, ChartCard, ColumnChart, LineChart } from "../components/charts";
+import { daysAgo, gradeLabel, number, today } from "@shared/format";
+import { attendanceParts, bucketName, periods, trendPoints } from "@shared/trend";
+import { BarList, ChartCard, ColumnChart, LineChart, Shares } from "../components/charts";
 import { BelowMinimum, Change, Stat } from "../components/stats";
-import { Failed, Input, Loading, PageHeader, Select } from "../components/ui";
+import { Card, Failed, Input, Loading, PageHeader, Select } from "../components/ui";
 import { useAnalytics, useOptions, useUrlState } from "../lib/hooks";
 
 export const Analytics = () => {
@@ -60,37 +60,51 @@ export const Analytics = () => {
       ) : (
         <div className={`space-y-4 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <Stat label="Attendance" value={percent(data.attendance.rate)}>
+            <Stat label="Attendance" value={data.attendance.rate} unit="%">
               {data.attendance.previousRate !== null && (
                 <>
                   <Change now={data.attendance.rate} before={data.attendance.previousRate} /> vs the period before
                 </>
               )}
             </Stat>
-            <Stat label="Marks taken" value={number(data.attendance.total)}>
+            <Stat label="Marks taken" value={data.attendance.total}>
               {data.attendance.total > 0 && `${number(data.attendance.late)} late`}
             </Stat>
-            <Stat label="Average result" value={percent(data.results.average)}>
+            <Stat label="Average result" value={data.results.average} unit="%">
               {data.results.total > 0 && `${number(data.results.total)} results, all dates`}
             </Stat>
-            <Stat label="Passed" value={percent(data.results.passRate)}>
+            <Stat label="Passed" value={data.results.passRate} unit="%">
               {data.results.total > 0 && "Grade D or higher"}
             </Stat>
           </div>
 
-          <ChartCard
-            title={`Attendance by ${bucketName[data.bucket]}`}
-            empty="No attendance in this period"
-            columns={[{ label: data.bucket === "week" ? "Week of" : data.bucket === "month" ? "Month" : "Day" }, { label: "Marks", numeric: true }, { label: "Attendance", numeric: true }]}
-            rows={data.attendance.trend.map(({ total, rate }, index) => [trendPoints(data)[index]!.title, number(total), `${rate}%`])}
-          >
-            <LineChart
-              name={`Attendance by ${bucketName[data.bucket]}`}
-              points={trendPoints(data)}
-              unit="%"
-              reference={{ value: data.minimumAttendance, label: `Minimum ${data.minimumAttendance}%` }}
-            />
-          </ChartCard>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+            <ChartCard
+              title={`Attendance by ${bucketName[data.bucket]}`}
+              empty="No attendance in this period"
+              columns={[
+                { label: data.bucket === "week" ? "Week of" : data.bucket === "month" ? "Month" : "Day" },
+                { label: "Marks", numeric: true },
+                { label: "Attendance", numeric: true },
+              ]}
+              rows={data.attendance.trend.map(({ total, rate }, index) => [trendPoints(data)[index]!.title, number(total), `${rate}%`])}
+            >
+              <LineChart
+                name={`Attendance by ${bucketName[data.bucket]}`}
+                points={trendPoints(data)}
+                unit="%"
+                reference={{ value: data.minimumAttendance, label: `Minimum ${data.minimumAttendance}%` }}
+              />
+            </ChartCard>
+            <Card>
+              <h2 className="mb-4 flex min-h-9 items-center font-medium">All marks</h2>
+              {data.attendance.total ? (
+                <Shares name="All marks" parts={attendanceParts(data.attendance)} />
+              ) : (
+                <p className="py-10 text-center text-sm text-muted">No attendance in this period</p>
+              )}
+            </Card>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard
@@ -122,7 +136,13 @@ export const Analytics = () => {
               columns={[{ label: "Subject" }, { label: "Results", numeric: true }, { label: "Average", numeric: true }]}
               rows={data.results.bySubject.map(({ code, name, total, average }) => [`${code} ${name}`, number(total), `${average}%`])}
             >
-              <BarList items={data.results.bySubject.map(({ average, total, ...subject }) => ({ ...subject, value: average, detail: `${subject.name}: ${average}% across ${number(total)} results` }))} />
+              <BarList
+                items={data.results.bySubject.map(({ average, total, ...subject }) => ({
+                  ...subject,
+                  value: average,
+                  detail: `${subject.name}: ${average}% across ${number(total)} results`,
+                }))}
+              />
             </ChartCard>
           </div>
         </div>

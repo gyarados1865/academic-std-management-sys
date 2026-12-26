@@ -13,6 +13,14 @@ export const trendPoints = ({ bucket, attendance }: Analytics): Point[] =>
     detail: `${total} ${total === 1 ? "mark" : "marks"}`,
   }));
 
+/** Present, late and absent as parts of all the marks taken. */
+export const attendanceParts = ({ total, late, absent }: Analytics["attendance"]) =>
+  [
+    { label: "Present", value: total - late - absent, tone: "present" },
+    { label: "Late", value: late, tone: "late" },
+    { label: "Absent", value: absent, tone: "absent" },
+  ] satisfies { label: string; value: number; tone: "present" | "late" | "absent" }[];
+
 export const bucketName = { day: "day", week: "week", month: "month" } as const;
 
 export const periods: Choice[] = [

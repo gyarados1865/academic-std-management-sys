@@ -16,6 +16,7 @@ export const SubjectPicker = ({ options, value, onChange }: { options: Options; 
 export const NoSubjects = () => (
   <Card>
     <Empty
+      drawing="register"
       title="Add a subject first"
       action={
         <Link to="/subjects" className={buttonClass()}>
@@ -30,6 +31,7 @@ export const NoSubjects = () => (
 
 export const NobodyEnrolled = () => (
   <Empty
+    drawing="graduate"
     title="Nobody is enrolled in this subject"
     action={
       <Link to="/enrollments" className={buttonClass()}>

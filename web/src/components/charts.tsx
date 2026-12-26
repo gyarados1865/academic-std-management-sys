@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type Reference, lineScale, referenceLabel } from "@shared/chart";
 import type { Point } from "@shared/trend";
+import { Meter } from "./meter";
 import { Card, Segmented } from "./ui";
 
 const useWidth = () => {
@@ -44,7 +45,17 @@ export const ChartCard = ({
           <h2 className="font-medium">{title}</h2>
           {note && <p className="text-[13px] text-muted">{note}</p>}
         </div>
-        {rows.length > 0 && <Segmented label={`Show ${title} as`} value={view} onChange={setView} options={[["chart", "Chart"], ["table", "Table"]]} />}
+        {rows.length > 0 && (
+          <Segmented
+            label={`Show ${title} as`}
+            value={view}
+            onChange={setView}
+            options={[
+              ["chart", "Chart"],
+              ["table", "Table"],
+            ]}
+          />
+        )}
       </div>
       {rows.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted">{empty}</p>
@@ -82,14 +93,14 @@ export const ChartCard = ({
 
 const Tooltip = ({ x, width, children }: { x: number; width: number; children: ReactNode }) => (
   <div
-    className="pointer-events-none absolute top-0 z-10 rounded-lg bg-card px-3 py-2 text-[13px] leading-5 whitespace-nowrap shadow-float ring-1 ring-line"
-    style={x > width / 2 ? { right: width - x + 12 } : { left: x + 12 }}
+    className="pointer-events-none absolute top-0 left-0 z-10 rounded-[10px] bg-card px-3 py-2 text-[13px] leading-5 whitespace-nowrap shadow-float ring-1 ring-line transition-transform duration-200 ease-out"
+    style={{ transform: `translateX(${x}px) translateX(${x > width / 2 ? "-100%" : "0%"}) translateX(${x > width / 2 ? -12 : 12}px)` }}
   >
     {children}
   </div>
 );
 
-const HEIGHT = 280;
+const HEIGHT = 240;
 const PAD = { top: 16, right: 48, bottom: 28, left: 44 };
 
 /** One measure over time, with an optional line it should stay above. */
@@ -171,7 +182,12 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
           )}
           <path key={line} d={line} pathLength={1} className="chart-line stroke-accent" fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {active !== null && <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={y(bottom)} className="stroke-muted" />}
-          <circle cx={x(active ?? last)} cy={y(points[active ?? last]!.value)} r={5} className="fill-accent stroke-card" strokeWidth={2} />
+          <circle
+            r={5}
+            className="fill-accent stroke-card transition-transform duration-200 ease-out"
+            strokeWidth={2}
+            style={{ transform: `translate(${x(active ?? last)}px, ${y(points[active ?? last]!.value)}px)` }}
+          />
           {active === null && (
             <text x={x(last) + 10} y={y(points[last]!.value) + 4} className="fill-text font-mono text-[12px]">
               {points[last]!.value}
@@ -197,20 +213,137 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
   );
 };
 
+const FLAG_ROOM = 34;
+
+/**
+ * One column for each week. Pressing one, or moving with the arrow keys, selects it.
+ * The dashed line is the minimum the columns should reach.
+ */
+export const Columns = ({ points, selected, onSelect, minimum, name }: { points: Point[]; selected: number; onSelect: (index: number) => void; minimum: number; name: string }) => {
+  const [ref, width] = useWidth();
+  const group = useRef<HTMLDivElement>(null);
+  const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(width / 58))));
+  const last = points.length - 1;
+  const chosen = points[selected]!;
+  const centre = ((selected + 0.5) / points.length) * width;
+
+  const move = (to: number) => {
+    const index = Math.min(last, Math.max(0, to));
+    onSelect(index);
+    group.current?.querySelectorAll<HTMLElement>("[role=radio]")[index]?.focus();
+  };
+
+  return (
+    <div className="flex gap-3">
+      <div aria-hidden className="relative w-9 shrink-0 text-right font-mono text-[12px] leading-4 text-muted" style={{ height: HEIGHT, marginTop: FLAG_ROOM }}>
+        {[100, 50, 0].map((tick) => (
+          <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - tick}%` }}>
+            {tick}%
+          </span>
+        ))}
+      </div>
+      <div ref={ref} className="relative min-w-0 flex-1" style={{ paddingTop: FLAG_ROOM }}>
+        <div
+          ref={group}
+          role="radiogroup"
+          aria-label={name}
+          className="relative flex border-b border-line"
+          style={{ height: HEIGHT }}
+          onKeyDown={(event) => {
+            const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            move(selected + step);
+          }}
+        >
+          {points.map(({ title, value, detail }, index) => (
+            <button
+              key={title}
+              type="button"
+              role="radio"
+              aria-checked={index === selected}
+              aria-label={`${title}: ${value}%${detail ? `, ${detail}` : ""}`}
+              tabIndex={index === selected ? 0 : -1}
+              onClick={() => onSelect(index)}
+              className="group relative h-full min-w-0 flex-1 rounded-lg focus-visible:-outline-offset-2"
+            >
+              <span className="mx-auto block h-full w-3/4 max-w-10 overflow-hidden">
+                <span
+                  className={`column-grow block h-full rounded-t-lg ${index === selected ? "bg-accent" : "bg-bar group-hover:bg-accent/45"}`}
+                  style={{ transform: `translateY(${100 - value}%)`, "--delay": `${index * 35}ms` } as CSSProperties}
+                />
+              </span>
+            </button>
+          ))}
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-text/60" style={{ top: `${100 - minimum}%` }} />
+        </div>
+        {width > 0 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0 transition-transform duration-300 ease-out"
+            style={{ transform: `translate(${centre}px, ${((100 - chosen.value) / 100) * HEIGHT + 4}px)` }}
+          >
+            <span className="tnum block -translate-x-1/2 rounded-md bg-text px-2 py-0.5 font-mono text-[12px] leading-5 text-page">{chosen.value}%</span>
+          </span>
+        )}
+        <div aria-hidden className="flex pt-2 font-mono text-[12px] leading-4 text-muted">
+          {points.map(({ title, label }, index) => (
+            <span key={title} className={`flex min-w-0 flex-1 justify-center whitespace-nowrap transition-colors duration-150 ${index === selected ? "text-text" : ""}`}>
+              {(last - index) % every === 0 ? label : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** What a whole is made of: one bar in parts, with every part named below it. */
+export const Shares = ({ parts, name }: { parts: { label: string; value: number; tone: "present" | "late" | "absent" }[]; name: string }) => {
+  const total = parts.reduce((sum, { value }) => sum + value, 0);
+  const share = (value: number) => (total ? Math.round((value / total) * 1000) / 10 : 0);
+  const fills = { present: "bg-present", late: "bg-late", absent: "bg-absent" };
+  return (
+    <div>
+      <div role="img" aria-label={`${name}: ${parts.map(({ label, value }) => `${label} ${share(value)}%`).join(", ")}`} className="overflow-hidden rounded-lg">
+        <div className="bar-grow flex h-9 gap-0.5">
+          {parts.map(
+            ({ label, value, tone }) => value > 0 && <span key={label} title={`${label}: ${share(value)}%`} className={`min-w-1 ${fills[tone]}`} style={{ flexGrow: value }} />
+          )}
+        </div>
+      </div>
+      <ul className="mt-4 space-y-2.5 text-sm">
+        {parts.map(({ label, value, tone }) => (
+          <li key={label} className="flex items-center gap-2.5">
+            <i className={`size-2.5 rounded-[3px] ${fills[tone]}`} aria-hidden />
+            <span className="mr-auto">{label}</span>
+            <span className="tnum font-mono text-[13px] text-muted">{value.toLocaleString("en-GB")}</span>
+            <span className="tnum w-14 text-right font-mono text-[13px]">{share(value)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 /** Counts per category, such as how many students got each grade. */
 export const ColumnChart = ({ bars, name }: { bars: { label: string; value: number }[]; name: string }) => {
   const total = bars.reduce((sum, bar) => sum + bar.value, 0);
   const highest = Math.max(1, ...bars.map((bar) => bar.value));
   return (
-    <div role="img" aria-label={`${name}: ${bars.map((bar) => `${bar.label} ${bar.value}`).join(", ")}`} className="flex h-60 items-end gap-1">
-      {bars.map(({ label, value }) => (
-        <div key={label} className="group flex h-full flex-1 flex-col items-center justify-end gap-2" title={`${label}: ${value} (${total ? Math.round((value / total) * 100) : 0}%)`}>
-          <span className={`tnum font-mono text-[12px] leading-4 ${value ? "text-text" : "text-muted"}`}>{value}</span>
-          <span
-            className="w-full max-w-6 rounded-t bg-accent transition-colors duration-150 group-hover:bg-accent-hover"
-            style={{ height: value ? `${Math.max(2, (value / highest) * 76)}%` : 0 }}
-          />
-          <span className="w-full border-t border-line pt-1.5 text-center font-mono text-[12px] leading-4 text-muted">{label}</span>
+    <div role="img" aria-label={`${name}: ${bars.map((bar) => `${bar.label} ${bar.value}`).join(", ")}`} className="flex h-60 gap-1">
+      {bars.map(({ label, value }, index) => (
+        <div key={label} className="group flex h-full min-w-0 flex-1 flex-col" title={`${label}: ${value} (${total ? Math.round((value / total) * 100) : 0}%)`}>
+          <div className="min-h-0 flex-1 overflow-hidden border-b border-line pt-6">
+            <div
+              className="column-grow relative mx-auto h-full max-w-9"
+              style={{ transform: `translateY(${value ? 100 - Math.max(2, (value / highest) * 100) : 100}%)`, "--delay": `${index * 35}ms` } as CSSProperties}
+            >
+              <span className={`tnum absolute inset-x-0 -top-6 text-center font-mono text-[12px] leading-4 ${value ? "text-text" : "text-muted"}`}>{value}</span>
+              <span className="block h-full rounded-t-lg bg-accent transition-colors duration-150 group-hover:bg-accent-hover" />
+            </div>
+          </div>
+          <span className="pt-1.5 text-center font-mono text-[12px] leading-4 text-muted">{label}</span>
         </div>
       ))}
     </div>
@@ -220,7 +353,7 @@ export const ColumnChart = ({ bars, name }: { bars: { label: string; value: numb
 /** A ranked list with a thin bar for each percentage. `minimum` marks the ones that fall short. */
 export const BarList = ({ items, minimum }: { items: { id: string; code: string; name: string; value: number; detail: string }[]; minimum?: number }) => (
   <ul className="max-h-80 space-y-4 overflow-y-auto pr-1">
-    {items.map(({ id, code, name, value, detail }) => {
+    {items.map(({ id, code, name, value, detail }, index) => {
       const short = minimum !== undefined && value < minimum;
       return (
         <li key={id} title={detail}>
@@ -232,9 +365,7 @@ export const BarList = ({ items, minimum }: { items: { id: string; code: string;
             {short && <span className="text-[13px] whitespace-nowrap text-danger-text">Below minimum</span>}
             <span className="tnum font-mono text-[13px]">{value}%</span>
           </div>
-          <div className="relative mt-1.5 h-1.5 rounded-full bg-raised">
-            <div className={`bar-grow h-full rounded-full ${short ? "bg-absent" : "bg-accent"}`} style={{ width: `${value}%` }} />
-          </div>
+          <Meter value={value} tone={short ? "absent" : "accent"} delay={index * 40} className="mt-1.5" />
         </li>
       );
     })}

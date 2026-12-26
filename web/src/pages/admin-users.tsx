@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { activityLabel, ago, day, number } from "@shared/format";
 import type { AdminUser } from "@shared/types";
+import { PersonLine } from "../components/avatar";
+import { Presence } from "../components/motion";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Empty, Failed, Loading, Notice, PageHeader, Select, StatusDot, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
@@ -10,7 +12,7 @@ import { useList, useSubmit, useUrlState, useUser } from "../lib/hooks";
 import { NotFound } from "./problem";
 
 const statusOf = ({ suspendedAt, emailVerified }: AdminUser) =>
-  suspendedAt ? <StatusDot tone="red">Suspended</StatusDot> : emailVerified ? <StatusDot tone="blue">Active</StatusDot> : <StatusDot tone="ochre">Not confirmed</StatusDot>;
+  suspendedAt ? <StatusDot tone="red">Suspended</StatusDot> : emailVerified ? <StatusDot tone="green">Active</StatusDot> : <StatusDot tone="amber">Not confirmed</StatusDot>;
 
 const refresh = () => queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "admin" || queryKey[1] === "admin/users" });
 
@@ -187,11 +189,13 @@ const UserList = () => {
       sort: "name",
       render: ({ id, name, email }) => (
         <button type="button" onClick={() => setOpen(id)} className="block w-full rounded text-left">
-          <span className="block underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
-            {name}
-            {id === me.id && <span className="text-muted"> (you)</span>}
-          </span>
-          <span className="block text-[13px] leading-5 break-all text-muted">{email}</span>
+          <PersonLine person={{ id, name }} size={36}>
+            <span className="block underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
+              {name}
+              {id === me.id && <span className="text-muted"> (you)</span>}
+            </span>
+            <span className="block text-[13px] leading-5 break-all text-muted">{email}</span>
+          </PersonLine>
         </button>
       ),
     },
@@ -231,7 +235,9 @@ const UserList = () => {
         ) : list.error && !list.data ? (
           <Failed error={list.error} retry={list.refetch} />
         ) : list.data!.data.length === 0 ? (
-          <Empty title="No accounts match">Try a different search or fewer filters.</Empty>
+          <Empty drawing="search" title="No accounts match">
+            Try a different search or fewer filters.
+          </Empty>
         ) : (
           <>
             <DataTable
@@ -251,7 +257,7 @@ const UserList = () => {
           </>
         )}
       </Card>
-      {open && <UserDialog id={open} onClose={() => setOpen(null)} />}
+      <Presence>{open && <UserDialog id={open} onClose={() => setOpen(null)} />}</Presence>
     </>
   );
 };

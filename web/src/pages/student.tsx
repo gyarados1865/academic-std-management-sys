@@ -7,22 +7,62 @@ import { day, gradeLabel, monthOf, percent, sentence, shortDay, statusLabel } fr
 import { attendanceRate, averageOf } from "@shared/marks";
 import { resources } from "@shared/resources";
 import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
+import { PhotoButton } from "../components/avatar";
 import { BarList } from "../components/charts";
 import { Mark } from "../components/marks";
+import { Presence } from "../components/motion";
 import { RecordForm } from "../components/record-form";
 import { Stat } from "../components/stats";
-import { Button, Card, Failed, Loading, PageHeader, StatusDot } from "../components/ui";
-import { api } from "../lib/api";
+import { Button, Card, Failed, Loading, StatusDot, useTitle, useToast } from "../components/ui";
+import { api, queryClient } from "../lib/api";
 import { useUser } from "../lib/hooks";
+import { uploadPhoto } from "../lib/photo";
 
 type Subject = { id: Id; name: string; code: string };
 type Detail = Row & {
   name: string;
   registrationNumber: string;
+  photoId: string | null;
   department: { name: string };
   enrollments: { id: Id; status: string; subject: Subject }[];
   attendances: { id: Id; date: string; status: AttendanceStatus; subjectId: Id }[];
   results: { id: Id; marks: number; totalMarks: number; grade: Grade; remarks: string | null; subject: Subject }[];
+};
+
+/** Name, photo and status. A photo chosen here is saved straight away. */
+const Profile = ({ student, onEdit }: { student: Detail; onEdit: () => void }) => {
+  const toast = useToast();
+  const [saving, setSaving] = useState<string | null>(null);
+  useTitle(student.name);
+
+  const save = async (dataUrl: string) => {
+    setSaving(dataUrl);
+    try {
+      await uploadPhoto(student.id, dataUrl);
+      await queryClient.invalidateQueries();
+      toast("Photo saved", { saved: true });
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <header className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-4">
+      <PhotoButton person={student} size={88} src={saving} onPick={save} />
+      <div className="mr-auto min-w-0">
+        <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{student.name}</h1>
+        <p className="mt-1 flex flex-wrap items-center gap-x-4 text-text-2">
+          <span className="font-mono text-[13px]">{student.registrationNumber}</span>
+          <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
+        </p>
+      </div>
+      <Button variant="secondary" onClick={onEdit}>
+        Edit student
+      </Button>
+    </header>
+  );
 };
 
 export const Student = () => {
@@ -73,28 +113,16 @@ export const Student = () => {
   return (
     <>
       {back}
-      <PageHeader
-        title={student.name}
-        note={
-          <span className="flex flex-wrap items-center gap-x-4">
-            <span className="font-mono text-[13px]">{student.registrationNumber}</span>
-            <StatusDot tone={student.isActive ? "blue" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
-          </span>
-        }
-      >
-        <Button variant="secondary" onClick={() => setEditing(true)}>
-          Edit student
-        </Button>
-      </PageHeader>
+      <Profile student={student} onEdit={() => setEditing(true)} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Attendance" value={percent(overall)}>
+        <Stat label="Attendance" value={overall} unit="%">
           {overall !== null && (overall < minimumAttendance ? <span className="text-danger-text">Below your {minimumAttendance}% minimum</span> : `Minimum ${minimumAttendance}%`)}
         </Stat>
         <Stat label="Classes missed" value={attendances.filter(({ status }) => status === "ABSENT").length}>
           of {attendances.length}
         </Stat>
-        <Stat label="Average result" value={percent(average)}>
+        <Stat label="Average result" value={average} unit="%">
           {results.length ? `${results.length} ${results.length === 1 ? "subject" : "subjects"}` : "No results yet"}
         </Stat>
         <Stat label="Subjects now" value={enrollments.filter(({ status }) => status === "ENROLLED").length} />
@@ -182,7 +210,7 @@ export const Student = () => {
           </Card>
         </div>
       </div>
-      {editing && <RecordForm config={resources.students} row={student} onClose={() => setEditing(false)} />}
+      <Presence>{editing && <RecordForm config={resources.students} row={student} onClose={() => setEditing(false)} />}</Presence>
     </>
   );
 };

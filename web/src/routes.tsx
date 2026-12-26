@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { createBrowserRouter } from "react-router";
+import { Outlet, ScrollRestoration, createBrowserRouter } from "react-router";
 
 import { Shell } from "./components/shell";
 import { ResetPassword, SignIn, SignUp } from "./pages/auth";
@@ -20,8 +20,17 @@ const AdminUsers = page(() => import("./pages/admin-users"), "AdminUsers");
 const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivity");
 const Records = lazy(() => import("./pages/records").then((module) => ({ default: module.Records })));
 
+/** New pages open at the top, and going back returns to where you were. */
+const Root = () => (
+  <>
+    <ScrollRestoration />
+    <Outlet />
+  </>
+);
+
 export const router = createBrowserRouter([
   {
+    element: <Root />,
     errorElement: <Crashed />,
     children: [
       { path: "/", element: <Landing /> },

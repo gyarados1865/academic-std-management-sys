@@ -4,6 +4,7 @@ import { type KeyboardEvent, useState } from "react";
 import { gradeFor, gradeLabel } from "@shared/format";
 import { averageOf, defaultSubject, markProblem, parseMarks } from "@shared/marks";
 import type { Marksheet } from "@shared/types";
+import { PersonLine } from "../components/avatar";
 import { NoSubjects, NobodyEnrolled, SubjectPicker } from "../components/subject-picker";
 import { Tabs, resultTabs } from "../components/tabs";
 import { Button, Card, Failed, Input, Loading, Notice, PageHeader, useToast } from "../components/ui";
@@ -31,7 +32,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
     await api("/marksheet", { method: "PUT", body: { subjectId: sheet.subject.id, totalMarks: total, marks: entries } });
     await queryClient.invalidateQueries();
     setChanges({});
-    toast(`Marks saved for ${sheet.subject.name}`);
+    toast(`Marks saved for ${sheet.subject.name}`, { saved: true });
   });
 
   const move = (event: KeyboardEvent<HTMLInputElement>, row: number) => {
@@ -53,7 +54,14 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
           </p>
         </div>
         <div className="w-32">
-          <Input label="Total marks" inputMode="decimal" value={totalText} onChange={(event) => setTotalText(event.target.value)} error={total ? undefined : "Enter a number above 0"} className="text-right font-mono" />
+          <Input
+            label="Total marks"
+            inputMode="decimal"
+            value={totalText}
+            onChange={(event) => setTotalText(event.target.value)}
+            error={total ? undefined : "Enter a number above 0"}
+            className="text-right font-mono"
+          />
         </div>
       </div>
       <table className="w-full border-collapse">
@@ -77,7 +85,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
           </tr>
         </thead>
         <tbody>
-          {sheet.students.map(({ id, name, registrationNumber }, row) => {
+          {sheet.students.map(({ id, name, registrationNumber, photoId }, row) => {
             const problem = problemWith(id);
             const value = parseMarks(marks[id]!);
             const known = value !== null && total !== null && !problem;
@@ -86,8 +94,12 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
               <tr key={id} className="border-b border-rule last:border-0">
                 <td className="h-14 pr-3 pl-5 font-mono text-[13px] whitespace-nowrap text-muted max-md:hidden">{registrationNumber}</td>
                 <th scope="row" className="margin-rule h-14 max-w-0 px-3 text-left font-normal max-md:pl-4">
-                  <span className="block truncate">{name}</span>
-                  <span className={`block truncate text-[12px] leading-4 ${problem ? "text-danger-text" : "font-mono text-muted md:hidden"}`}>{problem || registrationNumber}</span>
+                  <PersonLine person={{ id, name, photoId }} size={32}>
+                    <span className="block truncate">{name}</span>
+                    <span className={`block truncate text-[12px] leading-4 ${problem ? "text-danger-text" : "font-mono text-muted md:hidden"}`}>
+                      {problem || registrationNumber}
+                    </span>
+                  </PersonLine>
                 </th>
                 <td className="px-3">
                   <input
@@ -109,7 +121,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
           })}
         </tbody>
       </table>
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-14 max-md:px-4">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-15 max-md:px-4">
         <p className="mr-auto text-[13px] text-muted max-md:hidden">Press Enter to go to the next student. Leave a mark empty to enter it later</p>
         {message && <Notice>{message}</Notice>}
         <Button disabled={!dirty || problems > 0 || !total || !entered.length} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">

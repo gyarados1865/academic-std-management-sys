@@ -24,6 +24,7 @@ export type RegisterStudent = {
   id: Id;
   name: string;
   registrationNumber: string;
+  photoId?: string | null;
   marks: Record<string, AttendanceStatus>;
   attended: number;
   classes: number;
@@ -37,6 +38,7 @@ export type Marksheet = {
     id: Id;
     name: string;
     registrationNumber: string;
+    photoId?: string | null;
     result: { marks: number; totalMarks: number; grade: Grade; remarks: string | null } | null;
   }[];
 };
@@ -47,16 +49,19 @@ export type Analytics = {
   minimumAttendance: number;
   bucket: "day" | "week" | "month";
   counts: { students: number; departments: number; classes: number; markedToday: number };
+  /** Every class, and how many of its students are marked today. */
+  classes: { id: Id; code: string; name: string; students: number; marked: number }[];
   attendance: {
     total: number;
     late: number;
+    absent: number;
     rate: number | null;
     previousRate: number | null;
     trend: { date: string; total: number; rate: number }[];
     bySubject: SubjectRate[];
     belowMinimum: {
       total: number;
-      students: { id: Id; name: string; registrationNumber: string; total: number; rate: number; recent: AttendanceStatus[] }[];
+      students: { id: Id; name: string; registrationNumber: string; photoId: string | null; total: number; rate: number; recent: AttendanceStatus[] }[];
     };
   };
   results: {

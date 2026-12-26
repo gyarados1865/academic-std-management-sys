@@ -18,13 +18,13 @@ export const outbox = [];
 
 const layout = ({ title, body, code }) => `<!doctype html>
 <html lang="en">
-  <body style="margin:0;background:#f7f8fa;padding:32px 16px;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',Arial,sans-serif;color:#17191f">
-    <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e5e9;border-radius:14px">
+  <body style="margin:0;background:#e7e4f0;padding:32px 16px;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',Arial,sans-serif;color:#17151e">
+    <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px">
       <tr><td style="padding:32px">
-        <p style="margin:0 0 24px;padding-left:10px;border-left:2px solid #c8393f;font-size:15px;font-weight:500">Academic</p>
+        <p style="margin:0 0 24px;font-size:16px;font-weight:500"><img src="${env.APP_URL}/logo.png" width="40" height="40" alt="" style="vertical-align:middle;margin-right:8px">Academic</p>
         <h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:500">${title}</h1>
-        ${code ? `<p style="margin:20px 0;font-family:'IBM Plex Mono',Menlo,Consolas,monospace;font-size:32px;letter-spacing:6px;color:#2a5db0">${code}</p>` : ""}
-        <p style="margin:0;font-size:15px;line-height:23px;color:#4d5159">${body}</p>
+        ${code ? `<p style="margin:20px 0;font-family:'IBM Plex Mono',Menlo,Consolas,monospace;font-size:32px;letter-spacing:6px;color:#4d40c4">${code}</p>` : ""}
+        <p style="margin:0;font-size:15px;line-height:23px;color:#54515f">${body}</p>
       </td></tr>
     </table>
   </body>

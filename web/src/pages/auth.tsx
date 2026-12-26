@@ -1,8 +1,9 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 
-import type { AttendanceStatus } from "@shared/types";
-import { Brand, Mark } from "../components/marks";
+import type { DrawingName } from "@shared/drawings";
+import { Drawing } from "../components/drawing";
+import { Brand } from "../components/logo";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Button, Input, Notice, useTitle } from "../components/ui";
 import { queryClient } from "../lib/api";
@@ -11,16 +12,12 @@ import { useSubmit } from "../lib/hooks";
 
 const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
 
-const pattern: AttendanceStatus[] = "PPPPPLPPPAPPPPPPPPPLPPPPAPPPPPPPPPPPPPPPLPPPPPAPPPPPPPPPPPPP"
-  .split("")
-  .map((letter) => (letter === "P" ? "PRESENT" : letter === "L" ? "LATE" : "ABSENT"));
-
 // The session is checked again whenever the tab comes back to the front. Only the first check hides
 // the form: someone returning from their inbox with a code shouldn't find it gone.
 let sessionChecked = false;
 
-/** A form on one side, a page of the register on the other. */
-const AuthLayout = ({ title, note, children, footer }: { title: string; note?: ReactNode; children: ReactNode; footer?: ReactNode }) => {
+/** A form on one side, a drawing on the other. */
+const AuthLayout = ({ title, note, drawing, children, footer }: { title: string; note?: ReactNode; drawing: DrawingName; children: ReactNode; footer?: ReactNode }) => {
   const { data: session, isPending } = useSession();
   const { state } = useLocation();
   useTitle(title);
@@ -29,8 +26,8 @@ const AuthLayout = ({ title, note, children, footer }: { title: string; note?: R
   if (session) return <Navigate to={(state as { from?: string } | null)?.from ?? "/overview"} replace />;
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <main className="flex flex-col px-6 py-6 sm:px-10">
+    <div className="grid min-h-dvh lg:grid-cols-2 lg:p-3">
+      <main className="flex flex-col bg-page px-6 py-6 sm:px-10 lg:rounded-[20px]">
         <div className="flex h-11 items-center">
           <Link to="/" className="mr-auto rounded-lg">
             <Brand />
@@ -38,26 +35,15 @@ const AuthLayout = ({ title, note, children, footer }: { title: string; note?: R
           <ThemeSwitch className="-mr-2 max-md:size-11!" />
         </div>
         <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-12">
+          <Drawing name={drawing} className="mb-8 w-40 lg:hidden" />
           <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
           {note && <p className="mt-2 text-text-2">{note}</p>}
           <div className={`mt-8 ${sessionChecked ? "" : "invisible"}`}>{children}</div>
           {footer && <p className="mt-8 text-sm text-text-2">{footer}</p>}
         </div>
       </main>
-      <aside aria-hidden className="relative overflow-hidden border-l border-line bg-deep max-lg:hidden">
-        <div className="absolute inset-y-0 left-24 w-0 border-l-[3px] border-double border-margin" />
-        <div className="absolute inset-0 grid auto-rows-[64px] content-center pl-32">
-          {Array.from({ length: 12 }, (_, row) => (
-            <div key={row} className="flex items-center gap-8 border-b border-rule">
-              {pattern.slice(row * 5, row * 5 + 5).map((status, column) => (
-                <Mark key={column} status={status} size={34} drawn delay={150 + (row * 5 + column) * 22} />
-              ))}
-              {pattern.slice(59 - row * 5 - 4, 59 - row * 5 + 1).map((status, column) => (
-                <Mark key={column} status={status} size={34} drawn delay={150 + (row * 5 + column) * 22 + 60} />
-              ))}
-            </div>
-          ))}
-        </div>
+      <aside aria-hidden className="grid place-items-center p-12 max-lg:hidden">
+        <Drawing key={drawing} name={drawing} className="rise w-full max-w-120" delay={350} />
       </aside>
     </div>
   );
@@ -127,6 +113,7 @@ const ConfirmEmail = ({ email, back }: { email: string; back: () => void }) => {
   return (
     <AuthLayout
       title="Confirm your email address"
+      drawing="plane"
       note={<>If {email} is new here, we've sent it a 6-digit code. It works for 10 minutes.</>}
       footer={
         <button type="button" onClick={back} className={linkClass}>
@@ -161,6 +148,7 @@ export const SignUp = () => {
   return (
     <AuthLayout
       title="Create your account"
+      drawing="graduate"
       note="You get a private workspace for your own classes, ready as soon as you confirm your email address."
       footer={
         <>
@@ -224,6 +212,7 @@ export const SignIn = () => {
     return (
       <AuthLayout
         title="Check your email"
+        drawing="plane"
         note={<>If {email} has an account, we've sent it a 6-digit code. It works for 10 minutes.</>}
         footer={
           <button type="button" onClick={() => setMode("password")} className={linkClass}>
@@ -247,6 +236,7 @@ export const SignIn = () => {
   return (
     <AuthLayout
       title="Sign in"
+      drawing="register"
       note={withPassword ? undefined : "We'll email you a code, so you don't need your password."}
       footer={
         <>
@@ -300,6 +290,7 @@ export const ResetPassword = () => {
   return (
     <AuthLayout
       title={sent ? "Choose a new password" : "Reset your password"}
+      drawing={sent ? "plane" : "school"}
       note={sent ? <>If {email} has an account, we've sent it a 6-digit code. It works for 10 minutes.</> : "Enter your email address and we'll send you a code."}
       footer={
         <Link to="/sign-in" className={linkClass}>

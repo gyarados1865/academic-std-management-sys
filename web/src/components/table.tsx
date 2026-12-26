@@ -96,7 +96,11 @@ export const DataTable = <T extends { id: string }>({
                 {render(row)}
               </td>
             ))}
-            {actions && <td className="py-2 pr-3 pl-0"><div className="flex justify-end">{actions(row)}</div></td>}
+            {actions && (
+              <td className="py-2 pr-3 pl-0">
+                <div className="flex justify-end">{actions(row)}</div>
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -109,9 +113,7 @@ export const Pages = ({ pagination, url }: { pagination: Page<unknown>["paginati
   const from = (page - 1) * limit + 1;
   return (
     <div className="flex h-14 items-center gap-1 border-t border-line pr-3 pl-5 text-[13px] text-muted">
-      <p className="tnum mr-auto">
-        {totalPages > 1 ? `${number(from)} to ${number(Math.min(total, page * limit))} of ${number(total)}` : `${number(total)} in total`}
-      </p>
+      <p className="tnum mr-auto">{totalPages > 1 ? `${number(from)} to ${number(Math.min(total, page * limit))} of ${number(total)}` : `${number(total)} in total`}</p>
       {totalPages > 1 && (
         <>
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => url.set({ page: String(page - 1) })}>

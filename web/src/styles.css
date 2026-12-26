@@ -3,62 +3,73 @@
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 
-/* Neutral surfaces, and three inks from the paper register: blue for present, red for absent, ochre for late. */
+/* A lavender desk, white paper, one violet for what can be pressed or is chosen,
+   and the three inks of the register: green for present, amber for late, red for absent. */
 :root {
   color-scheme: light;
-  --page: #f7f8fa;
-  --deep: #f1f2f5;
+  --canvas: #e7e4f0;
+  --page: #ffffff;
+  --deep: #f5f4f8;
   --card: #ffffff;
-  --raised: #eff1f4;
-  --line: rgb(23 25 31 / 0.1);
-  --rule: rgb(42 93 176 / 0.16);
-  --margin: rgb(200 57 63 / 0.42);
-  --text: #17191f;
-  --text-2: #4d5159;
-  --muted: #696d76;
-  --accent: #2a5db0;
-  --accent-hover: #244f97;
-  --accent-text: #2a5db0;
+  --raised: #f1f0f6;
+  --bar: #e6e4ee;
+  --line: rgb(24 20 48 / 0.1);
+  --rule: rgb(24 20 48 / 0.08);
+  --margin: rgb(208 54 79 / 0.42);
+  --text: #17151e;
+  --text-2: #54515f;
+  --muted: #6d6a79;
+  --accent: #5548d2;
+  --accent-hover: #473bb9;
+  --accent-text: #4d40c4;
   --on-accent: #ffffff;
-  --present: #2a5db0;
-  --late: #b87d12;
-  --absent: #c8393f;
-  --danger-text: #b42f35;
-  --good-text: #15803d;
-  --float: 0 1px 2px rgb(0 0 0 / 0.05), 0 16px 40px -12px rgb(20 30 60 / 0.18);
+  --soft: #edebfb;
+  --present: #12805f;
+  --late: #c08900;
+  --absent: #d0364f;
+  --danger-text: #b83232;
+  --good-text: #1a7a4a;
+  --gold: #c98a1b;
+  --float: 0 1px 2px rgb(24 20 48 / 0.06), 0 16px 40px -12px rgb(24 20 48 / 0.2);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #141415;
-  --deep: #0f0f10;
-  --card: #19191b;
-  --raised: #232326;
-  --line: rgb(237 237 240 / 0.1);
-  --rule: rgb(100 150 230 / 0.16);
-  --margin: rgb(224 67 79 / 0.45);
-  --text: #ededf0;
-  --text-2: #a4a5ad;
-  --muted: #8b8c94;
-  --accent: #6496e6;
-  --accent-hover: #7aa6ec;
-  --accent-text: #8fb4f2;
-  --on-accent: #0f1420;
-  --present: #6496e6;
-  --late: #b99a2c;
-  --absent: #e0434f;
-  --danger-text: #ff8d90;
+  --canvas: #0d0c11;
+  --page: #1a1920;
+  --deep: #131218;
+  --card: #1e1d25;
+  --raised: #2a2833;
+  --bar: #363441;
+  --line: rgb(238 236 250 / 0.11);
+  --rule: rgb(238 236 250 / 0.09);
+  --margin: rgb(226 86 111 / 0.42);
+  --text: #f0eff5;
+  --text-2: #aba8b8;
+  --muted: #918e9e;
+  --accent: #9186f4;
+  --accent-hover: #a398f8;
+  --accent-text: #b3abfa;
+  --on-accent: #14112c;
+  --soft: #2c2945;
+  --present: #2fa77f;
+  --late: #c08f22;
+  --absent: #e2566f;
+  --danger-text: #ff9191;
   --good-text: #4cc38a;
-  --float: 0 0 0 1px rgb(237 237 240 / 0.06), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --gold: #e0b25a;
+  --float: 0 0 0 1px rgb(238 236 250 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
   --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-canvas: var(--canvas);
   --color-page: var(--page);
   --color-deep: var(--deep);
   --color-card: var(--card);
   --color-raised: var(--raised);
+  --color-bar: var(--bar);
   --color-line: var(--line);
   --color-rule: var(--rule);
   --color-margin: var(--margin);
@@ -69,18 +80,20 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
   --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
   --color-present: var(--present);
   --color-late: var(--late);
   --color-absent: var(--absent);
   --color-danger-text: var(--danger-text);
   --color-good-text: var(--good-text);
+  --color-gold: var(--gold);
   --shadow-float: var(--float);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html {
-    background: var(--page);
+    background: var(--canvas);
     color: var(--text);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -115,6 +128,10 @@
   input[type="date"]::-webkit-calendar-picker-indicator {
     opacity: 0.6;
   }
+  input[type="range"] {
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
 }
 
 @utility tnum {
@@ -126,21 +143,34 @@
   border-right: 3px double var(--margin);
 }
 
-/* A mark being made with a pen. */
-.ink-drawn path {
-  stroke-dasharray: 44;
-  stroke-dashoffset: 44;
-  animation: ink 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: var(--delay, 0ms);
+/* Behind initials, for people without a photo. */
+.tint-0 {
+  background: light-dark(#edebfb, #2f2b4e);
+  color: light-dark(#4d40c4, #b9b2fb);
 }
+.tint-1 {
+  background: light-dark(#dff3e8, #1c3b2b);
+  color: light-dark(#17693f, #6ed3a1);
+}
+.tint-2 {
+  background: light-dark(#fbeed6, #40321a);
+  color: light-dark(#80520a, #e5b75f);
+}
+.tint-3 {
+  background: light-dark(#fbe4e6, #452529);
+  color: light-dark(#9d2f3b, #f79aa2);
+}
+.tint-4 {
+  background: light-dark(#dff0f7, #1c3743);
+  color: light-dark(#1c617d, #7cc9e6);
+}
+
+/* --- Motion. One curve, short, and never on a loop. */
+
 @keyframes ink {
   to {
     stroke-dashoffset: 0;
   }
-}
-
-.rise {
-  animation: rise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes rise {
   from {
@@ -148,46 +178,133 @@
     transform: translateY(8px);
   }
 }
-
-dialog[open] {
-  animation: rise 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-dialog::backdrop {
-  background: rgb(10 12 18 / 0.45);
-  animation: fade 220ms ease-out;
+@keyframes sink {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 @keyframes fade {
   from {
     opacity: 0;
   }
 }
-
-.chart-line {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: ink 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }
-
-.bar-grow {
-  transform-origin: left;
-  animation: grow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes to-right {
+  to {
+    transform: translateX(100%);
+  }
 }
 @keyframes grow {
   from {
-    transform: scaleX(0);
+    transform: translateX(-100%);
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: translateY(100%);
   }
 }
 
+/* A mark being made with a pen. */
+.ink-drawn path,
+.pen {
+  stroke-dasharray: var(--length, 44);
+  stroke-dashoffset: var(--length, 44);
+  animation: ink 280ms var(--ease-out) forwards;
+  animation-delay: var(--delay, 0ms);
+}
+.rise {
+  animation: rise 360ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+.chart-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ink 700ms var(--ease-out) forwards;
+}
+/* Bars slide out from behind their track, so their round ends keep their shape. */
+.bar-grow,
+.column-grow {
+  transition: transform 420ms var(--ease-out), background-color 160ms ease-out;
+  animation: grow 600ms var(--ease-out) backwards;
+  animation-delay: var(--delay, 0ms);
+}
+.column-grow {
+  animation-name: grow-up;
+}
+
+/* What waits below the fold appears when it is scrolled to. */
+.reveal:not(.seen) :is(.rise, .bar-grow, .column-grow, .pen, .chart-line, .ink-drawn path) {
+  animation-play-state: paused;
+}
+
+/* The highlight that slides to the chosen tab or page. */
+.glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.glide-ready {
+  transition:
+    transform 260ms var(--ease-out),
+    width 260ms var(--ease-out),
+    height 260ms var(--ease-out);
+}
+
+dialog[open] {
+  animation: rise 220ms var(--ease-out);
+}
+dialog[open].drawer {
+  animation: from-right 280ms var(--ease-out);
+}
+dialog::backdrop {
+  background: rgb(14 11 26 / 0.45);
+  animation: fade 220ms ease-out;
+}
+dialog[open].closing {
+  pointer-events: none;
+  animation: sink 160ms ease-in forwards;
+}
+dialog[open].drawer.closing {
+  animation: to-right 160ms ease-in forwards;
+}
+dialog.closing::backdrop {
+  animation: fade-out 160ms ease-in forwards;
+}
+
+/* Layers of a drawing drift towards the pointer. */
+.drift {
+  transform: translate(calc(var(--px, 0) * var(--depth) * 1px), calc(var(--py, 0) * var(--depth) * 1px));
+  transition: transform 420ms var(--ease-out);
+}
+
 /* Switching between light and dark. Registered as colours, the values themselves can ease over. */
+@property --canvas {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e7e4f0;
+}
 @property --page {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f7f8fa;
+  initial-value: #ffffff;
 }
 @property --deep {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f1f2f5;
+  initial-value: #f5f4f8;
 }
 @property --card {
   syntax: "<color>";
@@ -197,86 +314,101 @@ dialog::backdrop {
 @property --raised {
   syntax: "<color>";
   inherits: true;
-  initial-value: #eff1f4;
+  initial-value: #f1f0f6;
+}
+@property --bar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e6e4ee;
 }
 @property --line {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(23 25 31 / 0.1);
+  initial-value: rgb(24 20 48 / 0.1);
 }
 @property --rule {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(42 93 176 / 0.16);
+  initial-value: rgb(24 20 48 / 0.08);
 }
 @property --margin {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(200 57 63 / 0.42);
+  initial-value: rgb(208 54 79 / 0.42);
 }
 @property --text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #17191f;
+  initial-value: #17151e;
 }
 @property --text-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #4d5159;
+  initial-value: #54515f;
 }
 @property --muted {
   syntax: "<color>";
   inherits: true;
-  initial-value: #696d76;
+  initial-value: #6d6a79;
 }
 @property --accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #2a5db0;
+  initial-value: #5548d2;
 }
 @property --accent-hover {
   syntax: "<color>";
   inherits: true;
-  initial-value: #244f97;
+  initial-value: #473bb9;
 }
 @property --accent-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #2a5db0;
+  initial-value: #4d40c4;
 }
 @property --on-accent {
   syntax: "<color>";
   inherits: true;
   initial-value: #ffffff;
 }
+@property --soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #edebfb;
+}
 @property --present {
   syntax: "<color>";
   inherits: true;
-  initial-value: #2a5db0;
+  initial-value: #12805f;
 }
 @property --late {
   syntax: "<color>";
   inherits: true;
-  initial-value: #b87d12;
+  initial-value: #c08900;
 }
 @property --absent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #c8393f;
+  initial-value: #d0364f;
 }
 @property --danger-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #b42f35;
+  initial-value: #b83232;
 }
 @property --good-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #15803d;
+  initial-value: #1a7a4a;
+}
+@property --gold {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c98a1b;
 }
 .theme-fading {
   /* "all" leaves custom properties out, so each one is named. */
-  transition-property: --page, --deep, --card, --raised, --line, --rule, --margin, --text, --text-2, --muted, --accent, --accent-hover, --accent-text, --on-accent, --present, --late, --absent, --danger-text, --good-text;
+  transition-property: --canvas, --page, --deep, --card, --raised, --bar, --line, --rule, --margin, --text, --text-2, --muted, --accent, --accent-hover, --accent-text, --on-accent, --soft, --present, --late, --absent, --danger-text, --good-text, --gold;
   transition-duration: 280ms;
   transition-timing-function: ease-out;
 }

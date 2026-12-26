@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { percent } from "@shared/format";
+import { number } from "@shared/format";
 import type { Analytics } from "@shared/types";
+import { PersonLine } from "./avatar";
+import { Drawing } from "./drawing";
 import { Strip } from "./marks";
+import { Meter } from "./meter";
+import { CountUp } from "./motion";
 import { Card } from "./ui";
 
-/** A number, what it is, and what it compares to. */
-export const Stat = ({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) => (
-  <Card>
+/** A number that counts up, what it is, and what it compares to. */
+export const Stat = ({ label, value, unit = "", children }: { label: string; value: number | null; unit?: string; children?: ReactNode }) => (
+  <Card className="max-sm:p-4!">
     <p className="text-sm text-text-2">{label}</p>
-    <p className="tnum mt-2 text-[30px] leading-9 font-medium tracking-[-0.01em]">{value}</p>
+    <p className="tnum mt-2 text-[32px] leading-10 font-medium tracking-[-0.015em] max-sm:text-[28px] max-sm:leading-9">
+      {value === null ? "–" : <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} format={(shown) => `${number(shown)}${unit}`} />}
+    </p>
     <p className="mt-1 min-h-5 text-[13px] leading-5 text-muted">{children}</p>
   </Card>
 );
@@ -32,21 +38,36 @@ export const Change = ({ now, before }: { now: number | null; before: number | n
 export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: number }) => {
   const { total, students } = data.attendance.belowMinimum;
   return (
-    <Card className="flex flex-col">
+    <Card className="@container flex flex-col">
       <div className="mb-3 flex min-h-9 items-center gap-3">
         <h2 className="mr-auto font-medium">Below {data.minimumAttendance}% attendance</h2>
-        {total > 0 && <span className="tnum font-mono text-[13px] text-muted">{total}</span>}
+        {total > 0 && (
+          <span className="tnum text-[13px] text-muted">
+            {total} {total === 1 ? "student" : "students"}
+          </span>
+        )}
       </div>
       {total === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">{data.attendance.total ? "Everyone is above the minimum" : "No attendance in this period"}</p>
+        <div className="flex flex-1 flex-col items-center justify-center py-6 text-center text-sm text-muted">
+          <Drawing name="graduate" className="mb-4 w-40" />
+          {data.attendance.total ? "Everyone is above the minimum" : "No attendance in this period"}
+        </div>
       ) : (
-        <ul className="-mx-2 max-h-96 overflow-y-auto">
-          {students.slice(0, limit).map(({ id, name, rate, recent }) => (
-            <li key={id}>
-              <Link to={`/students/${id}`} className="flex h-11 items-center gap-3 rounded-lg px-2 transition-colors duration-150 hover:bg-raised">
-                <span className="mr-auto min-w-0 truncate">{name}</span>
-                <Strip recent={recent} />
-                <span className="tnum w-13 text-right font-mono text-[13px]">{percent(rate)}</span>
+        <ul className="-mx-2 max-h-108 overflow-y-auto">
+          {students.slice(0, limit).map(({ rate, recent, ...student }, index) => (
+            <li key={student.id}>
+              <Link to={`/students/${student.id}`} className="flex min-h-14 items-center gap-4 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-raised">
+                <span className="min-w-0 flex-1">
+                  <PersonLine person={student} size={36}>
+                    <span className="block truncate">{student.name}</span>
+                    <span className="block truncate font-mono text-[12px] leading-4 text-muted">{student.registrationNumber}</span>
+                  </PersonLine>
+                </span>
+                <span className="@max-md:hidden">
+                  <Strip recent={recent} />
+                </span>
+                <Meter value={rate} tone="absent" minimum={data.minimumAttendance} delay={index * 40} className="w-24 @max-lg:w-14" />
+                <span className="tnum w-12 text-right font-mono text-[13px]">{rate}%</span>
               </Link>
             </li>
           ))}

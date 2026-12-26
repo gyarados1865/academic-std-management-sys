@@ -4,6 +4,8 @@ import { type ResourceConfig, type Values, choicesFor, formBody, startingValue }
 import type { Row } from "@shared/types";
 import { api, queryClient } from "../lib/api";
 import { useDebounced, useList, useOptions, useSubmit } from "../lib/hooks";
+import { uploadPhoto, deletePhoto } from "../lib/photo";
+import { Avatar, PhotoButton } from "./avatar";
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, Input, Loading, Notice, Select, Textarea, useToast } from "./ui";
 
 export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; row: Row | null; onClose: () => void }) => {
@@ -11,16 +13,35 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
   const toast = useToast();
   const [values, setValues] = useState<Values>(() => Object.fromEntries(config.fields.map((field) => [field.name, startingValue(field, row)])));
 
-  const { submit, busy, fields: errors, message } = useSubmit(async () => {
-    await api(row ? `/${config.path}/${row.id}` : `/${config.path}`, { method: row ? "PATCH" : "POST", body: formBody(config, values) });
+  // Nothing chosen, a new picture to upload, or null to take the current one away.
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  // Once the student is saved, a second try after a failed upload must not add them twice.
+  const [savedId, setSavedId] = useState(row?.id);
+
+  const {
+    submit,
+    busy,
+    fields: errors,
+    message,
+  } = useSubmit(async () => {
+    const { data } = await api<{ data: Row }>(savedId ? `/${config.path}/${savedId}` : `/${config.path}`, { method: savedId ? "PATCH" : "POST", body: formBody(config, values) });
+    setSavedId(data.id);
+    if (photo) await uploadPhoto(data.id, photo);
+    if (photo === null) await deletePhoto(data.id);
     await queryClient.invalidateQueries();
-    toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`);
+    toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`, { saved: true });
     onClose();
   });
   const shown = config.fields.some(({ name }) => errors[name]);
+  const person = { id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: photo === null ? null : (row?.photoId as string | null | undefined) };
 
   return (
-    <Dialog wide={config.fields.length > 3} title={row ? `Edit ${config.one}` : `Add ${config.one}`} note={row && config.fields.length < 4 ? config.describe(row) : undefined} onClose={onClose}>
+    <Dialog
+      wide={config.fields.length > 3}
+      title={row ? `Edit ${config.one}` : `Add ${config.one}`}
+      note={row && config.fields.length < 4 ? config.describe(row) : undefined}
+      onClose={onClose}
+    >
       <form
         className="contents"
         onSubmit={(event: FormEvent) => {
@@ -29,6 +50,25 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
         }}
       >
         <DialogBody>
+          {config.path === "students" && (
+            <div className="mb-6 flex items-center gap-5">
+              <PhotoButton person={person} size={72} src={photo} onPick={setPhoto} />
+              <div className="min-w-0 text-sm">
+                <p className="text-text-2">Photo (optional)</p>
+                {photo || person.photoId ? (
+                  <button
+                    type="button"
+                    onClick={() => setPhoto(row?.photoId ? null : undefined)}
+                    className="rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 hover:decoration-accent-text"
+                  >
+                    Remove photo
+                  </button>
+                ) : (
+                  <p className="text-muted">Only you can see it</p>
+                )}
+              </div>
+            </div>
+          )}
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             {config.fields.map((field, index) => {
               const { name, label, type = "text", optional, hint, min, max, wide } = field;
@@ -52,7 +92,15 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
                   ) : type === "textarea" ? (
                     <Textarea {...shared} value={String(values[name])} onChange={(event) => set(event.target.value)} />
                   ) : (
-                    <Input {...shared} type={type} min={min} max={max} step={type === "number" ? "any" : undefined} value={String(values[name])} onChange={(event) => set(event.target.value)} />
+                    <Input
+                      {...shared}
+                      type={type}
+                      min={min}
+                      max={max}
+                      step={type === "number" ? "any" : undefined}
+                      value={String(values[name])}
+                      onChange={(event) => set(event.target.value)}
+                    />
                   )}
                 </div>
               );
@@ -96,7 +144,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
     const { data } = await api<{ data: { count: number } }>("/enrollments/bulk", { method: "POST", body: { subjectId, studentIds: chosen } });
     await queryClient.invalidateQueries();
     const already = chosen.length - data.count;
-    toast(`${data.count} enrolled${already ? `, ${already} already in this subject` : ""}`);
+    toast(`${data.count} enrolled${already ? `, ${already} already in this subject` : ""}`, { saved: true });
     onClose();
   });
 
@@ -138,11 +186,12 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
               <li className="sticky top-0 border-b border-line bg-raised px-3">
                 <Checkbox label={`All ${rows.length} shown`} checked={allChosen} onChange={toggleAll} />
               </li>
-              {rows.map(({ id, name, registrationNumber }) => (
+              {rows.map(({ id, name, registrationNumber, photoId }) => (
                 <li key={id} className="border-b border-line px-3 py-0.5 last:border-0">
                   <Checkbox
                     label={
-                      <span className="flex min-w-0 flex-1 items-baseline gap-3">
+                      <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
+                        <Avatar person={{ id, name, photoId }} size={28} />
                         <span className="truncate">{name}</span>
                         <span className="font-mono text-[13px] whitespace-nowrap text-muted">{registrationNumber}</span>
                       </span>
@@ -155,7 +204,11 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
             </ul>
           )}
         </div>
-        {total > rows.length && <p className="mt-2 text-[13px] text-muted">Showing the first {rows.length} of {total}. Search to find the others</p>}
+        {total > rows.length && (
+          <p className="mt-2 text-[13px] text-muted">
+            Showing the first {rows.length} of {total}. Search to find the others
+          </p>
+        )}
         {message && (
           <div className="mt-4">
             <Notice>{message}</Notice>

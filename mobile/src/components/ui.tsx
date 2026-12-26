@@ -223,9 +223,9 @@ export const Failed = ({ error, retry }: { error: Error; retry: () => unknown })
   </Empty>
 );
 
-export const StatusDot = ({ tone, children }: { tone: "blue" | "red" | "ochre" | "grey"; children: ReactNode }) => {
+export const StatusDot = ({ tone, children }: { tone: "green" | "red" | "amber" | "grey"; children: ReactNode }) => {
   const colors = useColors();
-  const color = { blue: colors.present, red: colors.absent, ochre: colors.late, grey: colors.muted }[tone];
+  const color = { green: colors.present, red: colors.absent, amber: colors.late, grey: colors.muted }[tone];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />

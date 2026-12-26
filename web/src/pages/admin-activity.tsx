@@ -27,7 +27,16 @@ const Overview = () => {
   return (
     <>
       <PageHeader title="Activity" note="How the whole site is being used. Days are in UTC.">
-        <Segmented label="Period" value={days} onChange={(value) => url.set({ days: value })} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
+        <Segmented
+          label="Period"
+          value={days}
+          onChange={(value) => url.set({ days: value })}
+          options={[
+            ["7", "7 days"],
+            ["30", "30 days"],
+            ["90", "90 days"],
+          ]}
+        />
       </PageHeader>
       {query.error && !data ? (
         <Failed error={query.error} retry={query.refetch} />
@@ -36,14 +45,14 @@ const Overview = () => {
       ) : (
         <div className={`space-y-4 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Accounts" value={number(data.totals.users)} />
-            <Stat label="New accounts" value={number(data.totals.newUsers)}>
+            <Stat label="Accounts" value={data.totals.users} />
+            <Stat label="New accounts" value={data.totals.newUsers}>
               in the last {data.days} days
             </Stat>
-            <Stat label="People active" value={number(data.totals.activeUsers)}>
+            <Stat label="People active" value={data.totals.activeUsers}>
               in the last {data.days} days
             </Stat>
-            <Stat label="Suspended" value={number(data.totals.suspended)} />
+            <Stat label="Suspended" value={data.totals.suspended} />
           </div>
           <ChartCard
             title="People active each day"

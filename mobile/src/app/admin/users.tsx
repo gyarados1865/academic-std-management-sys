@@ -14,7 +14,7 @@ import { useDebounced, useList, useSubmit, useUser } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 
 const Status = ({ suspendedAt, emailVerified }: AdminUser) =>
-  suspendedAt ? <StatusDot tone="red">Suspended</StatusDot> : emailVerified ? <StatusDot tone="blue">Active</StatusDot> : <StatusDot tone="ochre">Not confirmed</StatusDot>;
+  suspendedAt ? <StatusDot tone="red">Suspended</StatusDot> : emailVerified ? <StatusDot tone="green">Active</StatusDot> : <StatusDot tone="amber">Not confirmed</StatusDot>;
 
 const refresh = () => queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "admin" || queryKey[1] === "admin/users" });
 

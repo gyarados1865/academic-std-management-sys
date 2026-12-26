@@ -49,7 +49,8 @@ export const useUrlState = () => {
         }
         return next;
       },
-      { replace: true }
+      // A filter keeps your place. Turning to another page starts at its top.
+      { replace: true, preventScrollReset: !changes.page }
     );
   return { get, set };
 };
@@ -63,8 +64,7 @@ export const useDebounced = <T>(value: T, milliseconds = 250) => {
   return settled;
 };
 
-export const useOptions = () =>
-  useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
+export const useOptions = () => useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
 
 type Query = Record<string, string | number | undefined>;
 

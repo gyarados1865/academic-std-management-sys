@@ -25,7 +25,7 @@ export type TableColumn = {
   value: (row: Row) => string | number | null | undefined;
   /** Second, quieter line in the same cell. */
   note?: (row: Row) => string | null | undefined;
-  tone?: (row: Row) => "blue" | "red" | "ochre" | "grey";
+  tone?: (row: Row) => "green" | "red" | "amber" | "grey";
   mono?: boolean;
   numeric?: boolean;
   /** Left out on phones, where the first column and one more fit. */
@@ -56,7 +56,7 @@ const enrollmentStatuses: Choice[] = [["ENROLLED", "Enrolled"], ["COMPLETED", "C
 const attendanceStatuses: Choice[] = [["PRESENT", "Present"], ["LATE", "Late"], ["ABSENT", "Absent"]];
 const gradeChoices: Choice[] = (["A_PLUS", "A", "B_PLUS", "B", "C_PLUS", "C", "D", "F"] as const).map((grade) => [grade, gradeLabel(grade)]);
 
-const activeColumn: TableColumn = { label: "Status", value: (row) => (row.isActive ? "Active" : "Inactive"), tone: (row) => (row.isActive ? "blue" : "grey"), wide: true };
+const activeColumn: TableColumn = { label: "Status", value: (row) => (row.isActive ? "Active" : "Inactive"), tone: (row) => (row.isActive ? "green" : "grey"), wide: true };
 const studentColumn: TableColumn = { label: "Student", sort: "student", value: (row) => row.student.name, note: (row) => row.student.registrationNumber };
 const subjectColumn: TableColumn = { label: "Subject", sort: "subject", value: (row) => row.subject.name, note: (row) => row.subject.code, wide: true };
 const recordFilters = { name: "subjectId", label: "Subject", from: "subjects" } as const;
@@ -192,7 +192,7 @@ export const resources = {
       { label: "Semester", sort: "name", value: (row) => row.name, note: (row) => row.course.name },
       { label: "Number", sort: "number", value: (row) => row.number, numeric: true, wide: true },
       { label: "Subjects", value: (row) => row._count.subjects, numeric: true, wide: true },
-      { label: "Status", value: (row) => sentence(row.status), tone: (row) => (row.status === "ACTIVE" ? "blue" : row.status === "UPCOMING" ? "ochre" : "grey") },
+      { label: "Status", value: (row) => sentence(row.status), tone: (row) => (row.status === "ACTIVE" ? "green" : row.status === "UPCOMING" ? "amber" : "grey") },
     ],
     filters: [
       { name: "courseId", label: "Course", from: "courses" },
@@ -249,7 +249,7 @@ export const resources = {
       studentColumn,
       subjectColumn,
       { label: "Enrolled", sort: "createdAt", value: (row) => day(row.enrolledAt), wide: true },
-      { label: "Status", value: (row) => sentence(row.status), tone: (row) => (row.status === "ENROLLED" ? "blue" : row.status === "DROPPED" ? "red" : "grey") },
+      { label: "Status", value: (row) => sentence(row.status), tone: (row) => (row.status === "ENROLLED" ? "green" : row.status === "DROPPED" ? "red" : "grey") },
     ],
     filters: [recordFilters, { name: "status", label: "Status", choices: enrollmentStatuses }],
     fields: [{ name: "status", label: "Status", choices: enrollmentStatuses, wide: true }],
@@ -268,7 +268,7 @@ export const resources = {
       studentColumn,
       subjectColumn,
       { label: "Date", sort: "date", value: (row) => day(row.date), wide: true },
-      { label: "Status", value: (row) => statusLabel[row.status as AttendanceStatus], tone: (row) => (row.status === "PRESENT" ? "blue" : row.status === "LATE" ? "ochre" : "red") },
+      { label: "Status", value: (row) => statusLabel[row.status as AttendanceStatus], tone: (row) => (row.status === "PRESENT" ? "green" : row.status === "LATE" ? "amber" : "red") },
     ],
     filters: [recordFilters, { name: "status", label: "Status", choices: attendanceStatuses }],
     dates: true,

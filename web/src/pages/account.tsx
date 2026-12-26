@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ago, day, deviceName, number } from "@shared/format";
+import { Presence } from "../components/motion";
 import { signOut } from "../components/shell";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
@@ -57,7 +58,7 @@ const Profile = () => {
           Change email
         </Button>
       </div>
-      {changingEmail && <ChangeEmail onClose={() => setChangingEmail(false)} />}
+      <Presence>{changingEmail && <ChangeEmail onClose={() => setChangingEmail(false)} />}</Presence>
     </Section>
   );
 };
@@ -98,7 +99,16 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
                 className="font-mono tracking-[0.3em]"
               />
             ) : (
-              <Input key="email" label="New email address" type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} autoComplete="email" required autoFocus />
+              <Input
+                key="email"
+                label="New email address"
+                type="email"
+                value={newEmail}
+                onChange={(event) => setNewEmail(event.target.value)}
+                autoComplete="email"
+                required
+                autoFocus
+              />
             )}
             {message && <Notice>{message}</Notice>}
           </div>
@@ -131,7 +141,16 @@ const Preferences = () => {
   return (
     <Section title="Preferences">
       <p className="mb-1.5 text-sm text-text-2">Theme</p>
-      <Segmented<Theme> label="Theme" value={theme} onChange={setTheme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]} />
+      <Segmented<Theme>
+        label="Theme"
+        value={theme}
+        onChange={setTheme}
+        options={[
+          ["system", "System"],
+          ["light", "Light"],
+          ["dark", "Dark"],
+        ]}
+      />
       <form {...form(submit)} className="mt-6 space-y-5 border-t border-line pt-5">
         <Input
           label="Minimum attendance, percent"
@@ -190,7 +209,17 @@ const Password = () => {
     <Section title="Password" note="Changing it signs out your other devices">
       <form {...form(submit)} className="space-y-5">
         <Input label="Current password" type="password" value={currentPassword} onChange={(event) => setCurrent(event.target.value)} autoComplete="current-password" required />
-        <Input label="New password" type="password" value={newPassword} onChange={(event) => setNew(event.target.value)} autoComplete="new-password" minLength={10} maxLength={128} required hint="At least 10 characters" />
+        <Input
+          label="New password"
+          type="password"
+          value={newPassword}
+          onChange={(event) => setNew(event.target.value)}
+          autoComplete="new-password"
+          minLength={10}
+          maxLength={128}
+          required
+          hint="At least 10 characters"
+        />
         {message && <Notice>{message}</Notice>}
         <Button type="submit" busy={busy}>
           Change password
@@ -262,7 +291,7 @@ const Data = () => {
   });
 
   return (
-    <Section title="Your data" note="Other accounts can't open your workspace. Admins only see totals">
+    <Section title="Your data" note="Other accounts can't open your workspace. Admins only see totals. Photos aren't part of the download">
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" busy={download.busy} onClick={() => download.submit()}>
           Download everything
@@ -282,19 +311,21 @@ const Data = () => {
           <Notice>{download.message || sample.message}</Notice>
         </div>
       )}
-      {clearing && (
-        <Confirm
-          title="Clear your workspace?"
-          action="Clear workspace"
-          body="Every department, course, student, teacher, attendance mark and result in your workspace will be deleted for good. Your account stays. Download a copy first if you might need it."
-          onClose={() => setClearing(false)}
-          onConfirm={async () => {
-            const { data } = await api<{ data: { count: number } }>("/account/clear", { method: "POST", body: { confirm: "DELETE" } });
-            await queryClient.invalidateQueries();
-            toast(`${number(data.count)} records deleted`);
-          }}
-        />
-      )}
+      <Presence>
+        {clearing && (
+          <Confirm
+            title="Clear your workspace?"
+            action="Clear workspace"
+            body="Every department, course, student, teacher, attendance mark and result in your workspace will be deleted for good. Your account stays. Download a copy first if you might need it."
+            onClose={() => setClearing(false)}
+            onConfirm={async () => {
+              const { data } = await api<{ data: { count: number } }>("/account/clear", { method: "POST", body: { confirm: "DELETE" } });
+              await queryClient.invalidateQueries();
+              toast(`${number(data.count)} records deleted`);
+            }}
+          />
+        )}
+      </Presence>
     </Section>
   );
 };
@@ -313,40 +344,42 @@ const DeleteAccount = () => {
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete account
       </Button>
-      {open && (
-        <Dialog title="Delete your account?" onClose={() => setOpen(false)}>
-          <form {...form(submit)} className="contents">
-            <DialogBody>
-              <div className="space-y-5">
-                <p className="text-text-2">Your account and every record in it will be deleted straight away. This can't be undone.</p>
-                <Input
-                  label="Password"
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="current-password"
-                  required
-                  autoFocus
-                  hint={
-                    <>
-                      No password yet? <Link to="/reset-password">Set one</Link> after signing out
-                    </>
-                  }
-                />
-                {message && <Notice>{message}</Notice>}
-              </div>
-            </DialogBody>
-            <DialogActions>
-              <Button variant="secondary" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="danger" busy={busy}>
-                Delete account
-              </Button>
-            </DialogActions>
-          </form>
-        </Dialog>
-      )}
+      <Presence>
+        {open && (
+          <Dialog title="Delete your account?" onClose={() => setOpen(false)}>
+            <form {...form(submit)} className="contents">
+              <DialogBody>
+                <div className="space-y-5">
+                  <p className="text-text-2">Your account and every record in it will be deleted straight away. This can't be undone.</p>
+                  <Input
+                    label="Password"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                    autoFocus
+                    hint={
+                      <>
+                        No password yet? <Link to="/reset-password">Set one</Link> after signing out
+                      </>
+                    }
+                  />
+                  {message && <Notice>{message}</Notice>}
+                </div>
+              </DialogBody>
+              <DialogActions>
+                <Button variant="secondary" onClick={() => setOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="danger" busy={busy}>
+                  Delete account
+                </Button>
+              </DialogActions>
+            </form>
+          </Dialog>
+        )}
+      </Presence>
     </Section>
   );
 };
