@@ -12,7 +12,8 @@ export default {
   body: Joi.object({ studentId: id("Student"), subjectId: id("Subject"), status }),
   required: ["studentId", "subjectId"],
   search: recordSearch,
-  sort: ["createdAt", "enrolledAt"],
+  sort: ["createdAt", "student", "subject"],
+  sortPaths: { student: "student.name", subject: "subject.code" },
   filters: { studentId: id("Student"), subjectId: id("Subject"), status },
   include: recordInclude,
 };

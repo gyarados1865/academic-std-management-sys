@@ -1,15 +1,21 @@
 import { AppError } from "../lib/errors.js";
 
 const fieldLabels = {
-  email: "email address",
   registrationNumber: "registration number",
   employeeId: "employee ID",
 };
 
-/** "Department_code_key" → ["code"], following the names Prisma gives its indexes. */
+/**
+ * "Department_ownerId_code_key" → ["code"], following the names Prisma gives its
+ * indexes. The owner is left out because nobody types it into a form.
+ */
 const uniqueFields = ({ meta }) => {
   const index = meta?.driverAdapterError?.cause?.constraint?.index ?? "";
-  return index.replace(`${meta?.modelName}_`, "").replace(/_key$/, "").split("_").filter(Boolean);
+  return index
+    .replace(`${meta?.modelName}_`, "")
+    .replace(/_key$/, "")
+    .split("_")
+    .filter((field) => field && field !== "ownerId");
 };
 
 const fromPrisma = (error, req) => {
@@ -73,5 +79,6 @@ export const errorHandler = (error, req, res, next) => {
   const { status, code, message, errors } =
     known ?? new AppError(500, "INTERNAL_ERROR", "Something went wrong on our side. Try again.");
 
+  if (known?.retryAfter) res.set("Retry-After", String(known.retryAfter));
   res.status(status).json({ success: false, code, message, ...(errors && { errors }) });
 };

@@ -1,7 +1,6 @@
 import Joi from "joi";
 
 import { day, email, id, optionalPhone, optionalText, optionalUrl, text } from "../lib/fields.js";
-import { createPerson, publicUser, removePerson, updatePerson } from "../lib/people.js";
 
 export default {
   model: "teacher",
@@ -9,10 +8,9 @@ export default {
   tag: "Teachers",
   body: Joi.object({
     name: text("Name", { min: 2 }),
-    email: email(),
-    password: text("Password", { min: 8, max: 72 }),
     employeeId: text("Employee ID", { max: 40 }),
     departmentId: id("Department"),
+    email: email().allow(null, ""),
     phone: optionalPhone(),
     designation: optionalText("Designation", 100),
     qualification: optionalText("Qualification", 200),
@@ -20,13 +18,14 @@ export default {
     profileImage: optionalUrl("Profile image"),
     isActive: Joi.boolean().label("Active"),
   }),
-  required: ["name", "email", "password", "employeeId", "departmentId"],
-  search: ["employeeId", "designation", "user.name", "user.email"],
+  required: ["name", "employeeId", "departmentId"],
+  search: ["name", "employeeId", "designation", "email"],
   sort: ["createdAt", "name", "employeeId"],
-  sortPaths: { name: "user.name" },
   filters: { departmentId: id("Department"), isActive: Joi.boolean() },
-  include: { user: publicUser, department: true },
-  create: createPerson("teacher", "TEACHER"),
-  update: updatePerson("teacher"),
-  remove: removePerson("teacher"),
+  include: { department: true, _count: { select: { subjects: true } } },
+  detail: { department: true, subjects: { orderBy: { code: "asc" } } },
+
+  /** Their subjects stay, without a teacher. */
+  beforeRemove: (tx, ownerId, id) =>
+    tx.subject.updateMany({ where: { ownerId, teacherId: id }, data: { teacherId: null } }),
 };

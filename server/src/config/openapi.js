@@ -1,6 +1,9 @@
+import Joi from "joi";
+
 import { createSchema, listSchema, updateSchema } from "../lib/schemas.js";
 import { resources } from "../resources/index.js";
-import { loginSchema, registerSchema } from "../routes/auth.routes.js";
+import { schemas as admin } from "../routes/admin.routes.js";
+import { schemas as workspace } from "../routes/workspace.routes.js";
 
 /** Turns a Joi schema into the JSON Schema dialect OpenAPI 3.0 uses. */
 const toJsonSchema = (joi) => {
@@ -34,6 +37,14 @@ const toJsonSchema = (joi) => {
           type: node.rules?.some(({ name }) => name === "integer") ? "integer" : "number",
           minimum: rule("min"),
           maximum: rule("max"),
+          ...common,
+        };
+      case "array":
+        return {
+          type: "array",
+          items: convert(node.items?.[0] ?? { type: "string" }),
+          minItems: rule("min"),
+          maxItems: rule("max"),
           ...common,
         };
       case "boolean":
@@ -91,10 +102,10 @@ const resourcePaths = ([path, resource]) => {
   const update = {
     tags,
     summary: `Update a ${name}`,
-    description: "Send only the fields that change. Admins only.",
+    description: "Send only the fields that change.",
     parameters: [idParameter],
     requestBody: body(updateSchema(resource)),
-    responses: { 200: { description: "Updated", ...json(one) }, ...errors(400, 401, 403, 404, 409) },
+    responses: { 200: { description: "Updated", ...json(one) }, ...errors(400, 401, 404, 409) },
   };
 
   return [
@@ -105,14 +116,13 @@ const resourcePaths = ([path, resource]) => {
           tags,
           summary: `List ${tag.toLowerCase()}`,
           parameters: queryParameters(listSchema(resource)),
-          responses: { 200: { description: "A page of records", ...json(many) }, ...errors(400, 401, 403) },
+          responses: { 200: { description: "A page of records", ...json(many) }, ...errors(400, 401) },
         },
         post: {
           tags,
           summary: `Create a ${name}`,
-          description: "Admins only.",
           requestBody: body(createSchema(resource)),
-          responses: { 201: { description: "Created", ...json(one) }, ...errors(400, 401, 403, 409) },
+          responses: { 201: { description: "Created", ...json(one) }, ...errors(400, 401, 409) },
         },
       },
     ],
@@ -123,16 +133,15 @@ const resourcePaths = ([path, resource]) => {
           tags,
           summary: `Get a ${name}`,
           parameters: [idParameter],
-          responses: { 200: { description: "The record", ...json(one) }, ...errors(401, 403, 404) },
+          responses: { 200: { description: "The record", ...json(one) }, ...errors(401, 404) },
         },
         put: update,
         patch: update,
         delete: {
           tags,
           summary: `Delete a ${name}`,
-          description: "Admins only.",
           parameters: [idParameter],
-          responses: { 200: { description: "Deleted" }, ...errors(401, 403, 404, 409) },
+          responses: { 200: { description: "Deleted" }, ...errors(401, 404, 409) },
         },
       },
     ],
@@ -144,19 +153,140 @@ const errorResponse = (description) => ({
   ...json({ $ref: "#/components/schemas/Error" }),
 });
 
+const operation = (tag, summary, { query, body: input, id: hasId, open, fails = [400, 401] } = {}) => ({
+  tags: [tag],
+  summary,
+  ...(open && { security: [] }),
+  ...((query || hasId) && {
+    parameters: [...(hasId ? [idParameter] : []), ...(query ? queryParameters(query) : [])],
+  }),
+  ...(input && { requestBody: body(input) }),
+  responses: { 200: { description: "Done", ...json(one) }, ...errors(...fails) },
+});
+
+const address = Joi.string().email({ tlds: false }).required();
+const password = Joi.string().min(10).max(128).required();
+const code = Joi.string().min(6).max(6).required();
+
+/** Better Auth provides these. They are written out so the whole sign-in flow is documented. */
+const account = (summary, keys) => ({
+  post: operation("Account", summary, { open: true, body: Joi.object(keys), fails: [400, 429] }),
+});
+
+const authPaths = {
+  "/api/auth/sign-up/email": account("Create an account and email a code", {
+    name: Joi.string().min(2).max(80).required(),
+    email: address,
+    password,
+  }),
+  "/api/auth/email-otp/verify-email": account("Confirm the email address and sign in", {
+    email: address,
+    otp: code,
+  }),
+  "/api/auth/sign-in/email": account("Sign in with a password", { email: address, password }),
+  "/api/auth/email-otp/send-verification-otp": account("Email a one-time code", {
+    email: address,
+    type: Joi.string().valid("sign-in", "email-verification").required(),
+  }),
+  "/api/auth/sign-in/email-otp": account("Sign in with a one-time code", {
+    email: address,
+    otp: code,
+  }),
+  "/api/auth/email-otp/request-password-reset": account("Email a password reset code", {
+    email: address,
+  }),
+  "/api/auth/email-otp/reset-password": account("Choose a new password", {
+    email: address,
+    otp: code,
+    password,
+  }),
+  "/api/auth/get-session": { get: operation("Account", "The signed-in user", { fails: [] }) },
+  "/api/auth/sign-out": { post: operation("Account", "Sign out", { fails: [] }) },
+};
+
+const workspacePaths = {
+  "/api/register": {
+    get: operation("Attendance", "One class register, with the classes before it", {
+      query: workspace.registerQuery,
+      fails: [400, 401, 404],
+    }),
+    put: operation("Attendance", "Mark a whole class", {
+      body: workspace.register,
+      fails: [400, 401, 404],
+    }),
+  },
+  "/api/marksheet": {
+    get: operation("Results", "One subject's marks for every enrolled student", {
+      query: workspace.marksheetQuery,
+      fails: [400, 401, 404],
+    }),
+    put: operation("Results", "Enter marks for a whole class", {
+      body: workspace.marksheet,
+      fails: [400, 401, 404],
+    }),
+  },
+  "/api/enrollments/bulk": {
+    post: operation("Enrollments", "Enroll several students", { body: workspace.enroll }),
+  },
+  "/api/analytics": {
+    get: operation("Workspace", "Attendance and results, summarised", { query: workspace.analytics }),
+  },
+  "/api/options": { get: operation("Workspace", "Short lists for dropdowns", { fails: [401] }) },
+  "/api/account/export": { get: operation("Workspace", "Download everything", { fails: [401, 429] }) },
+  "/api/account/sample-data": {
+    post: operation("Workspace", "Fill an empty workspace with sample data", { fails: [401, 409] }),
+  },
+  "/api/account/clear": {
+    post: operation("Workspace", "Delete every record in the workspace", { body: workspace.clear }),
+  },
+};
+
+const adminFails = [400, 401, 403, 404];
+const adminPaths = {
+  "/api/admin/users": {
+    get: operation("Admin", "List accounts", { query: admin.users, fails: [400, 401, 403] }),
+  },
+  "/api/admin/users/{id}": {
+    get: operation("Admin", "Get an account", { id: true, fails: adminFails }),
+    patch: operation("Admin", "Change a role, suspend or restore", {
+      id: true,
+      body: admin.update,
+      fails: adminFails,
+    }),
+    delete: operation("Admin", "Delete an account and its workspace", { id: true, fails: adminFails }),
+  },
+  "/api/admin/users/{id}/sign-out": {
+    post: operation("Admin", "Sign an account out everywhere", { id: true, fails: adminFails }),
+  },
+  "/api/admin/activity": {
+    get: operation("Admin", "Sign-ups, active users and recent events", {
+      query: admin.activity,
+      fails: [400, 401, 403],
+    }),
+  },
+};
+
 export const openapi = {
   openapi: "3.0.3",
   info: {
     title: "Academic Student Management System API",
     version: "1.0.0",
     description:
-      "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results.",
+      "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +
+      "Every account has its own workspace, and every endpoint only sees records in it.",
     license: { name: "MIT", url: "https://opensource.org/licenses/MIT" },
   },
   servers: [{ url: "/" }],
-  security: [{ bearerAuth: [] }],
+  security: [{ session: [] }],
   components: {
-    securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
+    securitySchemes: {
+      session: {
+        type: "apiKey",
+        in: "cookie",
+        name: "better-auth.session_token",
+        description: "Set when you sign in. Over https the name starts with __Secure-.",
+      },
+    },
     schemas: {
       Error: {
         type: "object",
@@ -189,41 +319,13 @@ export const openapi = {
       403: errorResponse("Signed in, but not allowed"),
       404: errorResponse("No such record"),
       409: errorResponse("Clashes with another record, or is still in use"),
+      429: errorResponse("Too many attempts"),
     },
   },
   paths: {
-    "/api/auth/register": {
-      post: {
-        tags: ["Authentication"],
-        summary: "Create an account",
-        security: [],
-        requestBody: body(registerSchema),
-        responses: { 201: { description: "Created", ...json(one) }, ...errors(400, 409) },
-      },
-    },
-    "/api/auth/login": {
-      post: {
-        tags: ["Authentication"],
-        summary: "Sign in",
-        security: [],
-        requestBody: body(loginSchema),
-        responses: { 200: { description: "Signed in", ...json(one) }, ...errors(400, 401) },
-      },
-    },
-    "/api/auth/me": {
-      get: {
-        tags: ["Authentication"],
-        summary: "The signed-in user",
-        responses: { 200: { description: "The user" }, ...errors(401) },
-      },
-    },
-    "/api/dashboard/stats": {
-      get: {
-        tags: ["Dashboard"],
-        summary: "Totals across every module",
-        responses: { 200: { description: "Totals", ...json(one) }, ...errors(401, 403) },
-      },
-    },
+    ...authPaths,
+    ...workspacePaths,
+    ...adminPaths,
     ...Object.fromEntries(Object.entries(resources).flatMap(resourcePaths)),
   },
 };

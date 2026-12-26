@@ -1,14 +1,12 @@
-import { publicUser } from "./people.js";
-
 /** Enrollments, attendance and results all tie one student to one subject. */
 export const recordInclude = {
-  student: { include: { user: publicUser } },
-  subject: { include: { semester: true } },
+  student: { select: { id: true, name: true, registrationNumber: true } },
+  subject: { select: { id: true, name: true, code: true, semester: { select: { name: true } } } },
 };
 
 export const recordSearch = [
+  "student.name",
   "student.registrationNumber",
-  "student.user.name",
   "subject.name",
   "subject.code",
 ];

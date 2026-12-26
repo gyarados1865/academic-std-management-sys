@@ -12,10 +12,15 @@ export default {
     creditHours: whole("Credit hours", 1, 12),
     description: optionalText("Description", 1000),
     semesterId: id("Semester"),
+    teacherId: id("Teacher").allow(null, ""),
   }),
   required: ["name", "code", "creditHours", "semesterId"],
   search: ["name", "code"],
   sort: ["name", "code", "creditHours", "createdAt"],
-  filters: { semesterId: id("Semester") },
-  include: { semester: { include: { course: true } }, _count: { select: { enrollments: true } } },
+  filters: { semesterId: id("Semester"), teacherId: id("Teacher") },
+  include: {
+    semester: { include: { course: true } },
+    teacher: { select: { id: true, name: true } },
+    _count: { select: { enrollments: true } },
+  },
 };

@@ -29,7 +29,8 @@ export default {
   }),
   required: ["studentId", "subjectId", "marks", "totalMarks"],
   search: recordSearch,
-  sort: ["createdAt", "marks", "grade"],
+  sort: ["createdAt", "marks", "grade", "student", "subject"],
+  sortPaths: { student: "student.name", subject: "subject.code" },
   filters: { studentId: id("Student"), subjectId: id("Subject"), grade },
   include: recordInclude,
 

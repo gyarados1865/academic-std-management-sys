@@ -22,8 +22,10 @@ export default {
   include: { course: true, _count: { select: { subjects: true } } },
   detail: { course: true, subjects: { orderBy: { code: "asc" } } },
 
-  async check(semester, prisma) {
-    const course = await prisma.course.findUnique({ where: { id: semester.courseId } });
+  async check(semester, ownerId, prisma) {
+    const course = await prisma.course.findFirst({
+      where: { id: semester.courseId, ownerId },
+    });
 
     if (course && semester.number > course.totalSemesters) {
       throw invalid([

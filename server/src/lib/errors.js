@@ -19,6 +19,17 @@ export const unauthorized = (message = "Sign in to continue.") =>
 export const forbidden = (message = "You don't have access to this.") =>
   new AppError(403, "FORBIDDEN", message);
 
+export const tooMany = (seconds) => {
+  const minutes = Math.ceil(seconds / 60);
+  const error = new AppError(
+    429,
+    "TOO_MANY_REQUESTS",
+    `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+  );
+  error.retryAfter = seconds;
+  return error;
+};
+
 /** `errors` is a list of { field, message } so a form can show each one in place. */
 export const invalid = (errors) =>
   new AppError(400, "VALIDATION_ERROR", errors[0]?.message ?? "Some fields are not valid.", errors);
