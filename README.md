@@ -1,354 +1,138 @@
-# 🎓 Academic Student Management System API
+# Academic
 
-A production-ready **Academic Student Management System** backend — a role-based REST API that manages the complete academic lifecycle of an institution: departments, courses, semesters, subjects, teachers, students, enrollments, attendance, and results, secured with JWT authentication and documented with a live Swagger/OpenAPI interface.
+Attendance registers, marksheets and student records for people who teach. There is a website, an Android app and a REST API, and all three share the same account and data.
 
----
+Anyone can sign up and start right away. Each account gets its own private workspace, so one teacher never sees another's students.
 
-## 🚀 Live Demo
+![The attendance register, with a column for each class and today's marks highlighted](docs/attendance.jpg)
 
-| Resource | Link |
+<p>
+  <img src="docs/overview.jpg" width="59%" alt="The overview page, with attendance by week and the students below the minimum">
+  <img src="docs/app-attendance.jpg" width="18.5%" alt="Marking attendance in the app">
+  <img src="docs/app-analytics.jpg" width="18.5%" alt="Analytics in the app, in the dark theme">
+</p>
+
+## What it does
+
+- **Attendance.** Mark a whole class on one page, with the last classes beside it. On a keyboard, press P, L or A.
+- **Results.** Type marks down a sheet and see each grade as you go.
+- **Analytics.** Attendance over time and by subject, grades, averages, and who is below your minimum. Filter by period, department and subject. Every chart also has a table view.
+- **Records.** Students, teachers, departments, courses, semesters, subjects and enrollments, with search, filters, sorting and paging.
+- **Accounts.** Sign in with a password or an emailed code, reset your password, change your email address, sign out other devices, download your data, or delete everything.
+- **Admins.** Suspend, restore or delete accounts and see how the site is used. Admins see totals only and can't open anyone's records.
+
+Both the website and the app have light and dark themes. A new account can load an example term to look around.
+
+## How it's built
+
+| Folder | What's inside |
 |---|---|
-| 🌐 Backend API | [https://academic-std-management-sys.onrender.com](https://academic-std-management-sys.onrender.com) |
-| 📖 Swagger Documentation | [https://academic-std-management-sys.onrender.com/api-docs](https://academic-std-management-sys.onrender.com/api-docs) |
+| `server/` | The API: Node.js, Express 5, Prisma 7 and PostgreSQL. Better Auth handles accounts and Joi checks input |
+| `web/` | The website: React 19, Vite, Tailwind CSS 4 and TanStack Query |
+| `mobile/` | The app: Expo, Expo Router and React Native, with native screens throughout |
+| `shared/` | Types, forms, wording and calculations used by both the website and the app |
+| `api/` | Runs the API as a Vercel function |
 
-> ⚠️ Hosted on Render's free tier — the service may take a few seconds to spin up after a period of inactivity.
+The website and API run on Vercel in Singapore, next to the Neon database. The app is built and updated with EAS.
 
----
+## Run it on your computer
 
-## ✨ Features
-
-- 🔐 JWT-based authentication with `bcrypt` password hashing
-- 🛡️ Role-based authorization — `ADMIN`, `TEACHER`, `STUDENT`
-- 📚 Complete CRUD APIs across 10 academic modules
-- 🔎 Search on list endpoints (name, email, code, etc.)
-- 🧮 Filtering (e.g. by department)
-- ↕️ Sorting via `sortBy` / `sortOrder`
-- 📄 Pagination via `page` / `limit` with computed `totalPages`
-- ✅ Request validation with Joi on every write operation
-- 📘 Interactive Swagger/OpenAPI 3.0 documentation
-- 🗄️ Prisma ORM with PostgreSQL (Neon serverless)
-- ☁️ Live production deployment on Render
-- 🏗️ Clean RESTful, layered architecture
-
----
-
-## 🏛️ Architecture Overview
-
-The API follows a layered, single-responsibility architecture:
-
-```
-Client Request
-     │
-     ▼
-  Routes            → defines endpoints, applies auth/validation middleware
-     │
-     ▼
-Controllers         → handles req/res, calls the matching service
-     │
-     ▼
- Services           → business logic + Prisma queries (incl. transactions)
-     │
-     ▼
-Prisma Client        → type-safe query builder / migrations
-     │
-     ▼
-PostgreSQL (Neon)     → serverless relational database
-```
-
-Cross-cutting concerns are handled via middleware:
-- `authenticate` — verifies the JWT and attaches the decoded user to `req.user`
-- `authorize(...roles)` — restricts a route to specific roles
-- `validate(schema)` — runs the request body through a Joi schema before it reaches the controller
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| **Backend Runtime** | Node.js |
-| **Framework** | Express.js 5 |
-| **Database** | PostgreSQL (Neon — serverless) |
-| **ORM** | Prisma |
-| **Authentication** | JWT (`jsonwebtoken`) + `bcrypt` |
-| **Validation** | Joi |
-| **API Documentation** | Swagger UI (`swagger-ui-express`) + `swagger-jsdoc` |
-| **Deployment** | Render |
-
----
-
-## 📁 Folder Structure
-
-<details>
-<summary>Click to expand</summary>
-
-```
-server/
-├── prisma/
-│   ├── migrations/
-│   │   └── 20260726072353_init/
-│   │       └── migration.sql
-│   └── schema.prisma
-├── src/
-│   ├── config/
-│   │   ├── db.js               # Prisma connection bootstrap
-│   │   ├── env.js              # Centralized environment variable access
-│   │   └── swagger.js          # OpenAPI 3.0 spec (schemas, tags, security)
-│   ├── controllers/
-│   │   ├── attendance.controller.js
-│   │   ├── auth.controller.js
-│   │   ├── course.controller.js
-│   │   ├── dashboard.controller.js
-│   │   ├── department.controller.js
-│   │   ├── enrollment.controller.js
-│   │   ├── result.controller.js
-│   │   ├── semester.controller.js
-│   │   ├── student.controller.js
-│   │   ├── subject.controller.js
-│   │   └── teacher.controller.js
-│   ├── middleware/
-│   │   └── auth.middleware.js  # authenticate (JWT) + authorize (role) guards
-│   ├── prisma/
-│   │   └── prismaClient.js     # Shared PrismaClient instance
-│   ├── routes/
-│   │   ├── attendance.routes.js
-│   │   ├── auth.routes.js
-│   │   ├── course.routes.js
-│   │   ├── dashboard.routes.js
-│   │   ├── department.routes.js
-│   │   ├── enrollment.routes.js
-│   │   ├── index.js            # Mounts all module routers under /api
-│   │   ├── result.routes.js
-│   │   ├── semester.routes.js
-│   │   ├── student.routes.js
-│   │   ├── subject.routes.js
-│   │   └── teacher.routes.js
-│   ├── services/
-│   │   ├── attendance.service.js
-│   │   ├── auth.service.js
-│   │   ├── course.service.js
-│   │   ├── dashboard.service.js
-│   │   ├── department.service.js
-│   │   ├── enrollment.service.js
-│   │   ├── result.service.js
-│   │   ├── semester.service.js
-│   │   ├── student.service.js
-│   │   ├── subject.service.js
-│   │   └── teacher.service.js
-│   ├── validators/
-│   │   ├── attendance.validator.js
-│   │   ├── auth.validator.js
-│   │   ├── course.validator.js
-│   │   ├── department.validator.js
-│   │   ├── enrollment.validator.js
-│   │   ├── result.validator.js
-│   │   ├── semester.validator.js
-│   │   ├── student.validator.js
-│   │   ├── subject.validator.js
-│   │   └── validation.middleware.js  # Generic Joi validate(schema) wrapper
-│   ├── app.js                  # Express app & route mounting
-│   └── server.js               # Entry point — connects DB, starts server
-├── .env.example
-└── package.json
-```
-
-</details>
-
----
-
-## ⚙️ Installation
+You need [Node.js](https://nodejs.org) 22.12 or newer. There is nothing to configure: a local PostgreSQL database starts by itself.
 
 ```bash
-# Clone the repository
 git clone https://github.com/gyarados1865/academic-std-management-sys.git
-cd academic-std-management-sys/server
-
-# Install dependencies
-npm install
+cd academic-std-management-sys
+npm run install:all
+npm run dev
 ```
 
----
+Open http://localhost:5173 and create an account. No real emails are sent locally, so the 6-digit codes appear in the terminal. Sign up as `admin@example.test` to get an admin account.
 
-## 🔑 Environment Variables
+Run the tests with `npm test`. They use a real PostgreSQL database that is created for the run and thrown away afterwards.
 
-Create a `.env` file inside `server/`:
-
-```env
-PORT=5000
-DATABASE_URL=your_postgresql_connection_string
-JWT_SECRET=your_jwt_secret
-JWT_EXPIRES_IN=1d
-```
-
-| Variable | Description |
-|---|---|
-| `PORT` | Port the Express server listens on (defaults to `5000`) |
-| `DATABASE_URL` | PostgreSQL (Neon) connection string used by Prisma |
-| `JWT_SECRET` | Secret key used to sign and verify JWT access tokens |
-| `JWT_EXPIRES_IN` | Expiry duration applied to issued JWT tokens (e.g. `1d`, `7d`) |
-
----
-
-## ▶️ Running Locally
+### The app
 
 ```bash
-# Generate the Prisma client
-npx prisma generate
-
-# Apply database migrations
-npx prisma migrate dev
-
-# Start in development mode (auto-reload)
-npm run dev
-
-# Start in production mode
+cd mobile
 npm start
 ```
 
-The API will be available at `http://localhost:5000`.
+Without any settings the app talks to the live site. To use your own computer instead, create `mobile/.env` with your computer's address on your network:
 
----
-
-## 📖 API Documentation
-
-Full interactive documentation is available via Swagger UI:
-
-| Environment | URL |
-|---|---|
-| Local | `http://localhost:5000/api-docs` |
-| Production | [https://academic-std-management-sys.onrender.com/api-docs](https://academic-std-management-sys.onrender.com/api-docs) |
-
-Each endpoint is documented with request/response schemas, example payloads, and the role required to access it. Click **Authorize** in Swagger UI and paste a JWT (`Bearer <token>`) obtained from `POST /api/auth/login` to test protected routes.
-
----
-
-## 🔐 Authentication
-
-- Passwords are hashed with **bcrypt** before being stored.
-- `POST /api/auth/login` verifies credentials and issues a signed **JWT** containing the user's `id` and `role`.
-- An `authenticate` middleware validates the `Authorization: Bearer <token>` header on protected routes.
-- An `authorize(...roles)` middleware restricts access based on the authenticated user's role.
-
-**Role convention applied across all modules:**
-
-| Action | Allowed Roles |
-|---|---|
-| Create / Update / Delete | `ADMIN` |
-| List / View details | `ADMIN`, `TEACHER` |
-
-Unauthenticated requests return `401 Unauthorized`; authenticated requests with an insufficient role return `403 Forbidden`.
-
----
-
-## 🧩 Available Modules
-
-| Module | Base Path | Description |
-|---|---|---|
-| **Authentication** | `/api/auth` | Register, login, current-user check, and sample role-gated routes |
-| **Students** | `/api/students` | Manage student academic profiles |
-| **Teachers** | `/api/teachers` | Manage teacher/faculty profiles |
-| **Departments** | `/api/departments` | Manage academic departments |
-| **Courses** | `/api/courses` | Manage degree programs offered by a department |
-| **Semesters** | `/api/semesters` | Manage semesters belonging to a course |
-| **Subjects** | `/api/subjects` | Manage subjects taught within a semester |
-| **Enrollments** | `/api/enrollments` | Enroll students into subjects |
-| **Attendance** | `/api/attendances` | Record and query per-date student attendance |
-| **Results** | `/api/results` | Record marks, grade, and remarks per student/subject |
-| **Dashboard** | `/api/dashboard` | Aggregate statistics across all entities |
-
----
-
-## 🔄 Example API Flow
-
-**1. Register an admin (or use a seeded account)**
-
-```http
-POST /api/auth/register
-Content-Type: application/json
-
-{
-  "name": "Muhammad Sibtain Khan",
-  "email": "admin@university.edu",
-  "password": "SecurePass123!",
-  "role": "ADMIN"
-}
+```
+EXPO_PUBLIC_API_URL=http://192.168.1.20:5000
 ```
 
-**2. Log in to obtain a JWT**
+## Put it online
 
-```http
-POST /api/auth/login
-Content-Type: application/json
+1. Create a database on [Neon](https://neon.tech) and a project on [Vercel](https://vercel.com).
+2. Copy `server/.env.example` to `server/.env` and fill it in. The file explains where each value comes from.
+3. Create the tables:
 
-{
-  "email": "admin@university.edu",
-  "password": "SecurePass123!"
-}
+   ```bash
+   cd server
+   npm run db:create
+   ```
+
+4. Send the settings to Vercel and deploy, from the main folder:
+
+   ```bash
+   npx vercel link
+   npm run vercel:env
+   npx vercel deploy --prod
+   ```
+
+`vercel.json` sets the region. Keep it the same as the database's.
+
+**Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, sign up with the first address in `ADMIN_EMAILS`, then run `npm run db:import` in `server/`. It copies the old records into that account's workspace and leaves the old database as it was.
+
+### Build the app
+
+These use [EAS](https://docs.expo.dev/eas/), so run `npm install -g eas-cli` and `eas login` first. In `mobile/`:
+
+```bash
+npm run build:apk
+npm run update -- --message "What changed"
 ```
+
+The first makes an APK you can install on any Android phone. The second sends new code to phones that already have it, with no reinstall. If you add or upgrade a native package, raise `version` in `app.json` and build a new APK.
+
+## API
+
+Interactive documentation is at `/api/docs`, for example http://localhost:5000/api/docs. Every record type works the same way:
+
+| Request | Does |
+|---|---|
+| `GET /api/students?search=ali&departmentId=…&sortBy=name&sortOrder=asc&page=2` | Lists, with search, filters, sorting and paging |
+| `POST /api/students` | Adds one |
+| `GET`, `PATCH` or `DELETE /api/students/:id` | Reads, changes or deletes one |
+| `GET` or `PUT /api/register` | Reads or saves a class's attendance for a day |
+| `GET` or `PUT /api/marksheet` | Reads or saves a subject's marks |
+| `GET /api/analytics` | Totals, trends and students below the minimum |
+
+Errors are always JSON, with a message written for people:
 
 ```json
 {
-  "success": true,
-  "user": { "id": "cljk0a1b2...", "name": "Muhammad Sibtain Khan", "role": "ADMIN" },
-  "token": "eyJhbGciOiJIUzI1NiIs..."
+  "success": false,
+  "code": "VALIDATION_ERROR",
+  "message": "Name is required",
+  "errors": [{ "field": "name", "message": "Name is required" }]
 }
 ```
 
-**3. Use the token to access a protected resource**
+## Security
 
-```http
-GET /api/students?page=1&limit=10&search=Ali&sortBy=createdAt&sortOrder=desc
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
-```
+- **Separate workspaces.** Every record belongs to an account, and every query is limited to its owner. The database enforces it too: a record can't be linked to one in another workspace. Tests try to read, change, delete and link across accounts, for every kind of record.
+- **Sign-in limits.** After 8 wrong passwords or 10 wrong codes in 15 minutes, an address has to wait. At most 5 codes are sent to it in the same time. Each IP address has its own limits as well.
+- **Codes** expire after 10 minutes and are stored hashed. Forms answer the same way whether or not an address has an account.
+- **Browser protection.** A strict content security policy, HTTPS only, no framing, and requests from other sites are refused.
+- **Secrets** live in `server/.env` and in Vercel's settings, never in the repository.
 
-```json
-{
-  "success": true,
-  "pagination": { "page": 1, "limit": 10, "total": 42, "totalPages": 5 },
-  "data": [ { "id": "cljk0c3d4...", "registrationNumber": "FA22-BCS-001" } ]
-}
-```
+## Author
 
----
+**Muhammad Sibtain Khan**: [GitHub](https://github.com/gyarados1865), [LinkedIn](https://www.linkedin.com/in/muhammad-sibtain-khan-657a67405/)
 
-## ☁️ Deployment
+## License
 
-| Component | Provider |
-|---|---|
-| Backend API | [Render](https://render.com) |
-| Database | [Neon](https://neon.tech) — serverless PostgreSQL |
-
-The backend is deployed on **Render** as a web service, connecting to a **Neon PostgreSQL** instance via `DATABASE_URL`. Prisma migrations are applied against the Neon database before the service starts.
-
----
-
-## 🚧 Future Improvements
-
-- Centralized error-handling middleware for consistent error responses
-- Refresh tokens / token revocation for stronger session security
-- File upload support for profile images (currently plain URL strings)
-- Rate limiting and structured request logging
-
----
-
-## 👤 Author
-
-**Muhammad Sibtain Khan**
-
-- GitHub: (https://github.com/gyarados1865)
-- LinkedIn:(https://www.linkedin.com/in/muhammad-sibtain-khan-657a67405/)
-
----
-
-## 📄 License
-
-Licensed under the **MIT License**.
-
----
-
-## 🙏 Acknowledgements
-
-- [Prisma](https://www.prisma.io/) for the type-safe ORM and migration tooling
-- [Neon](https://neon.tech/) for serverless PostgreSQL hosting
-- [Swagger](https://swagger.io/) for the OpenAPI documentation tooling
-- [Render](https://render.com/) for backend hosting
+MIT

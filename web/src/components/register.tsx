@@ -70,7 +70,7 @@ export const RegisterGrid = ({
               {dayNumber(day)}
             </th>
           ))}
-          <th scope="col" className="w-16 pr-5 text-right text-[13px] font-normal">
+          <th scope="col" className="w-18 pr-5 pl-3 text-right text-[13px] font-normal">
             Rate
           </th>
         </tr>
@@ -127,7 +127,7 @@ export const RegisterGrid = ({
                   ))}
                 </div>
               </td>
-              <td className={`tnum pr-5 text-right font-mono text-[13px] max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>{rate === null ? "" : `${rate}%`}</td>
+              <td className={`tnum pr-5 pl-3 text-right font-mono text-[13px] max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>{rate === null ? "" : `${rate}%`}</td>
             </tr>
           );
         })}
