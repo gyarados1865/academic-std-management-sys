@@ -14,11 +14,16 @@ const pattern: AttendanceStatus[] = "PPPPPLPPPAPPPPPPPPPLPPPPAPPPPPPPPPPPPPPPLPP
   .split("")
   .map((letter) => (letter === "P" ? "PRESENT" : letter === "L" ? "LATE" : "ABSENT"));
 
+// The session is checked again whenever the tab comes back to the front. Only the first check hides
+// the form: someone returning from their inbox with a code shouldn't find it gone.
+let sessionChecked = false;
+
 /** A form on one side, a page of the register on the other. */
 const AuthLayout = ({ title, note, children, footer }: { title: string; note?: ReactNode; children: ReactNode; footer?: ReactNode }) => {
   const { data: session, isPending } = useSession();
   const { state } = useLocation();
   useTitle(title);
+  if (!isPending) sessionChecked = true;
 
   if (session) return <Navigate to={(state as { from?: string } | null)?.from ?? "/overview"} replace />;
 
@@ -31,7 +36,7 @@ const AuthLayout = ({ title, note, children, footer }: { title: string; note?: R
         <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-12">
           <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
           {note && <p className="mt-2 text-text-2">{note}</p>}
-          <div className={`mt-8 ${isPending ? "invisible" : ""}`}>{children}</div>
+          <div className={`mt-8 ${sessionChecked ? "" : "invisible"}`}>{children}</div>
           {footer && <p className="mt-8 text-sm text-text-2">{footer}</p>}
         </div>
       </main>

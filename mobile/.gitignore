@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+expo-env.d.ts
+*.apk
+*.aab
+*.keystore
+*.jks
