@@ -84,7 +84,7 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:5000
 
 `vercel.json` sets the region. Keep it the same as the database's.
 
-**Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, sign up with the first address in `ADMIN_EMAILS`, then run `npm run db:import` in `server/`. It copies the old records into that account's workspace and leaves the old database as it was.
+**Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, then run `npm run db:import` in `server/`. It copies the old records into a workspace for the first address in `ADMIN_EMAILS` and leaves the old database as it was. That account has no password yet, so sign in with an emailed code.
 
 ### Build the app
 
