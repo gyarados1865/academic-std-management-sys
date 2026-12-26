@@ -8,12 +8,12 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import LibraryBig from "lucide-react-native/icons/library-big";
 import LogOut from "lucide-react-native/icons/log-out";
 import Presentation from "lucide-react-native/icons/presentation";
-import Settings from "lucide-react-native/icons/settings";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import Users from "lucide-react-native/icons/users";
 import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Text } from "@/components/text";
 import { Button, Card, Page, Row } from "@/components/ui";
 import { signOut, useSubmit, useUser } from "@/lib/hooks";
@@ -30,16 +30,18 @@ const groups: { title?: string; admin?: boolean; items: Item[] }[] = [
 export default function More() {
   const router = useRouter();
   const colors = useColors();
-  const { name, email, role } = useUser();
+  const { id, name, email, role } = useUser();
   const { submit, busy } = useSubmit(signOut);
 
   return (
     <Page>
       <Card flush>
-        <Row last onPress={() => router.push("/account")} accessibilityLabel={`Account, ${name}`} style={{ minHeight: 64 }}>
-          <Settings size={19} color={colors.muted} strokeWidth={1.5} />
+        <Row last onPress={() => router.push("/account")} accessibilityLabel={`Account, ${name}`} style={{ minHeight: 76 }}>
+          <Avatar person={{ id, name }} size={44} />
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1}>{name}</Text>
+            <Text medium numberOfLines={1}>
+              {name}
+            </Text>
             <Text size="sm" tone="muted" numberOfLines={1}>
               {email}
             </Text>

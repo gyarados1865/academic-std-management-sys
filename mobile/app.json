@@ -3,12 +3,12 @@
     "name": "Academic",
     "slug": "academic",
     "owner": "sibtain65",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "academic",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#f7f8fa",
+    "backgroundColor": "#f5f4f8",
     "platforms": [
       "android",
       "ios",
@@ -26,9 +26,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "ios": {
@@ -60,11 +58,11 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
-          "imageWidth": 120,
-          "backgroundColor": "#f7f8fa",
+          "imageWidth": 160,
+          "backgroundColor": "#f5f4f8",
           "dark": {
             "image": "./assets/splash-dark.png",
-            "backgroundColor": "#141415"
+            "backgroundColor": "#131218"
           }
         }
       ],
@@ -72,7 +70,31 @@
       "expo-status-bar",
       "expo-font",
       "expo-sharing",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Academic opens the pictures you choose as student photos.",
+          "cameraPermission": "Academic uses the camera when you take a student's photo.",
+          "microphonePermission": false,
+          "colors": {
+            "cropToolbarColor": "#5548d2",
+            "cropToolbarIconColor": "#ffffff",
+            "cropToolbarActionTextColor": "#ffffff",
+            "cropBackButtonIconColor": "#ffffff",
+            "cropBackgroundColor": "#f5f4f8"
+          },
+          "dark": {
+            "colors": {
+              "cropToolbarColor": "#1e1d25",
+              "cropToolbarIconColor": "#f0eff5",
+              "cropToolbarActionTextColor": "#b3abfa",
+              "cropBackButtonIconColor": "#f0eff5",
+              "cropBackgroundColor": "#131218"
+            }
+          }
+        }
+      ]
     ],
     "runtimeVersion": {
       "policy": "appVersion"

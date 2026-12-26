@@ -13,7 +13,7 @@ export const DateField = ({ label, value, onChange, hint, error, optional, min, 
       min={min}
       max={max}
       onChange={(event) => onChange(event.target.value)}
-      style={{ height: bare ? 38 : 46, boxSizing: "border-box", width: bare ? undefined : "100%", borderRadius: 9, border: `1px solid ${colors.line}`, background: colors.card, color: colors.text, padding: "0 12px", font: "15px PlexSans", colorScheme: isDark ? "dark" : "light" }}
+      style={{ height: bare ? 38 : 46, boxSizing: "border-box", width: bare ? undefined : "100%", borderRadius: 10, border: `1px solid ${colors.line}`, background: colors.card, color: colors.text, padding: "0 12px", font: "15px PlexSans", colorScheme: isDark ? "dark" : "light" }}
     />
   );
   return bare ? control : <Field {...{ label, hint, error, optional }}>{control}</Field>;

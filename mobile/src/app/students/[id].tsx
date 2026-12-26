@@ -7,20 +7,24 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { PhotoButton } from "@/components/avatar";
 import { BarList } from "@/components/charts";
 import { Mark } from "@/components/marks";
 import { RecordForm } from "@/components/record-form";
 import { DeleteRecord } from "@/components/records";
 import { Stat, StatGrid } from "@/components/stats";
 import { Text } from "@/components/text";
+import { useToast } from "@/components/toast";
 import { Button, Card, Facts, Failed, HeaderButton, Loading, Page, StatusDot } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, queryClient } from "@/lib/api";
 import { useUser } from "@/lib/hooks";
+import { deletePhoto, uploadPhoto } from "@/lib/photo";
 import { useColors } from "@/lib/theme";
 
 type Subject = { id: Id; name: string; code: string };
 type Detail = Row & {
   name: string;
+  photoId: string | null;
   registrationNumber: string;
   department: { name: string };
   enrollments: { id: Id; status: string; subject: Subject }[];
@@ -43,6 +47,7 @@ export default function Student() {
   const router = useRouter();
   const colors = useColors();
   const { minimumAttendance } = useUser();
+  const toast = useToast();
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
   const query = useQuery({
     queryKey: ["student", id],
@@ -53,6 +58,11 @@ export default function Student() {
 
   if (!student) return <Page>{query.error ? <Failed error={query.error} retry={query.refetch} /> : <Loading rows={8} />}</Page>;
 
+  const savePhoto = async (photo: string | null) => {
+    await (photo ? uploadPhoto(student.id, photo) : deletePhoto(student.id));
+    await queryClient.invalidateQueries();
+    toast(photo ? "Photo saved" : "Photo removed", { saved: true });
+  };
   const { attendances, results, enrollments } = student;
   const overall = attendanceRate(attendances);
   const average = averageOf(results.map(({ marks, totalMarks }) => (marks / totalMarks) * 100));
@@ -66,15 +76,23 @@ export default function Student() {
 
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching}>
-      <Stack.Screen options={{ title: student.name, headerRight: () => <HeaderButton onPress={() => setDialog("edit")}>Edit</HeaderButton> }} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <Text size="sm" mono tone="text2">
-          {student.registrationNumber}
-        </Text>
-        <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
+      <Stack.Screen options={{ title: "Student", headerRight: () => <HeaderButton onPress={() => setDialog("edit")}>Edit</HeaderButton> }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingVertical: 6 }}>
+        <PhotoButton person={student} onChange={savePhoto} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text medium size="xl" accessibilityRole="header">
+            {student.name}
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14 }}>
+            <Text size="sm" mono tone="text2">
+              {student.registrationNumber}
+            </Text>
+            <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
+          </View>
+        </View>
       </View>
       <StatGrid>
-        <Stat label="Attendance" value={percent(overall)}>
+        <Stat label="Attendance" value={overall} unit="%">
           {overall === null ? null : overall < minimumAttendance ? (
             <Text size="sm" tone="danger">
               Below your {minimumAttendance}% minimum
@@ -86,7 +104,7 @@ export default function Student() {
         <Stat label="Classes missed" value={attendances.filter(({ status }) => status === "ABSENT").length}>
           {`of ${attendances.length}`}
         </Stat>
-        <Stat label="Average result" value={percent(average)}>
+        <Stat label="Average result" value={average} unit="%">
           {results.length ? `${results.length} ${results.length === 1 ? "subject" : "subjects"}` : "No results yet"}
         </Stat>
         <Stat label="Subjects now" value={enrollments.filter(({ status }) => status === "ENROLLED").length} />

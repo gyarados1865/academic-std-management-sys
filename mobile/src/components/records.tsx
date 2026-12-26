@@ -1,3 +1,4 @@
+import { drawingOf } from "@shared/drawings";
 import { type ResourceConfig, type ResourceName, choicesFor, resources } from "@shared/resources";
 import type { Row as RecordRow } from "@shared/types";
 import { useRouter } from "expo-router";
@@ -9,6 +10,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Vie
 import { api, queryClient } from "@/lib/api";
 import { useDebounced, useList, useOptions } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
+import { Avatar } from "./avatar";
 import { DateField } from "./date-field";
 import { Filter, SearchBox } from "./fields";
 import { EnrollForm, RecordForm } from "./record-form";
@@ -152,6 +154,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
             <Failed error={list.error} retry={list.refetch} />
           ) : filtered ? (
             <Empty
+              drawing="search"
               title="Nothing matches"
               action={
                 <Button
@@ -169,6 +172,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
             </Empty>
           ) : (
             <Empty
+              drawing={drawingOf[name]}
               title={missing ? `Add a ${missing.one} first` : `No ${config.title.toLowerCase()} yet`}
               action={
                 missing ? (
@@ -190,7 +194,8 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
           const note = main!.note?.(item);
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
-              <Row last={last} style={{ minHeight: 60 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
+              <Row last={last} style={{ minHeight: name === "students" ? 64 : 60 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
+                {name === "students" && <Avatar person={item as RecordRow & { name: string }} />}
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={2}>{main!.value(item)}</Text>
                   {(note || others.some(({ label }) => label === "Subject")) && (

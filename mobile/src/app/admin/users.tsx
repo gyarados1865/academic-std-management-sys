@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Filter, SearchBox } from "@/components/fields";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
@@ -204,13 +205,14 @@ export default function Users() {
             )}
           </View>
         }
-        ListEmptyComponent={list.isPending ? <Loading rows={8} /> : list.error ? <Failed error={list.error} retry={list.refetch} /> : <Empty title="No accounts match">Try a different search or fewer filters.</Empty>}
+        ListEmptyComponent={list.isPending ? <Loading rows={8} /> : list.error ? <Failed error={list.error} retry={list.refetch} /> : <Empty drawing="search" title="No accounts match">Try a different search or fewer filters.</Empty>}
         ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator color={colors.muted} style={{ paddingVertical: 16 }} /> : undefined}
         renderItem={({ item, index }) => {
           const last = index === rows.length - 1;
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
               <Row last={last} style={{ minHeight: 64 }} onPress={() => setOpen(item.id)}>
+                <Avatar person={item} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1}>
                     {item.name}

@@ -1,3 +1,5 @@
+import type { ResourceName } from "./resources";
+
 /** Line drawings for the website and the app, in a 240 by 180 box. Each layer drifts a little on its own. */
 export type Ink = "text" | "accent" | "present" | "late" | "absent";
 export type Stroke = {
@@ -162,3 +164,16 @@ export const drawings = {
 } satisfies Record<string, Layer[]>;
 
 export type DrawingName = keyof typeof drawings;
+
+/** The drawing on a list that is still empty. */
+export const drawingOf: Record<ResourceName, DrawingName> = {
+  students: "graduate",
+  teachers: "school",
+  departments: "school",
+  courses: "graduate",
+  semesters: "calendar",
+  subjects: "register",
+  enrollments: "calendar",
+  attendances: "register",
+  results: "marksheet",
+};

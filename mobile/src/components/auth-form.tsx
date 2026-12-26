@@ -1,4 +1,5 @@
 import { must } from "@shared/auth";
+import type { DrawingName } from "@shared/drawings";
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
@@ -9,7 +10,8 @@ import { authClient, useSession } from "@/lib/auth";
 import { useSubmit } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 import { Input } from "./fields";
-import { Brand } from "./marks";
+import { Drawing } from "./drawing";
+import { Brand } from "./logo";
 import { Text } from "./text";
 import { Button, Notice } from "./ui";
 
@@ -19,17 +21,19 @@ export const TextLink = ({ children, onPress, disabled }: { children: string; on
   </Pressable>
 );
 
-/** The page behind every sign-in form, with the register's red margin down its left side. */
-export const AuthScreen = ({ title, note, children, footer }: { title: string; note?: string; children: ReactNode; footer?: { text?: string; link: string; onPress?: () => void; to?: Href } }) => {
+/** The page behind every sign-in form, with the logo and a drawing above the form. */
+export const AuthScreen = ({ title, note, drawing, children, footer }: { title: string; note?: string; drawing: DrawingName; children: ReactNode; footer?: { text?: string; link: string; onPress?: () => void; to?: Href } }) => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.page }}>
-      <View style={{ position: "absolute", top: 0, bottom: 0, left: 20, width: 1, backgroundColor: colors.margin }} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingLeft: 40, paddingRight: 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
         <Brand />
         <View style={{ flex: 1, justifyContent: "center", width: "100%", maxWidth: 400, alignSelf: "center", paddingVertical: 32 }}>
+          <View style={{ marginBottom: 20 }}>
+            <Drawing key={drawing} name={drawing} width={176} />
+          </View>
           <Text size="xl" medium accessibilityRole="header">
             {title}
           </Text>
@@ -105,7 +109,7 @@ export const ConfirmEmail = ({ email, back }: { email: string; back: () => void 
     await signedIn();
   });
   return (
-    <AuthScreen title="Confirm your email address" note={`If ${email} is new here, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a different address", onPress: back }}>
+    <AuthScreen drawing="plane" title="Confirm your email address" note={`If ${email} is new here, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a different address", onPress: back }}>
       <CodeInput value={otp} onChange={setOtp} />
       {message ? <Notice>{message}</Notice> : null}
       <Button busy={busy} disabled={otp.length < 6} onPress={() => submit()}>

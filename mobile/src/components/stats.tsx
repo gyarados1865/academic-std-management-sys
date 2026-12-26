@@ -1,22 +1,26 @@
-import { percent } from "@shared/format";
+import { number } from "@shared/format";
 import type { Analytics } from "@shared/types";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { useColors } from "@/lib/theme";
-import { Strip } from "./marks";
+import { Avatar } from "./avatar";
+import { Drawing } from "./drawing";
+import { Meter, useCount } from "./motion";
 import { Text } from "./text";
 import { Card, Row } from "./ui";
 
-/** A number, what it is, and what it compares to. */
-export const Stat = ({ label, value, children }: { label: string; value: string | number; children?: ReactNode }) => (
+const Count = ({ value, unit }: { value: number; unit: string }) => `${number(useCount(value, Number.isInteger(value) ? 0 : 1))}${unit}`;
+
+/** A number that counts up, what it is, and what it compares to. */
+export const Stat = ({ label, value, unit = "", children }: { label: string; value: number | null; unit?: string; children?: ReactNode }) => (
   <Card style={{ flexGrow: 1, flexBasis: "45%", padding: 14 }}>
     <Text size="sm" tone="text2">
       {label}
     </Text>
     <Text size="stat" medium style={{ marginTop: 6, fontVariant: ["tabular-nums"] }}>
-      {value}
+      {value === null ? "–" : <Count value={value} unit={unit} />}
     </Text>
     {children ? (
       <Text size="sm" tone="muted" style={{ marginTop: 2 }}>
@@ -55,23 +59,36 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
         </Text>
         {total > 0 && (
           <Text size="sm" mono tone="muted">
-            {total}
+            {number(total)}
           </Text>
         )}
       </View>
       {total === 0 && (
-        <Text size="sm" tone="muted" style={{ textAlign: "center", paddingTop: 16, paddingBottom: 32 }}>
-          {data.attendance.total ? "Everyone is above the minimum" : "No attendance in this period"}
-        </Text>
-      )}
-      {shown.map(({ id, name, rate, recent }, index) => (
-        <Row key={id} last={index === shown.length - 1 && total <= limit} onPress={() => router.push(`/students/${id}`)}>
-          <Text numberOfLines={1} style={{ flex: 1 }}>
-            {name}
+        <View style={{ alignItems: "center", gap: 12, paddingBottom: 28 }}>
+          <Drawing name="graduate" width={150} />
+          <Text size="sm" tone="muted">
+            {data.attendance.total ? "Everyone is above the minimum" : "No attendance in this period"}
           </Text>
-          <Strip recent={recent} />
+        </View>
+      )}
+      {shown.map(({ rate, recent, ...student }, index) => (
+        <Row
+          key={student.id}
+          last={index === shown.length - 1 && total <= limit}
+          accessibilityLabel={`${student.name}, ${rate}%`}
+          onPress={() => router.push(`/students/${student.id}`)}
+          style={{ minHeight: 60 }}
+        >
+          <Avatar person={student} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1}>{student.name}</Text>
+            <Text size="xs" mono tone="muted" numberOfLines={1}>
+              {student.registrationNumber}
+            </Text>
+          </View>
+          <Meter value={rate} color={colors.absent} minimum={data.minimumAttendance} delay={index * 40} style={{ width: 56 }} />
           <Text size="sm" mono style={{ width: 48, textAlign: "right" }}>
-            {percent(rate)}
+            {rate}%
           </Text>
         </Row>
       ))}

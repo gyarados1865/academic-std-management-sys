@@ -3,11 +3,12 @@ import { type Marks, STATUSES, defaultSubject, rateWith } from "@shared/marks";
 import type { AttendanceStatus, Register, RegisterStudent } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
-import { memo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { DateField } from "@/components/date-field";
 import { Mark, MarkKey } from "@/components/marks";
 import { useDiscard } from "@/components/sheet";
@@ -28,17 +29,20 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
   const rate = rateWith(student, status);
   return (
     <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 8 }}>
-      <View style={{ flex: 1, alignSelf: "stretch", justifyContent: "center", paddingLeft: 16, paddingRight: 10, borderRightWidth: 1, borderColor: colors.margin, marginRight: 8 }}>
-        <Text numberOfLines={1}>{student.name}</Text>
-        <Text size="xs" mono tone="muted" numberOfLines={1}>
-          {student.registrationNumber}
-          {rate !== null && (
-            <Text size="xs" mono tone={rate < minimum ? "danger" : "muted"}>
-              {"  "}
-              {rate}%
-            </Text>
-          )}
-        </Text>
+      <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12, paddingRight: 8, borderRightWidth: 1, borderColor: colors.margin, marginRight: 8 }}>
+        <Avatar person={student} size={34} />
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1}>{student.name}</Text>
+          <Text size="xs" mono tone="muted" numberOfLines={1}>
+            {student.registrationNumber}
+            {rate !== null && (
+              <Text size="xs" mono tone={rate < minimum ? "danger" : "muted"}>
+                {"  "}
+                {rate}%
+              </Text>
+            )}
+          </Text>
+        </View>
       </View>
       {past.map((day) => (
         <View key={day} accessible accessibilityLabel={student.marks[day] ? `${shortDay(day)}: ${statusLabel[student.marks[day]!]}` : undefined} style={{ width: 40, alignItems: "center", opacity: 0.75 }}>
@@ -55,7 +59,7 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
               accessibilityState={{ checked }}
               accessibilityLabel={`${student.name}: ${statusLabel[choice]}`}
               onPress={() => onMark(student.id, choice)}
-              style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: checked ? colors.line : "transparent", backgroundColor: checked || pressed ? colors.raised : "transparent", opacity: checked ? 1 : 0.35 })}
+              style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: checked ? colors.line : "transparent", backgroundColor: checked || pressed ? colors.raised : "transparent", opacity: checked ? 1 : 0.35 })}
             >
               <Mark key={String(checked)} status={choice} drawn={checked && drawn} />
             </Pressable>
@@ -66,9 +70,11 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
   );
 });
 
-type SheetProps = { register: Register; controls: (guard: (change: () => void) => void) => React.ReactNode };
+type Guard = (change: () => void) => void;
+const direct: Guard = (change) => change();
+type SheetProps = { register: Register; controls: (guard: Guard) => React.ReactNode; /** Lets the page around it ask before replacing this register. */ guarding: React.RefObject<Guard> };
 
-const Sheet = ({ register, controls }: SheetProps) => {
+const Sheet = ({ register, controls, guarding }: SheetProps) => {
   const { minimumAttendance } = useUser();
   const { width } = useWindowDimensions();
   const toast = useToast();
@@ -81,6 +87,10 @@ const Sheet = ({ register, controls }: SheetProps) => {
   const marked = students.filter(({ id }) => marks[id]).length;
   const dirty = students.some(({ id }) => marks[id] !== saved[id]);
   const { guard, dialog } = useDiscard(dirty, "The marks you changed on this register haven't been saved.");
+  useEffect(() => {
+    guarding.current = guard;
+    return () => void (guarding.current = direct);
+  });
   // Phones have room for today only. Tablets also show the classes before it.
   const past = days.slice(0, -1).slice(-Math.max(0, Math.min(7, Math.floor((Math.min(width, 1000) - 460) / 40))) || days.length);
 
@@ -91,7 +101,7 @@ const Sheet = ({ register, controls }: SheetProps) => {
     setChanges({});
     touched.current.clear();
     if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast(`Register saved for ${longDay(date)}`);
+    toast(`Register saved for ${longDay(date)}`, { saved: true });
   });
 
   const onMark = useRef((id: string, status: AttendanceStatus) => {
@@ -163,6 +173,17 @@ export default function Attendance() {
   const options = useOptions();
   const [chosen, setSubject] = useState("");
   const [date, setDate] = useState(today);
+  // Opened from "Not marked today" on the overview, for one class and today's date.
+  const guarding = useRef<Guard>(direct);
+  const { subject: asked } = useLocalSearchParams<{ subject?: string }>();
+  useEffect(() => {
+    if (!asked) return;
+    guarding.current(() => {
+      setSubject(asked);
+      setDate(today());
+    });
+    router.setParams({ subject: undefined });
+  }, [asked, router]);
   const known = options.data?.subjects.some(({ id }) => id === chosen);
   const subjectId = known ? chosen : defaultSubject(options.data);
 
@@ -172,7 +193,7 @@ export default function Attendance() {
     enabled: Boolean(subjectId),
   });
 
-  const controls = (guard: (change: () => void) => void) =>
+  const controls = (guard: Guard) =>
     options.data && (
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 3 }}>
@@ -183,13 +204,12 @@ export default function Attendance() {
         </View>
       </View>
     );
-  const direct = (change: () => void) => change();
 
   return (
     <View style={{ flex: 1 }}>
       <Tabs.Screen options={{ headerRight: () => <HeaderButton onPress={() => router.push("/records/attendances")}>Records</HeaderButton> }} />
       {register.data && register.data.students.length > 0 ? (
-        <Sheet key={`${subjectId} ${date}`} register={register.data} controls={controls} />
+        <Sheet key={`${subjectId} ${date}`} register={register.data} controls={controls} guarding={guarding} />
       ) : (
         <Page refresh={() => Promise.all([options.refetch(), subjectId && register.refetch()])} refreshing={register.isRefetching}>
           {options.error && !options.data ? (

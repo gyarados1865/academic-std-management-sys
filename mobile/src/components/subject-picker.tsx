@@ -15,7 +15,7 @@ export const NoSubjects = () => {
   const router = useRouter();
   return (
     <Card>
-      <Empty title="Add a subject first" action={<Button onPress={() => router.push("/records/subjects")}>Go to subjects</Button>}>
+      <Empty drawing="register" title="Add a subject first" action={<Button onPress={() => router.push("/records/subjects")}>Go to subjects</Button>}>
         Each subject has its own register and marksheet.
       </Empty>
     </Card>
@@ -26,7 +26,7 @@ export const NobodyEnrolled = () => {
   const router = useRouter();
   return (
     <Card>
-      <Empty title="Nobody is enrolled in this subject" action={<Button onPress={() => router.push("/records/enrollments")}>Enroll students</Button>}>
+      <Empty drawing="graduate" title="Nobody is enrolled in this subject" action={<Button onPress={() => router.push("/records/enrollments")}>Enroll students</Button>}>
         Choose the students who take it, and they'll appear here.
       </Empty>
     </Card>

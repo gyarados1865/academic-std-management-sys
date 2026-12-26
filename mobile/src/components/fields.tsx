@@ -34,7 +34,7 @@ export const useFieldStyle = () => {
   const colors = useColors();
   return (state: { focused?: boolean; error?: boolean } = {}) => ({
     minHeight: 46,
-    borderRadius: 9,
+    borderRadius: 10,
     borderWidth: state.focused ? 1.5 : 1,
     borderColor: state.error ? colors.absent : state.focused ? colors.accent : colors.line,
     backgroundColor: colors.card,
@@ -126,7 +126,7 @@ const Choices = ({ title, value, choices, onChange, onClose }: { title: string; 
               onChange(key);
               onClose();
             }}
-            style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8, borderRadius: 9, backgroundColor: pressed ? colors.raised : "transparent" })}
+            style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8, borderRadius: 10, backgroundColor: pressed ? colors.raised : "transparent" })}
           >
             <Text style={{ flex: 1 }}>{text}</Text>
             {key === value && <Check size={18} color={colors.accentText} strokeWidth={2} />}
@@ -176,7 +176,7 @@ export const Filter = ({ label, value, choices, onChange, all = `${label}: all` 
         accessibilityLabel={`${label}: ${chosen ?? "all"}`}
         onPress={() => setOpen(true)}
         hitSlop={{ top: 4, bottom: 4 }}
-        style={({ pressed }) => ({ height: 38, maxWidth: 220, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: active ? colors.accent : colors.line, backgroundColor: pressed ? colors.raised : active ? colors.accentSoft : colors.card })}
+        style={({ pressed }) => ({ height: 38, maxWidth: 220, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: active ? colors.accent : colors.line, backgroundColor: pressed ? colors.raised : active ? colors.accentSoft : colors.card })}
       >
         <Text size="sm" numberOfLines={1} tone={chosen ? "text" : "text2"} style={{ flexShrink: 1 }}>
           {chosen ?? label}

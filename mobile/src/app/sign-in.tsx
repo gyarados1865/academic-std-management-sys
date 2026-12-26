@@ -37,7 +37,7 @@ export default function SignIn() {
 
   if (mode === "enter-code") {
     return (
-      <AuthScreen title="Check your email" note={`If ${email} has an account, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a password instead", onPress: () => setMode("password") }}>
+      <AuthScreen drawing="plane" title="Check your email" note={`If ${email} has an account, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a password instead", onPress: () => setMode("password") }}>
         <CodeInput value={otp} onChange={setOtp} />
         {message ? <Notice>{message}</Notice> : null}
         <Button busy={busy} disabled={otp.length < 6} onPress={() => submit()}>
@@ -50,7 +50,7 @@ export default function SignIn() {
 
   const withPassword = mode === "password";
   return (
-    <AuthScreen title="Sign in" note={withPassword ? undefined : "We'll email you a code, so you don't need your password."} footer={{ text: "New here?", link: "Create an account", to: "/sign-up" }}>
+    <AuthScreen drawing="register" title="Sign in" note={withPassword ? undefined : "We'll email you a code, so you don't need your password."} footer={{ text: "New here?", link: "Create an account", to: "/sign-up" }}>
       <EmailInput value={email} onChange={setEmail} autoComplete="username" onSubmit={withPassword ? undefined : () => void submit()} />
       {withPassword && (
         <View style={{ gap: 12 }}>

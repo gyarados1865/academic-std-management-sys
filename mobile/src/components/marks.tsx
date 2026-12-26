@@ -27,34 +27,25 @@ const DrawnPath = ({ d, color, delay }: { d: string; color: string; delay: numbe
   return <AnimatedPath d={d} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[LENGTH, LENGTH]} animatedProps={animatedProps} />;
 };
 
+/** Strokes that appear one after another, as if written now. */
+export const Pen = ({ strokes: lines, color, size, delay = 0 }: { strokes: string[]; color: string; size: number; delay?: number }) => (
+  <Svg viewBox="0 0 22 22" width={size} height={size} fill="none">
+    {lines.map((d, index) => (
+      <DrawnPath key={d} d={d} color={color} delay={delay + index * 120} />
+    ))}
+  </Svg>
+);
+
 /** One pen mark: a tick, a cross, or an L. With `drawn` it appears stroke by stroke. */
 export const Mark = ({ status, drawn, size = 22 }: { status: AttendanceStatus; drawn?: boolean; size?: number }) => {
   const color = useInk(status);
+  if (drawn) return <Pen strokes={strokes[status]} color={color} size={size} />;
   return (
     <Svg viewBox="0 0 22 22" width={size} height={size} fill="none">
-      {strokes[status].map((d, index) =>
-        drawn ? <DrawnPath key={d} d={d} color={color} delay={index * 120} /> : <Path key={d} d={d} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      )}
-    </Svg>
-  );
-};
-
-/** The last twelve classes at a glance, oldest first. */
-export const Strip = ({ recent }: { recent: AttendanceStatus[] }) => {
-  const colors = useColors();
-  const count = (status: AttendanceStatus) => recent.filter((entry) => entry === status).length;
-  const inks = { PRESENT: colors.present, ABSENT: colors.absent, LATE: colors.late };
-  return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`Last ${recent.length} classes: ${count("PRESENT")} present, ${count("LATE")} late, ${count("ABSENT")} absent`}
-      style={{ height: 16, flexDirection: "row", alignItems: "flex-end", gap: 3 }}
-    >
-      {[...recent].reverse().map((status, index) => (
-        <View key={index} style={{ width: 4, height: status === "LATE" ? 10 : 16, borderRadius: 1.5, backgroundColor: inks[status] }} />
+      {strokes[status].map((d) => (
+        <Path key={d} d={d} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       ))}
-    </View>
+    </Svg>
   );
 };
 
@@ -70,18 +61,3 @@ export const MarkKey = () => (
     ))}
   </View>
 );
-
-export const Brand = ({ size = 24 }: { size?: number }) => {
-  const colors = useColors();
-  return (
-    <View accessible accessibilityLabel="Academic" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Svg viewBox="0 0 22 22" width={size} height={size} fill="none">
-        <Path d="M6 2v18" stroke={colors.absent} strokeWidth={1.5} strokeLinecap="round" />
-        <Path d="M10 12l3.5 4L20 6" stroke={colors.present} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-      <Text medium size="lg">
-        Academic
-      </Text>
-    </View>
-  );
-};

@@ -10,6 +10,7 @@ import { Platform, View } from "react-native";
 
 import { CodeInput, EmailInput, PasswordInput } from "@/components/auth-form";
 import { Input } from "@/components/fields";
+import { Logo } from "@/components/logo";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
@@ -29,7 +30,7 @@ const Profile = () => {
   const { submit, busy, message } = useSubmit(async () => {
     await must(authClient.updateUser({ name }));
     await refetch();
-    toast("Name saved");
+    toast("Name saved", { saved: true });
   });
   return (
     <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}`}>
@@ -67,7 +68,7 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
     }
     await must(authClient.emailOtp.changeEmail({ newEmail, otp }));
     await refetch();
-    toast("Email address changed");
+    toast("Email address changed", { saved: true });
     onClose();
   });
   return (
@@ -103,7 +104,7 @@ const Preferences = () => {
   const { submit, busy, message } = useSubmit(async () => {
     await must(authClient.updateUser({ minimumAttendance: value }));
     await Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: ["analytics"] })]);
-    toast("Minimum attendance saved");
+    toast("Minimum attendance saved", { saved: true });
   });
   return (
     <Section title="Preferences">
@@ -300,7 +301,8 @@ const DeleteAccount = () => {
 const Version = () => {
   const { isUpdatePending } = Updates.useUpdates();
   return (
-    <View style={{ alignItems: "center", gap: 10, paddingTop: 8 }}>
+    <View style={{ alignItems: "center", gap: 14, paddingTop: 24 }}>
+      <Logo width={150} />
       {isUpdatePending && (
         <Button variant="secondary" onPress={() => Updates.reloadAsync()}>
           Restart to finish updating

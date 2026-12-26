@@ -1,21 +1,23 @@
+import { strokes } from "@shared/marks";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/lib/theme";
+import { Pen } from "./marks";
 import { Text } from "./text";
 
-const ToastContext = createContext<(message: string) => void>(() => {});
+const ToastContext = createContext<(message: string, options?: { saved?: boolean }) => void>(() => {});
 export const useToast = () => useContext(ToastContext);
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string; saved?: boolean } | null>(null);
 
-  const show = useCallback((message: string) => {
-    setToast({ id: Date.now(), message });
+  const show = useCallback((message: string, options?: { saved?: boolean }) => {
+    setToast({ id: Date.now(), message, ...options });
     AccessibilityInfo.announceForAccessibility(message);
   }, []);
   useEffect(() => {
@@ -35,11 +37,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           pointerEvents="none"
           style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 138, alignItems: "center" }}
         >
-          <Animated.View style={{ maxWidth: 420, borderRadius: 9, backgroundColor: colors.text, paddingHorizontal: 16, paddingVertical: 11 }}>
-            <Text size="sm" style={{ color: colors.page }}>
+          <View style={{ maxWidth: 420, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: colors.text, paddingHorizontal: 16, paddingVertical: 12 }}>
+            {toast.saved && <Pen strokes={strokes.PRESENT} color={colors.page} size={18} delay={180} />}
+            <Text size="sm" style={{ color: colors.page, flexShrink: 1 }}>
               {toast.message}
             </Text>
-          </Animated.View>
+          </View>
         </Animated.View>
       )}
     </ToastContext>

@@ -35,10 +35,10 @@ export default function Activity() {
       ) : (
         <View style={{ gap: 12, opacity: query.isPlaceholderData ? 0.6 : 1 }}>
           <StatGrid>
-            <Stat label="Accounts" value={number(data.totals.users)} />
-            <Stat label="New accounts" value={number(data.totals.newUsers)}>{`in the last ${data.days} days`}</Stat>
-            <Stat label="People active" value={number(data.totals.activeUsers)}>{`in the last ${data.days} days`}</Stat>
-            <Stat label="Suspended" value={number(data.totals.suspended)} />
+            <Stat label="Accounts" value={data.totals.users} />
+            <Stat label="New accounts" value={data.totals.newUsers}>{`in the last ${data.days} days`}</Stat>
+            <Stat label="People active" value={data.totals.activeUsers}>{`in the last ${data.days} days`}</Stat>
+            <Stat label="Suspended" value={data.totals.suspended} />
           </StatGrid>
           <ChartCard
             title="People active each day"

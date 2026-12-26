@@ -5,7 +5,9 @@ import { ActivityIndicator, FlatList, View } from "react-native";
 
 import { api, queryClient } from "@/lib/api";
 import { useDebounced, useList, useOptions, useSubmit } from "@/lib/hooks";
+import { deletePhoto, uploadPhoto } from "@/lib/photo";
 import { useColors } from "@/lib/theme";
+import { Avatar, PhotoButton } from "./avatar";
 import { DateField } from "./date-field";
 import { Input, SearchBox, Select } from "./fields";
 import { Sheet } from "./sheet";
@@ -20,10 +22,18 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
   const toast = useToast();
   const [values, setValues] = useState<Values>(() => Object.fromEntries(config.fields.map((field) => [field.name, startingValue(field, row)])));
 
+  // Nothing chosen, a new picture to upload, or null to take the current one away.
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  // Once the student is saved, a second try after a failed upload must not add them twice.
+  const [savedId, setSavedId] = useState(row?.id);
+
   const { submit, busy, fields: errors, message } = useSubmit(async () => {
-    await api(row ? `/${config.path}/${row.id}` : `/${config.path}`, { method: row ? "PATCH" : "POST", body: formBody(config, values) });
+    const { data } = await api<{ data: Row }>(savedId ? `/${config.path}/${savedId}` : `/${config.path}`, { method: savedId ? "PATCH" : "POST", body: formBody(config, values) });
+    setSavedId(data.id);
+    if (photo) await uploadPhoto(data.id, photo);
+    if (photo === null && row?.photoId) await deletePhoto(data.id);
     await queryClient.invalidateQueries();
-    toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`);
+    toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`, { saved: true });
     onClose();
   });
   const shown = config.fields.some(({ name }) => errors[name]);
@@ -58,6 +68,19 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
         </>
       }
     >
+      {config.path === "students" && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+          <PhotoButton person={{ id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: row?.photoId as string | null | undefined }} size={68} src={photo} onChange={setPhoto} />
+          <View style={{ flex: 1 }}>
+            <Text size="sm" tone="text2">
+              Photo (optional)
+            </Text>
+            <Text size="sm" tone="muted">
+              Only you can see it
+            </Text>
+          </View>
+        </View>
+      )}
       {config.fields.map(control)}
       {message && !shown ? <Notice>{message}</Notice> : null}
     </Sheet>
@@ -115,7 +138,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
         extraData={chosen}
         keyExtractor={({ id }) => id}
         keyboardShouldPersistTaps="handled"
-        style={{ height: 320, flexShrink: 1, marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 9 }}
+        style={{ height: 320, flexShrink: 1, marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 10 }}
         onEndReached={() => students.hasNextPage && !students.isFetchingNextPage && void students.fetchNextPage()}
         ListHeaderComponent={
           rows.length > 0 ? (
@@ -135,7 +158,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
         }
         renderItem={({ item }) => (
           <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line }}>
-            <Checkbox label={item.name} note={item.registrationNumber} checked={chosen.includes(item.id)} onChange={(checked) => setChosen(checked ? [...chosen, item.id] : chosen.filter((id) => id !== item.id))} />
+            <Checkbox label={item.name} note={item.registrationNumber} picture={<Avatar person={item as Row & { name: string }} size={30} />} checked={chosen.includes(item.id)} onChange={(checked) => setChosen(checked ? [...chosen, item.id] : chosen.filter((id) => id !== item.id))} />
           </View>
         )}
       />

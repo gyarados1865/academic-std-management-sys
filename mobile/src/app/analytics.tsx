@@ -1,10 +1,10 @@
-import { daysAgo, gradeLabel, number, percent, today } from "@shared/format";
+import { daysAgo, gradeLabel, number, today } from "@shared/format";
 import { choicesFor } from "@shared/resources";
-import { bucketName, periods, trendPoints } from "@shared/trend";
+import { attendanceParts, bucketName, periods, trendPoints } from "@shared/trend";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
-import { BarList, ChartCard, ColumnChart, LineChart } from "@/components/charts";
+import { BarList, ChartCard, ColumnChart, LineChart, Shares } from "@/components/charts";
 import { DateField } from "@/components/date-field";
 import { Filter } from "@/components/fields";
 import { BelowMinimum, Change, Stat, StatGrid } from "@/components/stats";
@@ -44,20 +44,20 @@ export default function Analytics() {
       ) : (
         <View style={{ gap: 12, opacity: query.isPlaceholderData ? 0.6 : 1 }}>
           <StatGrid>
-            <Stat label="Attendance" value={percent(data.attendance.rate)}>
+            <Stat label="Attendance" value={data.attendance.rate} unit="%">
               {data.attendance.previousRate !== null && (
                 <>
                   <Change now={data.attendance.rate} before={data.attendance.previousRate} /> vs the period before
                 </>
               )}
             </Stat>
-            <Stat label="Marks taken" value={number(data.attendance.total)}>
+            <Stat label="Marks taken" value={data.attendance.total}>
               {data.attendance.total > 0 && `${number(data.attendance.late)} late`}
             </Stat>
-            <Stat label="Average result" value={percent(data.results.average)}>
+            <Stat label="Average result" value={data.results.average} unit="%">
               {data.results.total > 0 && `${number(data.results.total)} results, all dates`}
             </Stat>
-            <Stat label="Passed" value={percent(data.results.passRate)}>
+            <Stat label="Passed" value={data.results.passRate} unit="%">
               {data.results.total > 0 && "Grade D or higher"}
             </Stat>
           </StatGrid>
@@ -68,6 +68,14 @@ export default function Analytics() {
             rows={data.attendance.trend.map(({ total, rate }, index) => [trendPoints(data)[index]!.title, number(total), `${rate}%`])}
           >
             <LineChart name={`Attendance by ${bucketName[data.bucket]}`} points={trendPoints(data)} unit="%" reference={{ value: data.minimumAttendance, label: `Minimum ${data.minimumAttendance}%` }} />
+          </ChartCard>
+          <ChartCard
+            title="Marks by type"
+            empty="No attendance in this period"
+            columns={[{ label: "Mark" }, { label: "Marks", numeric: true }]}
+            rows={data.attendance.total ? attendanceParts(data.attendance).map(({ label, value }) => [label, number(value)]) : []}
+          >
+            <Shares name="Marks by type" parts={attendanceParts(data.attendance)} />
           </ChartCard>
           <ChartCard
             title="Attendance by subject"

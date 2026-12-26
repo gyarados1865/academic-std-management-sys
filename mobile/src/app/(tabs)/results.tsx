@@ -8,6 +8,7 @@ import { Tabs } from "expo-router/js-tabs";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Platform, TextInput, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Input, useFieldStyle } from "@/components/fields";
 import { useDiscard } from "@/components/sheet";
 import { SheetScreen } from "@/components/sheet-screen";
@@ -45,7 +46,7 @@ const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (chang
     await queryClient.invalidateQueries();
     setChanges({});
     if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast(`Marks saved for ${sheet.subject.name}`);
+    toast(`Marks saved for ${sheet.subject.name}`, { saved: true });
   });
 
   return (
@@ -66,17 +67,20 @@ const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (chang
             </Text>
           </>
         }
-        renderStudent={({ id, name, registrationNumber }, index, last) => {
+        renderStudent={({ id, name, registrationNumber, photoId }, index, last) => {
           const problem = problemWith(id);
           const value = parseMarks(marks[id]!);
           const grade = value !== null && total !== null && !problem ? gradeFor(value, total) : null;
           return (
             <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 16 }}>
-              <View style={{ flex: 1, alignSelf: "stretch", justifyContent: "center", paddingLeft: 16, paddingRight: 10, borderRightWidth: 1, borderColor: colors.margin, marginRight: 12 }}>
-                <Text numberOfLines={1}>{name}</Text>
-                <Text size="xs" mono={!problem} tone={problem ? "danger" : "muted"} numberOfLines={1}>
-                  {problem || registrationNumber}
-                </Text>
+              <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12, paddingRight: 8, borderRightWidth: 1, borderColor: colors.margin, marginRight: 12 }}>
+                <Avatar person={{ id, name, photoId }} size={34} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1}>{name}</Text>
+                  <Text size="xs" mono={!problem} tone={problem ? "danger" : "muted"} numberOfLines={1}>
+                    {problem || registrationNumber}
+                  </Text>
+                </View>
               </View>
               <TextInput
                 ref={(input) => {

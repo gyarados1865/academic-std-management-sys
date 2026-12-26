@@ -2,7 +2,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import type { DrawingName } from "@shared/drawings";
+import { drawingOf } from "@shared/drawings";
 import { type ResourceConfig, type ResourceName, type TableColumn, choicesFor, resources } from "@shared/resources";
 import type { Row } from "@shared/types";
 import { PersonLine } from "../components/avatar";
@@ -32,18 +32,6 @@ const cell = ({ value, note, tone, mono }: TableColumn, row: Row, link?: string)
       {second && <span className="line-clamp-1 text-[13px] leading-5 break-all text-muted">{second}</span>}
     </>
   );
-};
-
-const drawingOf: Record<ResourceName, DrawingName> = {
-  students: "graduate",
-  teachers: "school",
-  departments: "school",
-  courses: "graduate",
-  semesters: "calendar",
-  subjects: "register",
-  enrollments: "calendar",
-  attendances: "register",
-  results: "marksheet",
 };
 
 /** Every list in the app: search, filters, sorting, pages, and forms to add and change records. */
