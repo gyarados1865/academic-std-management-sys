@@ -1,37 +1,19 @@
-import prisma from "../prisma/prismaClient.js";
+import prisma from "../lib/prisma.js";
 
 export const getDashboardStats = async () => {
-  const [
-    totalStudents,
-    totalTeachers,
-    totalDepartments,
-    totalCourses,
-    totalSemesters,
-    totalSubjects,
-    totalEnrollments,
-    totalAttendanceRecords,
-    totalResults,
-  ] = await Promise.all([
-    prisma.student.count(),
-    prisma.teacher.count(),
-    prisma.department.count(),
-    prisma.course.count(),
-    prisma.semester.count(),
-    prisma.subject.count(),
-    prisma.enrollment.count(),
-    prisma.attendance.count(),
-    prisma.result.count(),
-  ]);
-
-  return {
-    totalStudents,
-    totalTeachers,
-    totalDepartments,
-    totalCourses,
-    totalSemesters,
-    totalSubjects,
-    totalEnrollments,
-    totalAttendanceRecords,
-    totalResults,
+  const counts = {
+    totalStudents: prisma.student.count(),
+    totalTeachers: prisma.teacher.count(),
+    totalDepartments: prisma.department.count(),
+    totalCourses: prisma.course.count(),
+    totalSemesters: prisma.semester.count(),
+    totalSubjects: prisma.subject.count(),
+    totalEnrollments: prisma.enrollment.count(),
+    totalAttendanceRecords: prisma.attendance.count(),
+    totalResults: prisma.result.count(),
   };
+
+  const values = await Promise.all(Object.values(counts));
+
+  return Object.fromEntries(Object.keys(counts).map((key, index) => [key, values[index]]));
 };

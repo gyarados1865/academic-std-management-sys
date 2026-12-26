@@ -1,22 +1,50 @@
-# Node modules
+# Dependencies
 node_modules/
 
-# Environment variables
+# Environment variables (the .example files are safe to commit)
 .env
 .env.*
+!.env.example
+
+# Keys and signing files
+*.pem
+*.key
+*.p12
+*.p8
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# Build output
+dist/
+build/
+.vercel/
+.expo/
+*.apk
+*.aab
+
+# Local databases, exports and test output
+.localdb/
+.data/
+coverage/
+test-results/
+playwright-report/
 
 # Logs
 logs/
 *.log
-npm-debug.log*
 
-# Build folders
-dist/
-build/
-
-# OS files
+# OS and editor files
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
 
-# VS Code
-.vscode/settings.json
+# AI assistant files
+.agents/
+.claude/
+.windsurf/
+skills-lock.json

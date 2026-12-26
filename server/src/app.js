@@ -1,51 +1,24 @@
-import express from "express";
 import cors from "cors";
+import express from "express";
+import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
-import swaggerSpec from "./config/swagger.js";
 
+import { openapi } from "./config/openapi.js";
+import { errorHandler, routeNotFound } from "./middleware/errorHandler.js";
 import routes from "./routes/index.js";
 
 const app = express();
 
-// =========================
-// Global Middleware
-// =========================
-
+app.use(helmet());
 app.use(cors());
+app.use(express.json({ limit: "100kb" }));
 
-app.use(express.json());
-
-app.use(express.urlencoded({ extended: true }));
-
-// =========================
-// Swagger Documentation
-// =========================
-
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-
-// =========================
-// Root Route
-// =========================
-
-app.get("/", (req, res) => {
-  res.redirect("/api-docs");
-});
-
-// =========================
-// API Routes
-// =========================
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
+app.get("/", (req, res) => res.redirect("/api-docs"));
 
 app.use("/api", routes);
 
-// =========================
-// 404 Handler
-// =========================
-
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found.",
-  });
-});
+app.use(routeNotFound);
+app.use(errorHandler);
 
 export default app;
