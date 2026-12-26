@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { ago, day, deviceName, number } from "@shared/format";
 import { signOut } from "../components/shell";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { authClient, must, useSession } from "../lib/auth";
-import { ago, day, number } from "../lib/format";
 import { useOptions, useSubmit, useUser } from "../lib/hooks";
 import { type Theme, setTheme, useTheme } from "../lib/theme";
 
@@ -198,15 +198,6 @@ const Password = () => {
       </form>
     </Section>
   );
-};
-
-/** "Chrome on Windows", from what the browser says about itself. */
-const deviceName = (agent?: string | null) => {
-  if (!agent) return "Unknown device";
-  if (/okhttp|expo|academic/i.test(agent)) return "Android app";
-  const browser = /edg\//i.test(agent) ? "Edge" : /firefox/i.test(agent) ? "Firefox" : /opr\//i.test(agent) ? "Opera" : /chrome|crios/i.test(agent) ? "Chrome" : /safari/i.test(agent) ? "Safari" : "Browser";
-  const system = /android/i.test(agent) ? "Android" : /iphone|ipad/i.test(agent) ? "iOS" : /windows/i.test(agent) ? "Windows" : /mac os/i.test(agent) ? "macOS" : /linux/i.test(agent) ? "Linux" : "";
-  return system ? `${browser} on ${system}` : browser;
 };
 
 const Devices = () => {

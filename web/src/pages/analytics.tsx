@@ -1,17 +1,9 @@
+import { daysAgo, gradeLabel, number, percent, today } from "@shared/format";
+import { bucketName, periods, trendPoints } from "@shared/trend";
 import { BarList, ChartCard, ColumnChart, LineChart } from "../components/charts";
-import { bucketName, trendPoints } from "../components/period";
 import { BelowMinimum, Change, Stat } from "../components/stats";
 import { Failed, Input, Loading, PageHeader, Select } from "../components/ui";
-import { daysAgo, gradeLabel, number, percent, today } from "../lib/format";
 import { useAnalytics, useOptions, useUrlState } from "../lib/hooks";
-
-const periods: [string, string][] = [
-  ["30", "Last 30 days"],
-  ["90", "Last 90 days"],
-  ["180", "Last 6 months"],
-  ["365", "Last 12 months"],
-  ["custom", "Choose dates"],
-];
 
 export const Analytics = () => {
   const url = useUrlState();

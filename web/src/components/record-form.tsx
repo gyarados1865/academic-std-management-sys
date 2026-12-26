@@ -1,29 +1,10 @@
 import { type FormEvent, useState } from "react";
 
+import { type ResourceConfig, type Values, choicesFor, formBody, startingValue } from "@shared/resources";
+import type { Row } from "@shared/types";
 import { api, queryClient } from "../lib/api";
 import { useDebounced, useList, useOptions, useSubmit } from "../lib/hooks";
-import type { FormField, ResourceConfig } from "../lib/resources";
-import type { Options, Row } from "../lib/types";
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, Input, Loading, Notice, Select, Textarea, useToast } from "./ui";
-
-/** A dropdown's choices, from the field itself or from the workspace. */
-export const choicesFor = ({ choices, from }: { choices?: [string, string][]; from?: string }, options?: Options): [string, string][] => {
-  if (choices) return choices;
-  if (!options || !from) return [];
-  if (from === "semesters") return options.semesters.map(({ id, name, course }) => [id, `${course.code}, ${name}`]);
-  if (from === "subjects") return options.subjects.map(({ id, name, code }) => [id, `${code} ${name}`]);
-  if (from === "teachers" || from === "departments" || from === "courses") return options[from].map(({ id, name }) => [id, name]);
-  return [];
-};
-
-type Values = Record<string, string | boolean>;
-
-const startingValue = (field: FormField, row: Row | null) => {
-  const value = row ? row[field.name] : field.initial;
-  if (field.type === "checkbox") return value !== false;
-  if (value === null || value === undefined) return "";
-  return field.type === "date" ? String(value).slice(0, 10) : String(value);
-};
 
 export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; row: Row | null; onClose: () => void }) => {
   const { data: options } = useOptions();
@@ -31,8 +12,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
   const [values, setValues] = useState<Values>(() => Object.fromEntries(config.fields.map((field) => [field.name, startingValue(field, row)])));
 
   const { submit, busy, fields: errors, message } = useSubmit(async () => {
-    const body = Object.fromEntries(config.fields.map(({ name, type }) => [name, type === "number" ? Number(values[name]) : values[name]]));
-    await api(row ? `/${config.path}/${row.id}` : `/${config.path}`, { method: row ? "PATCH" : "POST", body });
+    await api(row ? `/${config.path}/${row.id}` : `/${config.path}`, { method: row ? "PATCH" : "POST", body: formBody(config, values) });
     await queryClient.invalidateQueries();
     toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`);
     onClose();

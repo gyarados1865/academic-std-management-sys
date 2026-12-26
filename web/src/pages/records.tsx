@@ -2,14 +2,14 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { EnrollForm, RecordForm, choicesFor } from "../components/record-form";
+import { type ResourceConfig, type ResourceName, type TableColumn, choicesFor, resources } from "@shared/resources";
+import type { Row } from "@shared/types";
+import { EnrollForm, RecordForm } from "../components/record-form";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
 import { Tabs, attendanceTabs, resultTabs } from "../components/tabs";
 import { Button, Card, Confirm, Empty, Failed, IconButton, Input, Loading, PageHeader, Select, StatusDot, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { useList, useOptions, useUrlState } from "../lib/hooks";
-import { type ResourceConfig, type ResourceName, type TableColumn, resources } from "../lib/resources";
-import type { Row } from "../lib/types";
 
 const cell = ({ value, note, tone, mono }: TableColumn, row: Row, link?: string) => {
   const text = value(row);

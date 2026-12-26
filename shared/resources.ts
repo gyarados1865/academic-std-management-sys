@@ -1,7 +1,7 @@
 import { day, gradeLabel, percent, sentence, statusLabel } from "./format";
 import type { AttendanceStatus, Options, Row } from "./types";
 
-type Choice = [value: string, label: string];
+export type Choice = [value: string, label: string];
 type OptionList = keyof Options | "students";
 
 export type FormField = {
@@ -301,3 +301,26 @@ export const resources = {
 } satisfies Record<string, ResourceConfig>;
 
 export type ResourceName = keyof typeof resources;
+
+/** A dropdown's choices, from the field itself or from the workspace. */
+export const choicesFor = ({ choices, from }: { choices?: Choice[]; from?: string }, options?: Options): Choice[] => {
+  if (choices) return choices;
+  if (!options || !from) return [];
+  if (from === "semesters") return options.semesters.map(({ id, name, course }) => [id, `${course.code}, ${name}`]);
+  if (from === "subjects") return options.subjects.map(({ id, name, code }) => [id, `${code} ${name}`]);
+  if (from === "teachers" || from === "departments" || from === "courses") return options[from].map(({ id, name }) => [id, name]);
+  return [];
+};
+
+export type Values = Record<string, string | boolean>;
+
+export const startingValue = (field: FormField, row: Row | null) => {
+  const value = row ? row[field.name] : field.initial;
+  if (field.type === "checkbox") return value !== false;
+  if (value === null || value === undefined) return "";
+  return field.type === "date" ? String(value).slice(0, 10) : String(value);
+};
+
+/** The request body for a form's values. */
+export const formBody = ({ fields }: ResourceConfig, values: Values) =>
+  Object.fromEntries(fields.map(({ name, type }) => [name, type === "number" ? Number(values[name]) : values[name]]));

@@ -10,7 +10,8 @@
     "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
+    "paths": { "@shared/*": ["../shared/*"] },
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "../shared", "vite.config.ts"]
 }

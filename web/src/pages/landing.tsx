@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { gradeFor, gradeLabel } from "@shared/format";
+import type { Marks } from "@shared/marks";
+import type { AttendanceStatus, RegisterStudent } from "@shared/types";
 import { Brand, Mark, Strip } from "../components/marks";
-import { MarkKey, type Marks, RegisterGrid } from "../components/register";
+import { MarkKey, RegisterGrid } from "../components/register";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
-import { gradeFor, gradeLabel } from "../lib/format";
-import type { AttendanceStatus, RegisterStudent } from "../lib/types";
 
 const letters: Record<string, AttendanceStatus> = { P: "PRESENT", A: "ABSENT", L: "LATE" };
 const recent = (text: string) => [...text].map((letter) => letters[letter]!);

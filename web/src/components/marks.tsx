@@ -1,13 +1,9 @@
 import type { CSSProperties } from "react";
 
-import { statusLabel } from "../lib/format";
-import type { AttendanceStatus } from "../lib/types";
+import { statusLabel } from "@shared/format";
+import { strokes } from "@shared/marks";
+import type { AttendanceStatus } from "@shared/types";
 
-const strokes: Record<AttendanceStatus, string[]> = {
-  PRESENT: ["M4.5 12.2c1.6 1.2 2.9 2.7 3.9 4.6C10.6 11.5 13.5 7.5 18 4.5"],
-  ABSENT: ["M5 5.5c4 3 8 7 12 11.5", "M16.8 5.2C12.5 9 8.5 13 5.2 17.2"],
-  LATE: ["M7 3.8c-.5 4.4-.7 8.8-.4 13.6 3.7.4 6.9.2 9.9-.5"],
-};
 const inks: Record<AttendanceStatus, string> = { PRESENT: "stroke-present", ABSENT: "stroke-absent", LATE: "stroke-late" };
 
 /** One pen mark: a tick, a cross, or an L. With `drawn` it appears stroke by stroke. */

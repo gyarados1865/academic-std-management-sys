@@ -16,6 +16,7 @@ const securityHeaders = Object.fromEntries(
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: { tsconfigPaths: true },
   server: { port: 5173, strictPort: true, proxy },
   preview: { port: 4173, strictPort: true, proxy, headers: securityHeaders },
 });

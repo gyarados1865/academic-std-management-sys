@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { MarkKey, type Marks, RegisterGrid } from "../components/register";
-import { NoSubjects, NobodyEnrolled, SubjectPicker, defaultSubject } from "../components/subject-picker";
+import { longDay, today } from "@shared/format";
+import { type Marks, defaultSubject } from "@shared/marks";
+import type { AttendanceStatus, Register } from "@shared/types";
+import { MarkKey, RegisterGrid } from "../components/register";
+import { NoSubjects, NobodyEnrolled, SubjectPicker } from "../components/subject-picker";
 import { Tabs, attendanceTabs } from "../components/tabs";
 import { Button, Card, Failed, Input, Loading, Notice, PageHeader, useToast } from "../components/ui";
 import { Unsaved } from "../components/unsaved";
 import { api, queryClient } from "../lib/api";
-import { longDay, today } from "../lib/format";
 import { useOptions, useSubmit, useUrlState, useUser } from "../lib/hooks";
-import type { AttendanceStatus, Register } from "../lib/types";
 
 const Sheet = ({ register }: { register: Register }) => {
   const { minimumAttendance } = useUser();

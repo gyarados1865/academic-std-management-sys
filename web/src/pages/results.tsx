@@ -1,17 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useState } from "react";
 
-import { NoSubjects, NobodyEnrolled, SubjectPicker, defaultSubject } from "../components/subject-picker";
+import { gradeFor, gradeLabel } from "@shared/format";
+import { averageOf, defaultSubject, markProblem, parseMarks } from "@shared/marks";
+import type { Marksheet } from "@shared/types";
+import { NoSubjects, NobodyEnrolled, SubjectPicker } from "../components/subject-picker";
 import { Tabs, resultTabs } from "../components/tabs";
 import { Button, Card, Failed, Input, Loading, Notice, PageHeader, useToast } from "../components/ui";
 import { Unsaved } from "../components/unsaved";
 import { api, queryClient } from "../lib/api";
-import { gradeFor, gradeLabel } from "../lib/format";
 import { useOptions, useSubmit, useUrlState } from "../lib/hooks";
-import type { Marksheet } from "../lib/types";
-
-/** What was typed, or nothing if it isn't a number yet. */
-const parse = (text: string) => (/^\d+(\.\d{1,2})?$/.test(text.trim()) ? Number(text) : null);
 
 const Sheet = ({ sheet }: { sheet: Marksheet }) => {
   const toast = useToast();
@@ -20,23 +18,16 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
   const [totalText, setTotalText] = useState(String(sheet.totalMarks));
 
   const marks: Record<string, string> = { ...savedMarks, ...changes };
-  const total = parse(totalText) || null;
-  const problemWith = (id: string) => {
-    const text = marks[id]!.trim();
-    if (!text) return savedMarks[id] ? "Can't be empty" : "";
-    const value = parse(text);
-    if (value === null) return "Not a number";
-    return total && value > total ? `More than ${total}` : "";
-  };
+  const total = parseMarks(totalText) || null;
+  const problemWith = (id: string) => markProblem(marks[id]!, { total, saved: savedMarks[id]! });
 
   const entered = sheet.students.filter(({ id }) => marks[id]!.trim());
   const problems = sheet.students.filter(({ id }) => problemWith(id)).length;
   const dirty = totalText !== String(sheet.totalMarks) || sheet.students.some(({ id }) => marks[id] !== savedMarks[id]);
-  const scores = total ? entered.flatMap(({ id }) => (problemWith(id) ? [] : [(parse(marks[id]!)! / total) * 100])) : [];
-  const average = scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10 : null;
+  const average = averageOf(total ? entered.flatMap(({ id }) => (problemWith(id) ? [] : [(parseMarks(marks[id]!)! / total) * 100])) : []);
 
   const { submit, busy, message } = useSubmit(async () => {
-    const entries = entered.map(({ id }) => ({ studentId: id, marks: parse(marks[id]!) }));
+    const entries = entered.map(({ id }) => ({ studentId: id, marks: parseMarks(marks[id]!) }));
     await api("/marksheet", { method: "PUT", body: { subjectId: sheet.subject.id, totalMarks: total, marks: entries } });
     await queryClient.invalidateQueries();
     setChanges({});
@@ -88,7 +79,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
         <tbody>
           {sheet.students.map(({ id, name, registrationNumber }, row) => {
             const problem = problemWith(id);
-            const value = parse(marks[id]!);
+            const value = parseMarks(marks[id]!);
             const known = value !== null && total !== null && !problem;
             const grade = known ? gradeFor(value, total) : null;
             return (

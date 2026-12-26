@@ -1,21 +1,12 @@
 import { type KeyboardEvent, useRef } from "react";
 
-import { dayNumber, statusLabel, weekday } from "../lib/format";
-import type { AttendanceStatus, RegisterStudent } from "../lib/types";
+import { dayNumber, statusLabel, weekday } from "@shared/format";
+import { type Marks, STATUSES, rateWith } from "@shared/marks";
+import type { AttendanceStatus, RegisterStudent } from "@shared/types";
 import { Mark } from "./marks";
-
-export type Marks = Record<string, AttendanceStatus | undefined>;
 
 const next: Record<AttendanceStatus, AttendanceStatus> = { PRESENT: "ABSENT", ABSENT: "LATE", LATE: "PRESENT" };
 const keys: Record<string, AttendanceStatus> = { p: "PRESENT", a: "ABSENT", l: "LATE" };
-const order: AttendanceStatus[] = ["PRESENT", "LATE", "ABSENT"];
-
-/** Attendance so far, counting the mark being made now. */
-const rateOf = (student: RegisterStudent, mark?: AttendanceStatus) => {
-  const classes = student.classes + (mark ? 1 : 0);
-  const attended = student.attended + (mark && mark !== "ABSENT" ? 1 : 0);
-  return classes ? Math.round((attended / classes) * 100) : null;
-};
 
 /**
  * The register itself: names on the left of the red margin, a column for each class,
@@ -87,7 +78,7 @@ export const RegisterGrid = ({
       <tbody>
         {students.map((student, row) => {
           const status = marks[student.id];
-          const rate = rateOf(student, status);
+          const rate = rateWith(student, status);
           const label = `${student.name}: ${status ? statusLabel[status] : "not marked"}`;
           const drawn = drawIn || touched.current.has(student.id);
           return (
@@ -121,7 +112,7 @@ export const RegisterGrid = ({
                   {status ? <Mark key={status} status={status} drawn={drawn} delay={touched.current.has(student.id) ? 0 : 300 + row * 60} /> : <i className="size-1 rounded-full bg-muted/60" />}
                 </button>
                 <div role="radiogroup" aria-label={student.name} className="flex gap-1 md:hidden">
-                  {order.map((choice) => (
+                  {STATUSES.map((choice) => (
                     <button
                       key={choice}
                       type="button"
@@ -147,7 +138,7 @@ export const RegisterGrid = ({
 
 export const MarkKey = () => (
   <ul className="flex gap-4 text-[13px] text-text-2" aria-label="Key">
-    {order.map((status) => (
+    {STATUSES.map((status) => (
       <li key={status} className="flex items-center gap-1.5">
         <Mark status={status} size={16} />
         {statusLabel[status]}

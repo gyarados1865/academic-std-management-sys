@@ -1,12 +1,12 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 
+import type { AttendanceStatus } from "@shared/types";
 import { Brand, Mark } from "../components/marks";
 import { Button, Input, Notice, useTitle } from "../components/ui";
 import { queryClient } from "../lib/api";
 import { AuthFailure, authClient, must, useSession } from "../lib/auth";
 import { useSubmit } from "../lib/hooks";
-import type { AttendanceStatus } from "../lib/types";
 
 const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
 

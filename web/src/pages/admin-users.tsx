@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { activityLabel, ago, day, number } from "@shared/format";
+import type { AdminUser } from "@shared/types";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
 import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Empty, Failed, Loading, Notice, PageHeader, Select, StatusDot, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
-import { activityLabel, ago, day, number } from "../lib/format";
 import { useList, useSubmit, useUrlState, useUser } from "../lib/hooks";
-import type { AdminUser } from "../lib/types";
 import { NotFound } from "./problem";
 
 const statusOf = ({ suspendedAt, emailVerified }: AdminUser) =>

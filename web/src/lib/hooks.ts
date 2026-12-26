@@ -2,9 +2,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router";
 
+import type { Analytics, Options, Page, Row } from "@shared/types";
 import { ApiError, api } from "./api";
 import type { SessionUser } from "./auth";
-import type { Analytics, Options, Page, Row } from "./types";
 
 export const useUser = () => {
   const user = useOutletContext<SessionUser>();

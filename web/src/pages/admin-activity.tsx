@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
+import { activityLabel, activityTotalLabel, ago, number, shortDay } from "@shared/format";
+import type { AdminActivity as Activity } from "@shared/types";
 import { ChartCard, LineChart } from "../components/charts";
 import { Stat } from "../components/stats";
 import { Card, Failed, Loading, PageHeader, Segmented } from "../components/ui";
 import { api } from "../lib/api";
-import { activityLabel, activityTotalLabel, ago, number, shortDay } from "../lib/format";
 import { useUrlState, useUser } from "../lib/hooks";
-import type { AdminActivity as Activity } from "../lib/types";
 import { NotFound } from "./problem";
 
 export const AdminActivity = () => {

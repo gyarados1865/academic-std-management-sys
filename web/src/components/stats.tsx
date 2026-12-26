@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { percent } from "../lib/format";
-import type { Analytics } from "../lib/types";
+import { percent } from "@shared/format";
+import type { Analytics } from "@shared/types";
 import { Strip } from "./marks";
 import { Card } from "./ui";
 

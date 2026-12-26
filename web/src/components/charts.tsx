@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+import { type Reference, lineScale, referenceLabel } from "@shared/chart";
+import type { Point } from "@shared/trend";
 import { Card, Segmented } from "./ui";
 
 const useWidth = () => {
@@ -87,41 +89,23 @@ const Tooltip = ({ x, width, children }: { x: number; width: number; children: R
   </div>
 );
 
-export type Point = { label: string; title: string; value: number; detail?: string };
-
 const HEIGHT = 280;
 const PAD = { top: 16, right: 48, bottom: 28, left: 44 };
 
 /** One measure over time, with an optional line it should stay above. */
-export const LineChart = ({ points, reference, unit = "", zero, name }: { points: Point[]; reference?: { value: number; label: string }; unit?: string; zero?: boolean; name: string }) => {
+export const LineChart = ({ points, reference, unit = "", zero, name }: { points: Point[]; reference?: Reference; unit?: string; zero?: boolean; name: string }) => {
   const [ref, width] = useWidth();
   const [active, setActive] = useState<number | null>(null);
   const descriptionId = useId();
 
-  const values = points.map((point) => point.value);
-  const highest = Math.max(...values, reference?.value ?? 0);
-  const lowest = Math.min(...values, reference?.value ?? Infinity);
-  const isPercent = unit === "%";
-  const step = isPercent ? (lowest < 50 ? 25 : 10) : Math.max(1, niceStep(highest / 4));
-  const top = isPercent ? 100 : Math.max(step, Math.ceil(highest / step) * step);
-  const bottom = zero ? 0 : Math.max(0, Math.floor((lowest - 1) / step) * step);
-  const ticks = Array.from({ length: Math.round((top - bottom) / step) + 1 }, (_, index) => bottom + index * step);
+  const { top, bottom, ticks } = lineScale(points, { reference, unit, zero });
 
   const inner = Math.max(0, width - PAD.left - PAD.right);
   const x = (index: number) => PAD.left + (points.length === 1 ? inner / 2 : (index / (points.length - 1)) * inner);
   const y = (value: number) => PAD.top + (1 - (value - bottom) / (top - bottom)) * (HEIGHT - PAD.top - PAD.bottom);
   const line = points.map((point, index) => `${index ? "L" : "M"}${x(index)} ${y(point.value)}`).join("");
 
-  // The reference label goes on whichever side the line leaves more room, and away from it.
-  const nearest = (side: Point[]) => {
-    const gaps = side.map(({ value }) => value - (reference?.value ?? 0));
-    const crosses = gaps.some((gap) => gap > 0) && gaps.some((gap) => gap < 0);
-    return crosses ? 0 : gaps.reduce((best, gap) => (Math.abs(gap) < Math.abs(best) ? gap : best));
-  };
-  const edge = Math.max(2, Math.ceil(points.length / 5));
-  const [left, right] = [nearest(points.slice(0, edge)), nearest(points.slice(-edge))];
-  const labelRight = Math.abs(right) > Math.abs(left);
-  const labelBelow = (labelRight ? right : left) > 0;
+  const label = referenceLabel(points, reference);
 
   const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(inner / 72))));
   const last = points.length - 1;
@@ -176,9 +160,9 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
             <>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} className="stroke-text-2" strokeWidth={1.5} strokeDasharray="6 4" />
               <text
-                x={labelRight ? width - PAD.right - 6 : PAD.left + 6}
-                y={y(reference.value) + (labelBelow ? 17 : -8)}
-                textAnchor={labelRight ? "end" : "start"}
+                x={label.atRight ? width - PAD.right - 6 : PAD.left + 6}
+                y={y(reference.value) + (label.below ? 17 : -8)}
+                textAnchor={label.atRight ? "end" : "start"}
                 className="fill-text-2 text-[12px]"
               >
                 {reference.label}
@@ -212,11 +196,6 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
     </div>
   );
 };
-
-function niceStep(rough: number) {
-  const power = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
-  return ([1, 2, 5, 10].find((factor) => factor * power >= rough) ?? 10) * power;
-}
 
 /** Counts per category, such as how many students got each grade. */
 export const ColumnChart = ({ bars, name }: { bars: { label: string; value: number }[]; name: string }) => {

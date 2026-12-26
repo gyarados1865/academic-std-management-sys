@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import type { Options } from "../lib/types";
+import type { Options } from "@shared/types";
 import { Card, Empty, Select, buttonClass } from "./ui";
 
 export const SubjectPicker = ({ options, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => (
@@ -12,9 +12,6 @@ export const SubjectPicker = ({ options, value, onChange }: { options: Options; 
     ))}
   </Select>
 );
-
-/** The first subject that has students, so the page opens on something useful. */
-export const defaultSubject = (options?: Options) => (options?.subjects.find(({ _count }) => _count.enrollments > 0) ?? options?.subjects[0])?.id ?? "";
 
 export const NoSubjects = () => (
   <Card>

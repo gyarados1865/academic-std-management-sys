@@ -1,9 +1,9 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { number } from "../lib/format";
+import { number } from "@shared/format";
+import type { Page } from "@shared/types";
 import { useDebounced, type useUrlState } from "../lib/hooks";
-import type { Page } from "../lib/types";
 import { IconButton, controlClass } from "./ui";
 
 export type Column<T> = {

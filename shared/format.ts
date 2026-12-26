@@ -28,19 +28,18 @@ export const daysAgo = (count: number) => {
   date.setDate(date.getDate() - count);
   return localIso(date);
 };
-export const monthStart = () => `${today().slice(0, 8)}01`;
-export const currentMonth = () => new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date());
 
 export const when = (value: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const relative = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 export const ago = (value: string) => {
-  const minutes = Math.round((new Date(value).getTime() - Date.now()) / 60_000);
-  if (minutes > -1) return "just now";
-  if (minutes > -60) return relative.format(minutes, "minute");
-  if (minutes > -60 * 24) return relative.format(Math.round(minutes / 60), "hour");
-  if (minutes > -60 * 24 * 30) return relative.format(Math.round(minutes / 60 / 24), "day");
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return relative(minutes, "minute");
+  if (minutes < 60 * 24) return relative(Math.round(minutes / 60), "hour");
+  if (minutes < 60 * 24 * 2) return "yesterday";
+  if (minutes < 60 * 24 * 30) return relative(Math.round(minutes / 60 / 24), "day");
   return day(value);
 };
 
@@ -101,4 +100,14 @@ export const activityTotalLabel = ({ action, resource }: { action: string; resou
     "sample.added": "Sample workspaces",
   };
   return totals[action] ?? actions[action] ?? action;
+};
+
+/** "Chrome on Windows", from what the browser says about itself. */
+export const deviceName = (agent?: string | null) => {
+  if (!agent) return "Unknown device";
+  if (/okhttp/i.test(agent)) return "Android app";
+  if (/cfnetwork/i.test(agent)) return "iPhone app";
+  const browser = /edg\//i.test(agent) ? "Edge" : /firefox/i.test(agent) ? "Firefox" : /opr\//i.test(agent) ? "Opera" : /chrome|crios/i.test(agent) ? "Chrome" : /safari/i.test(agent) ? "Safari" : "Browser";
+  const system = /android/i.test(agent) ? "Android" : /iphone|ipad/i.test(agent) ? "iOS" : /windows/i.test(agent) ? "Windows" : /mac os/i.test(agent) ? "macOS" : /linux/i.test(agent) ? "Linux" : "";
+  return system ? `${browser} on ${system}` : browser;
 };

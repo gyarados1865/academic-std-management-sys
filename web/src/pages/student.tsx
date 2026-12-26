@@ -3,16 +3,17 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { day, gradeLabel, monthOf, percent, sentence, shortDay, statusLabel } from "@shared/format";
+import { attendanceRate, averageOf } from "@shared/marks";
+import { resources } from "@shared/resources";
+import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
 import { BarList } from "../components/charts";
 import { Mark } from "../components/marks";
 import { RecordForm } from "../components/record-form";
 import { Stat } from "../components/stats";
 import { Button, Card, Failed, Loading, PageHeader, StatusDot } from "../components/ui";
 import { api } from "../lib/api";
-import { day, gradeLabel, monthOf, percent, sentence, shortDay, statusLabel } from "../lib/format";
 import { useUser } from "../lib/hooks";
-import { resources } from "../lib/resources";
-import type { AttendanceStatus, Grade, Id, Row } from "../lib/types";
 
 type Subject = { id: Id; name: string; code: string };
 type Detail = Row & {
@@ -23,9 +24,6 @@ type Detail = Row & {
   attendances: { id: Id; date: string; status: AttendanceStatus; subjectId: Id }[];
   results: { id: Id; marks: number; totalMarks: number; grade: Grade; remarks: string | null; subject: Subject }[];
 };
-
-const rate = (entries: { status: AttendanceStatus }[]) =>
-  entries.length ? Math.round((entries.filter(({ status }) => status !== "ABSENT").length / entries.length) * 1000) / 10 : null;
 
 export const Student = () => {
   const { id = "" } = useParams();
@@ -50,13 +48,13 @@ export const Student = () => {
 
   const student = query.data;
   const { attendances, results, enrollments } = student;
-  const overall = rate(attendances);
-  const average = results.length ? Math.round((results.reduce((sum, { marks, totalMarks }) => sum + (marks / totalMarks) * 100, 0) / results.length) * 10) / 10 : null;
+  const overall = attendanceRate(attendances);
+  const average = averageOf(results.map(({ marks, totalMarks }) => (marks / totalMarks) * 100));
 
   const subjects = [...new Map([...enrollments, ...results].map(({ subject }) => [subject.id, subject])).values()];
   const bySubject = subjects.flatMap((subject) => {
     const entries = attendances.filter(({ subjectId }) => subjectId === subject.id);
-    const value = rate(entries);
+    const value = attendanceRate(entries);
     return value === null ? [] : [{ ...subject, value, detail: `${subject.name}: ${value}% of ${entries.length} classes` }];
   });
   const months = Map.groupBy(attendances, ({ date }) => date.slice(0, 7));
@@ -114,7 +112,7 @@ export const Student = () => {
                   <div key={month} className="border-b border-rule pb-3 last:border-0">
                     <p className="mb-1 flex text-[13px] text-muted">
                       <span className="mr-auto">{monthOf(`${month}-01`)}</span>
-                      <span className="tnum font-mono">{percent(rate(entries))}</span>
+                      <span className="tnum font-mono">{percent(attendanceRate(entries))}</span>
                     </p>
                     <ul className="flex flex-wrap gap-0.5">
                       {[...entries].reverse().map(({ id: key, date, status, subjectId }) => (

@@ -1,16 +1,16 @@
 import { Check } from "lucide-react";
 import { Link } from "react-router";
 
+import { daysAgo, longDay, number, percent, today } from "@shared/format";
+import { isNewWorkspace, setupSteps } from "@shared/setup";
+import { trendPoints } from "@shared/trend";
+import type { Analytics, Options } from "@shared/types";
 import { ChartCard, LineChart } from "../components/charts";
-import { trendPoints } from "../components/period";
 import { BelowMinimum, Change, Stat } from "../components/stats";
 import { Button, Card, Failed, Loading, Notice, PageHeader, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
-import { daysAgo, longDay, number, percent, today } from "../lib/format";
 import { useAnalytics, useOptions, useSubmit } from "../lib/hooks";
-import type { Analytics, Options } from "../lib/types";
 
-/** What a new workspace still needs before the first register can be marked. */
 const Setup = ({ options, analytics }: { options: Options; analytics: Analytics }) => {
   const toast = useToast();
   const { submit, busy, message } = useSubmit(async () => {
@@ -19,14 +19,7 @@ const Setup = ({ options, analytics }: { options: Options; analytics: Analytics 
     toast("Sample data added. Clear it any time from your account");
   });
 
-  const steps = [
-    { to: "/departments", label: "Add a department", note: "Like Computer Science", done: options.departments.length > 0 },
-    { to: "/courses", label: "Add a course", note: "A degree or programme", done: options.courses.length > 0 },
-    { to: "/semesters", label: "Add a semester", note: "The one you're teaching now", done: options.semesters.length > 0 },
-    { to: "/subjects", label: "Add your subjects", note: "Each gets a register and a marksheet", done: options.subjects.length > 0 },
-    { to: "/students", label: "Add students", note: "The people in your classes", done: analytics.counts.students > 0 },
-    { to: "/enrollments", label: "Enroll them", note: "Choose a subject, then tick the students", done: analytics.counts.classes > 0 },
-  ];
+  const steps = setupSteps(options, analytics);
   const current = steps.findIndex((step) => !step.done);
 
   return (
@@ -34,8 +27,8 @@ const Setup = ({ options, analytics }: { options: Options; analytics: Analytics 
       <PageHeader title="Set up your workspace" note="Six short steps, then you can mark your first register." />
       <Card className="max-w-180 p-0!">
         <ol>
-          {steps.map(({ to, label, note, done }, index) => (
-            <li key={to} className="flex min-h-16 items-center border-b border-rule last:border-0">
+          {steps.map(({ resource, label, note, done }, index) => (
+            <li key={resource} className="flex min-h-16 items-center border-b border-rule last:border-0">
               <span className="margin-rule grid w-14 shrink-0 place-items-center self-stretch font-mono text-[13px] text-muted">
                 {done ? <Check size={18} strokeWidth={2} className="text-present" aria-label="Done" /> : index + 1}
               </span>
@@ -43,7 +36,7 @@ const Setup = ({ options, analytics }: { options: Options; analytics: Analytics 
                 <span className={`block ${done ? "text-muted" : ""}`}>{label}</span>
                 <span className="block text-[13px] leading-5 text-muted">{note}</span>
               </span>
-              <Link to={to} className={`${buttonClass(index === current ? "primary" : "quiet")} mr-4`}>
+              <Link to={`/${resource}`} className={`${buttonClass(index === current ? "primary" : "quiet")} mr-4`}>
                 {done ? "Open" : "Start"}
               </Link>
             </li>
@@ -73,7 +66,7 @@ export const Overview = () => {
 
   const data = analytics.data;
   const { attendance, results, counts } = data;
-  if (counts.classes === 0 && attendance.total === 0 && results.total === 0) return <Setup options={options.data} analytics={data} />;
+  if (isNewWorkspace(data)) return <Setup options={options.data} analytics={data} />;
 
   const points = trendPoints(data);
   return (
