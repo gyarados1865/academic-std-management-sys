@@ -280,7 +280,7 @@ const Data = () => {
     const records = await api<Record<string, unknown>>("/account/export");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: "application/json" }));
-    link.download = `academic-export-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `sms-export-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
   });

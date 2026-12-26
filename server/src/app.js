@@ -32,7 +32,7 @@ app.get("/api/health", async (req, res) => {
   res.json({ success: true, status: "ok" });
 });
 
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: "Academic API" }));
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: "SMS API" }));
 
 app.use("/api", sameOrigin);
 

@@ -216,7 +216,7 @@ describe("a term with sample data", () => {
 
   it("exports everything, then clears it", async () => {
     const file = await api("get", "/account/export", teacher.cookie);
-    expect(file.headers["content-disposition"]).toMatch(/academic-export-.*\.json/);
+    expect(file.headers["content-disposition"]).toMatch(/sms-export-.*\.json/);
     expect(file.body.student).toHaveLength(20);
     expect((await api("post", "/account/clear", teacher.cookie, {})).status).toBe(400);
     await api("post", "/account/clear", teacher.cookie, { confirm: "DELETE" }).expect(200);

@@ -138,7 +138,7 @@ router.get("/account/export", async (req, res) => {
   await throttle(`export:${req.user.id}`, { max: 10, seconds: 60 * 60 });
   const data = await exportWorkspace(req.user);
   await logActivity(req.user.id, "data.exported");
-  res.attachment(`academic-export-${data.exportedAt.slice(0, 10)}.json`).json(data);
+  res.attachment(`sms-export-${data.exportedAt.slice(0, 10)}.json`).json(data);
 });
 
 router.post("/account/sample-data", async (req, res) => {

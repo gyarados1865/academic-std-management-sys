@@ -87,7 +87,7 @@ const cleanName = (name) => {
 };
 
 export const auth = betterAuth({
-  appName: "Academic",
+  appName: "SMS",
   baseURL: env.APP_URL,
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,

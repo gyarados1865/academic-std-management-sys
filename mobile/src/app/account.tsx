@@ -203,7 +203,7 @@ const Devices = () => {
 /** Saves the export to a file and lets the person choose where it goes. */
 const shareExport = async () => {
   const text = JSON.stringify(await api<Record<string, unknown>>("/account/export"), null, 2);
-  const file = new File(Paths.cache, `academic-export-${new Date().toISOString().slice(0, 10)}.json`);
+  const file = new File(Paths.cache, `sms-export-${new Date().toISOString().slice(0, 10)}.json`);
   if (file.exists) file.delete();
   file.write(text);
   try {

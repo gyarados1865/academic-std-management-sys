@@ -159,7 +159,7 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
 
 export const useTitle = (title: string) =>
   useEffect(() => {
-    document.title = `${title} - Academic`;
+    document.title = `${title} - SMS`;
   }, [title]);
 
 export const Card = ({ className, children }: { className?: string; children: ReactNode }) => (

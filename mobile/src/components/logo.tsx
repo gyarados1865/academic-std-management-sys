@@ -33,12 +33,12 @@ export const Logo = ({ width = 200 }: { width?: number }) => {
 
 /** Cap and wreath beside the name. */
 export const Brand = ({ size = 36 }: { size?: number }) => (
-  <View accessible accessibilityLabel="Academic" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+  <View accessible accessibilityLabel="SMS, student management system" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
     <Svg viewBox={logo.emblemBox} width={size} height={size}>
       <Shapes />
     </Svg>
     <Text medium size="lg">
-      Academic
+      SMS
     </Text>
   </View>
 );

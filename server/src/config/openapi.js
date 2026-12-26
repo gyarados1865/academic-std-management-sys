@@ -278,7 +278,7 @@ const adminPaths = {
 export const openapi = {
   openapi: "3.0.3",
   info: {
-    title: "Academic Student Management System API",
+    title: "SMS (Student Management System) API",
     version: "1.0.0",
     description:
       "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +

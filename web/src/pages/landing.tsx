@@ -215,7 +215,7 @@ const Feature = ({ title, text, drawing, flipped, children }: { title: string; t
 export const Landing = () => {
   const { data: session } = useSession();
   useEffect(() => {
-    document.title = "Academic: attendance and results for your classes";
+    document.title = "SMS: student management for attendance and results";
   }, []);
 
   const start = session ? (
@@ -313,7 +313,7 @@ export const Landing = () => {
 
       <footer className="border-t border-line bg-page">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-3 px-6 py-8 text-sm text-text-2 max-md:px-4">
-          <span className="mr-auto">Academic, a student management system</span>
+          <span className="mr-auto">SMS, a student management system</span>
           <a href="/api/docs" className="rounded hover:text-text">
             API reference
           </a>

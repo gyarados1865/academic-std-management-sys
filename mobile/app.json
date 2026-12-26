@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Academic",
+    "name": "SMS",
     "slug": "academic",
     "owner": "sibtain65",
     "version": "1.1.0",
@@ -74,8 +74,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Academic opens the pictures you choose as student photos.",
-          "cameraPermission": "Academic uses the camera when you take a student's photo.",
+          "photosPermission": "SMS opens the pictures you choose as student photos.",
+          "cameraPermission": "SMS uses the camera when you take a student's photo.",
           "microphonePermission": false,
           "colors": {
             "cropToolbarColor": "#5548d2",

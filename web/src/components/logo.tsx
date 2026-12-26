@@ -23,6 +23,6 @@ export const Brand = ({ size = 36 }: { size?: number }) => (
     <svg width={size} height={size} viewBox={logo.emblemBox} aria-hidden className="shrink-0">
       <Shapes />
     </svg>
-    Academic
+    SMS
   </span>
 );

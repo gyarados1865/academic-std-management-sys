@@ -1,7 +1,7 @@
 {
   "name": "academic-server",
   "version": "1.0.0",
-  "description": "REST API for the Academic Student Management System",
+  "description": "REST API for SMS, the student management system",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
