@@ -6,6 +6,7 @@ import { choice, day, id, whole } from "../lib/fields.js";
 import { throttle } from "../lib/throttle.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
 import { getAnalytics } from "../services/analytics.service.js";
+import { getPhoto, removePhoto, savePhoto } from "../services/photo.service.js";
 import {
   enrollStudents,
   getMarksheet,
@@ -66,6 +67,13 @@ export const schemas = {
     subjectId: id("Subject").required(),
     studentIds: Joi.array().items(id("Student")).min(1).max(MAX_CLASS).unique().required().label("Students"),
   }),
+  photo: Joi.object({
+    image: Joi.string()
+      .base64()
+      .required()
+      .label("Photo")
+      .messages({ "any.required": "Choose a photo", "string.empty": "Choose a photo", "string.base64": "The photo could not be read" }),
+  }),
   clear: Joi.object({
     confirm: Joi.valid("DELETE").required().messages({ "any.*": "Type DELETE to confirm" }),
   }),
@@ -105,6 +113,25 @@ router.post("/enrollments/bulk", validateBody(schemas.enroll), async (req, res) 
   const count = await enrollStudents(req.user.id, req.body);
   if (count) await logActivity(req.user.id, "record.created", "enrollment", count);
   res.status(201).json({ success: true, message: `${count} enrolled.`, data: { count } });
+});
+
+router.get("/students/:id/photo", async (req, res) => {
+  const { data, photoId } = await getPhoto(req.user.id, req.params.id);
+  // The address with the current photoId only ever shows this photo.
+  if (req.query.v === photoId) res.set("Cache-Control", "private, max-age=604800, immutable");
+  res.type("image/jpeg").send(data);
+});
+
+router.put("/students/:id/photo", validateBody(schemas.photo), async (req, res) => {
+  const data = await savePhoto(req.user.id, req.params.id, req.body.image);
+  await logActivity(req.user.id, "record.updated", "student");
+  res.json({ success: true, message: "Photo saved.", data });
+});
+
+router.delete("/students/:id/photo", async (req, res) => {
+  await removePhoto(req.user.id, req.params.id);
+  await logActivity(req.user.id, "record.updated", "student");
+  res.json({ success: true, message: "Photo removed." });
 });
 
 router.get("/account/export", async (req, res) => {

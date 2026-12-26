@@ -19,7 +19,7 @@ const findSubject = async (ownerId, subjectId) => {
 const enrolledStudents = (ownerId, subjectId) =>
   prisma.student.findMany({
     where: { ownerId, enrollments: { some: { subjectId, status: "ENROLLED" } } },
-    select: { id: true, name: true, registrationNumber: true },
+    select: { id: true, name: true, registrationNumber: true, photoId: true },
     orderBy: [{ registrationNumber: "asc" }, { id: "asc" }],
   });
 

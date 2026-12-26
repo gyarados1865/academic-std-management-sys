@@ -109,6 +109,12 @@ describe("lists", () => {
 
   it("treat wildcard characters as text", async () => {
     expect((await api("get", "/students?search=%25", cookie)).body.pagination.total).toBe(0);
+    const body = { name: "Fifty_50% Off", registrationNumber: "W_1", gender: "OTHER", departmentId: data.department.id };
+    const { body: created } = await api("post", "/students", cookie, body);
+    for (const search of ["_50%25", "W_1"]) {
+      expect((await api("get", `/students?search=${search}`, cookie)).body.data.map(({ id }) => id)).toEqual([created.data.id]);
+    }
+    await api("delete", `/students/${created.data.id}`, cookie).expect(200);
   });
 
   it("reject bad paging and unknown sort fields", async () => {

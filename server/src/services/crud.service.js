@@ -2,7 +2,7 @@ import { notFound } from "../lib/errors.js";
 import prisma from "../lib/prisma.js";
 
 /** In a search, % and _ are ordinary characters. */
-export const literal = (text) => text.replace(/[\\%_]/g, "\\/** nest(");
+export const literal = (text) => text.replace(/[\\%_]/g, "\\$&");
 
 /** nest("course.name", x) → { course: { name: x } } */
 const nest = (path, value) => path.split(".").reduceRight((inner, key) => ({ [key]: inner }), value);

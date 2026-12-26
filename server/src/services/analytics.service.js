@@ -58,6 +58,7 @@ export const getAnalytics = async (user, filters) => {
     grades,
     marksBySubject,
     [counts],
+    classes,
   ] = await Promise.all([
     prisma.$queryRaw`SELECT count(*)::int AS total, ${attended} AS attended,
       count(*) FILTER (WHERE a."status" = 'LATE')::int AS late ${current}`,
@@ -66,7 +67,7 @@ export const getAnalytics = async (user, filters) => {
       count(*)::int AS total, ${attended} AS attended ${current} GROUP BY 1 ORDER BY 1`,
     prisma.$queryRaw`SELECT j."id", j."code", j."name", count(*)::int AS total, ${attended} AS attended
       ${current} GROUP BY j."id" ORDER BY ${attended} * 1.0 / count(*), j."code" LIMIT 50`,
-    prisma.$queryRaw`SELECT s."id", s."name", s."registrationNumber", count(*)::int AS total,
+    prisma.$queryRaw`SELECT s."id", s."name", s."registrationNumber", s."photoId", count(*)::int AS total,
       ${attended} AS attended,
       (array_agg(a."status"::text ORDER BY a."date" DESC, a."id"))[1:12] AS recent
       ${current} GROUP BY s."id" ${belowMinimum}
@@ -87,6 +88,12 @@ export const getAnalytics = async (user, filters) => {
         WHERE "ownerId" = ${ownerId} AND "status" = 'ENROLLED') AS classes,
       (SELECT count(DISTINCT "subjectId")::int FROM "Attendance"
         WHERE "ownerId" = ${ownerId} AND "date" = ${today}::date) AS "markedToday"`,
+    prisma.$queryRaw`SELECT j."id", j."code", j."name", count(DISTINCT e."studentId")::int AS students,
+      count(DISTINCT a."studentId")::int AS marked
+      FROM "Subject" j
+      JOIN "Enrollment" e ON e."subjectId" = j."id" AND e."status" = 'ENROLLED'
+      LEFT JOIN "Attendance" a ON a."subjectId" = j."id" AND a."studentId" = e."studentId" AND a."date" = ${today}::date
+      WHERE j."ownerId" = ${ownerId} GROUP BY j."id" ORDER BY j."code" LIMIT 50`,
   ]);
 
   const gradeCounts = new Map(grades.map(({ grade, count }) => [grade, count]));
@@ -97,9 +104,12 @@ export const getAnalytics = async (user, filters) => {
     minimumAttendance,
     bucket,
     counts,
+    /** Every class, and how much of its register is filled in today. */
+    classes,
     attendance: {
       total: totals.total,
       late: totals.late,
+      absent: totals.total - totals.attended,
       rate: percent(totals.attended, totals.total),
       previousRate: percent(before.attended, before.total),
       trend: trend.map(withRate),

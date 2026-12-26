@@ -215,6 +215,8 @@ model Student {
   address            String?
   dateOfBirth        DateTime? @db.Date
   profileImage       String?
+  /// Changes with every upload. Empty when there is no photo.
+  photoId            String?
   isActive           Boolean   @default(true)
   departmentId       String
   createdAt          DateTime  @default(now())
@@ -224,10 +226,21 @@ model Student {
   enrollments Enrollment[]
   attendances Attendance[]
   results     Result[]
+  photo       StudentPhoto?
 
   @@unique([ownerId, id])
   @@unique([ownerId, registrationNumber])
   @@index([ownerId, departmentId])
+}
+
+/// Kept apart from Student, so lists of students never load the images.
+model StudentPhoto {
+  studentId String  @id
+  ownerId   String
+  student   Student @relation(fields: [ownerId, studentId], references: [ownerId, id], onDelete: Cascade)
+  data      Bytes
+
+  @@unique([ownerId, studentId])
 }
 
 model Course {

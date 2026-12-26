@@ -228,6 +228,15 @@ const workspacePaths = {
   "/api/enrollments/bulk": {
     post: operation("Enrollments", "Enroll several students", { body: workspace.enroll }),
   },
+  "/api/students/{id}/photo": {
+    get: operation("Students", "A student's photo, as a JPEG", { id: true, fails: [401, 404] }),
+    put: operation("Students", "Add or replace a photo", {
+      id: true,
+      body: workspace.photo,
+      fails: [400, 401, 404],
+    }),
+    delete: operation("Students", "Remove a photo", { id: true, fails: [401, 404] }),
+  },
   "/api/analytics": {
     get: operation("Workspace", "Attendance and results, summarised", { query: workspace.analytics }),
   },
