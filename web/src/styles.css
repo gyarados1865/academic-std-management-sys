@@ -215,6 +215,12 @@
   }
 }
 
+@keyframes settle {
+  from {
+    transform: scale(1.07);
+  }
+}
+
 /* A mark being made with a pen. */
 .ink-drawn path,
 .pen {
@@ -226,6 +232,13 @@
 .rise {
   animation: rise 360ms var(--ease-out) both;
   animation-delay: var(--delay, 0ms);
+}
+/* A photograph easing back into its frame. */
+.settle {
+  animation: settle 1100ms var(--ease-out) backwards;
+}
+:root[data-theme="dark"] .photo {
+  filter: brightness(0.86);
 }
 .chart-line {
   stroke-dasharray: 1;
@@ -244,7 +257,7 @@
 }
 
 /* What waits below the fold appears when it is scrolled to. */
-.reveal:not(.seen) :is(.rise, .bar-grow, .column-grow, .pen, .chart-line, .ink-drawn path) {
+.reveal:not(.seen) :is(.rise, .settle, .bar-grow, .column-grow, .pen, .chart-line, .ink-drawn path) {
   animation-play-state: paused;
 }
 

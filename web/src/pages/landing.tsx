@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import type { DrawingName } from "@shared/drawings";
-import { gradeFor, gradeLabel } from "@shared/format";
-import type { Marks } from "@shared/marks";
+import { gradeFor, gradeLabel, statusLabel } from "@shared/format";
+import { type Marks, STATUSES, attendanceRate } from "@shared/marks";
 import type { AttendanceStatus, RegisterStudent } from "@shared/types";
 import { PersonLine } from "../components/avatar";
 import { Drawing } from "../components/drawing";
@@ -11,10 +11,12 @@ import { Brand, Logo } from "../components/logo";
 import { Mark, Strip } from "../components/marks";
 import { Meter } from "../components/meter";
 import { Reveal } from "../components/motion";
+import { Photo } from "../components/photo";
 import { MarkKey, RegisterGrid } from "../components/register";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
+import type { PhotoName } from "../photos";
 
 const letters: Record<string, AttendanceStatus> = { P: "PRESENT", A: "ABSENT", L: "LATE" };
 const recent = (text: string) => [...text].map((letter) => letters[letter]!);
@@ -62,6 +64,61 @@ const Register = () => {
         <MarkKey />
       </figcaption>
       <RegisterGrid days={days} date={today} students={students} marks={marks} minimum={75} drawIn onMark={(id, status) => setMarks((all) => ({ ...all, [id]: status }))} />
+    </figure>
+  );
+};
+
+/** Where each student sits in the photograph, in percent, and the mark they start with. */
+const seats: [left: number, top: number, status: AttendanceStatus][] = [
+  [24.6, 75, "PRESENT"],
+  [37.2, 64, "PRESENT"],
+  [50, 46.5, "PRESENT"],
+  [53.5, 81, "LATE"],
+  [70.5, 66, "PRESENT"],
+  [71, 38.5, "ABSENT"],
+  [90.5, 63, "PRESENT"],
+];
+
+/** A photograph of a class, with a mark on every student. Pressing one changes it. */
+const ClassPhoto = () => {
+  const [marks, setMarks] = useState(() => seats.map(([, , status]) => status));
+  const [touched, setTouched] = useState(false);
+  const count = (status: AttendanceStatus) => marks.filter((mark) => mark === status).length;
+  const next = (index: number) => {
+    setTouched(true);
+    setMarks(marks.map((mark, seat) => (seat === index ? STATUSES[(STATUSES.indexOf(mark) + 1) % STATUSES.length]! : mark)));
+  };
+  return (
+    <figure>
+      <Photo
+        first
+        name="class"
+        alt="A teacher talking to seven students in a lecture hall"
+        sizes="(min-width: 1024px) 660px, 100vw"
+        className="aspect-3/2 rounded-3xl shadow-float"
+      >
+        {seats.map(([left, top], index) => {
+          const status = marks[index]!;
+          return (
+            <button
+              key={index}
+              type="button"
+              aria-label={`Student ${index + 1}: ${statusLabel[status]}. Press to change`}
+              onClick={() => next(index)}
+              className="rise absolute grid size-10 -translate-1/2 place-items-center rounded-full bg-card/95 shadow-float transition-[scale] duration-150 hover:scale-110 active:scale-95 after:absolute after:-inset-1 max-sm:size-8"
+              style={{ left: `${left}%`, top: `${top}%`, "--delay": `${touched ? 0 : 500 + index * 110}ms` } as CSSProperties}
+            >
+              <Mark key={status} status={status} drawn delay={touched ? 0 : 620 + index * 110} size={22} />
+            </button>
+          );
+        })}
+      </Photo>
+      <figcaption className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 text-sm">
+        <span className="mr-auto text-text-2">Press a student to change their mark</span>
+        <span className="tnum" aria-live="polite">
+          {count("PRESENT")} present, {count("LATE")} late, {count("ABSENT")} absent: <span className="font-medium">{attendanceRate(marks.map((status) => ({ status })))}%</span>
+        </span>
+      </figcaption>
     </figure>
   );
 };
@@ -193,18 +250,40 @@ const Access = () => (
   </table>
 );
 
-/** Drawings have room around them. This lines their left edge up with the words below. */
-const edges: Partial<Record<DrawingName, string>> = { calendar: "-ml-9", marksheet: "-ml-12", school: "-ml-8" };
+type Picture = { name: PhotoName; alt: string; position?: string };
 
-/** Words and a drawing on one side, something to try on the other. */
-const Feature = ({ title, text, drawing, flipped, children }: { title: string; text: string; drawing: DrawingName; flipped?: boolean; children: ReactNode }) => (
+/** Words and a picture on one side, something to try on the other. */
+const Feature = ({
+  title,
+  text,
+  drawing,
+  photo,
+  flipped,
+  children,
+}: {
+  title: string;
+  text: string;
+  drawing: DrawingName;
+  photo?: Picture;
+  flipped?: boolean;
+  children: ReactNode;
+}) => (
   <Reveal>
     <section
       className={`mx-auto grid max-w-[1200px] gap-x-20 gap-y-10 px-6 py-16 max-md:px-4 max-md:py-10 lg:items-center ${flipped ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}`}
     >
       <div className={`rise ${flipped ? "lg:order-last" : ""}`}>
-        <Drawing name={drawing} className={`mb-8 w-52 ${edges[drawing]}`} />
-        <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] max-md:text-[28px] max-md:leading-[34px]">{title}</h2>
+        {photo ? (
+          <div className="relative mb-12">
+            <Photo {...photo} sizes="(min-width: 1024px) 480px, 100vw" className="aspect-3/2 rounded-[20px]" />
+            <span className="absolute -right-3 -bottom-7 rounded-2xl bg-card p-2 shadow-float ring-1 ring-line max-md:right-3">
+              <Drawing name={drawing} className="w-28 max-md:w-24" />
+            </span>
+          </div>
+        ) : (
+          <Drawing name={drawing} className="mb-8 -ml-8 w-52" />
+        )}
+        <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">{title}</h2>
         <p className="mt-3 max-w-[46ch] text-base leading-6 text-text-2">{text}</p>
       </div>
       <Card className="rise p-6! max-sm:p-4!">{children}</Card>
@@ -248,9 +327,9 @@ export const Landing = () => {
 
       <main>
         <section className="mx-auto max-w-[1200px] px-6 pt-10 max-md:px-4 max-md:pt-6">
-          <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div className="grid items-center gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="rise">
-              <h1 className="max-w-[17ch] text-[56px] leading-[60px] font-medium tracking-[-0.025em] text-balance max-md:text-[36px] max-md:leading-[42px]">
+              <h1 className="max-w-[17ch] text-[50px] leading-[54px] font-medium tracking-[-0.025em] text-balance max-xl:text-[42px] max-xl:leading-[48px] max-md:text-[36px] max-md:leading-[42px]">
                 Attendance and results, kept like a good register
               </h1>
               <p className="mt-5 max-w-[52ch] text-lg leading-7 text-text-2 max-md:text-base max-md:leading-6">
@@ -265,7 +344,7 @@ export const Landing = () => {
                 )}
               </div>
             </div>
-            <Drawing name="graduate" className="mx-auto w-full max-w-105 max-lg:max-w-64 max-lg:justify-self-start" delay={400} />
+            <ClassPhoto />
           </div>
           <Reveal className="mt-12 max-md:mt-10">
             <Register />
@@ -275,6 +354,7 @@ export const Landing = () => {
         <div className="mt-20 rounded-t-[32px] bg-page py-12 max-md:mt-12">
           <Feature
             drawing="calendar"
+            photo={{ name: "classroom", alt: "An empty classroom with a green board" }}
             title="Notice absences early"
             text="Set your own minimum attendance. Anyone who drops below it is listed with their last twelve classes, so a bad week looks different from a bad term. Move the slider to try it."
           >
@@ -283,6 +363,7 @@ export const Landing = () => {
           <Feature
             flipped
             drawing="marksheet"
+            photo={{ name: "marking", alt: "A hand writing in a notebook with a red pen" }}
             title="Grades work themselves out"
             text="Type the marks for a class and the grades appear beside them. Change a mark here to see it."
           >
@@ -297,10 +378,11 @@ export const Landing = () => {
           </Feature>
 
           <Reveal>
-            <section className="mx-auto grid max-w-[1200px] justify-items-start gap-x-20 gap-y-8 px-6 py-16 max-md:px-4 max-md:py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center">
-              <Logo className="rise w-56 max-md:w-40" />
+            <section className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-6 py-16 max-md:px-4 max-md:py-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center">
+              <Photo name="graduation" alt="Seven graduates throwing their caps at sunset" sizes="(min-width: 1024px) 640px, 100vw" className="rise aspect-3/2 rounded-3xl" />
               <div className="rise">
-                <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] max-md:text-[28px] max-md:leading-[34px]">Look around with an example term</h2>
+                <Logo className="mb-8 w-40 max-md:w-32" />
+                <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">Look around with an example term</h2>
                 <p className="mt-3 mb-7 max-w-[46ch] text-base leading-6 text-text-2">
                   One press fills a new workspace with sample students, registers and results. Clear it when you're ready to add your own.
                 </p>

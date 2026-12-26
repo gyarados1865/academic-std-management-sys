@@ -4,11 +4,13 @@ import { Link, Navigate, useLocation } from "react-router";
 import type { DrawingName } from "@shared/drawings";
 import { Drawing } from "../components/drawing";
 import { Brand } from "../components/logo";
+import { Photo } from "../components/photo";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Button, Input, Notice, useTitle } from "../components/ui";
 import { queryClient } from "../lib/api";
 import { AuthFailure, authClient, must, useSession } from "../lib/auth";
 import { useSubmit } from "../lib/hooks";
+import type { PhotoName } from "../photos";
 
 const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
 
@@ -16,8 +18,22 @@ const linkClass = "rounded text-accent-text underline decoration-accent-text/35 
 // the form: someone returning from their inbox with a code shouldn't find it gone.
 let sessionChecked = false;
 
-/** A form on one side, a drawing on the other. */
-const AuthLayout = ({ title, note, drawing, children, footer }: { title: string; note?: ReactNode; drawing: DrawingName; children: ReactNode; footer?: ReactNode }) => {
+/** A form on one side, a photograph or a drawing on the other. */
+const AuthLayout = ({
+  title,
+  note,
+  drawing,
+  photo,
+  children,
+  footer,
+}: {
+  title: string;
+  note?: ReactNode;
+  drawing: DrawingName;
+  photo?: PhotoName;
+  children: ReactNode;
+  footer?: ReactNode;
+}) => {
   const { data: session, isPending } = useSession();
   const { state } = useLocation();
   useTitle(title);
@@ -42,8 +58,12 @@ const AuthLayout = ({ title, note, drawing, children, footer }: { title: string;
           {footer && <p className="mt-8 text-sm text-text-2">{footer}</p>}
         </div>
       </main>
-      <aside aria-hidden className="grid place-items-center p-12 max-lg:hidden">
-        <Drawing key={drawing} name={drawing} className="rise w-full max-w-120" delay={350} />
+      <aside aria-hidden className={`grid max-lg:hidden ${photo ? "pl-3" : "place-items-center p-12"}`}>
+        {photo ? (
+          <Photo first name={photo} alt="" sizes="50vw" position={photo === "group" ? "46% 50%" : undefined} className="rise h-full rounded-[20px]" />
+        ) : (
+          <Drawing key={drawing} name={drawing} className="rise w-full max-w-120" delay={350} />
+        )}
       </aside>
     </div>
   );
@@ -148,6 +168,7 @@ export const SignUp = () => {
   return (
     <AuthLayout
       title="Create your account"
+      photo="group"
       drawing="graduate"
       note="You get a private workspace for your own classes, ready as soon as you confirm your email address."
       footer={
@@ -236,6 +257,7 @@ export const SignIn = () => {
   return (
     <AuthLayout
       title="Sign in"
+      photo="campus"
       drawing="register"
       note={withPassword ? undefined : "We'll email you a code, so you don't need your password."}
       footer={

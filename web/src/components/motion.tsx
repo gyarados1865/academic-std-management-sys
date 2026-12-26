@@ -91,6 +91,23 @@ export const Reveal = ({ className = "", children }: { className?: string; child
   );
 };
 
+/** Tells the stylesheet where the pointer is, from -1 to 1 each way, so what's inside can lean towards it. */
+export const useLean = (ref: RefObject<HTMLElement | SVGElement | null>) => {
+  useEffect(() => {
+    if (wantsCalm()) return;
+    const lean = ({ clientX, clientY }: PointerEvent) => {
+      const { current: element } = ref;
+      if (!element) return;
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const limit = (value: number) => Math.max(-1, Math.min(1, value)).toFixed(3);
+      element.style.setProperty("--px", limit((clientX - left - width / 2) / (innerWidth / 2)));
+      element.style.setProperty("--py", limit((clientY - top - height / 2) / (innerHeight / 2)));
+    };
+    window.addEventListener("pointermove", lean, { passive: true });
+    return () => window.removeEventListener("pointermove", lean);
+  }, [ref]);
+};
+
 export const useSeen = (ref: RefObject<HTMLElement | null>) => {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
