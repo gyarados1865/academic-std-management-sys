@@ -4,6 +4,8 @@ Attendance registers, marksheets and student records for people who teach. There
 
 Anyone can sign up and start right away. Each account gets its own private workspace, so one teacher never sees another's students.
 
+**[Open the site](https://academic-std-management-sys.vercel.app)** or read the [API documentation](https://academic-std-management-sys.vercel.app/api/docs/).
+
 ![The attendance register, with a column for each class and today's marks highlighted](docs/attendance.jpg)
 
 <p>
@@ -82,7 +84,7 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:5000
    npx vercel deploy --prod
    ```
 
-`vercel.json` sets the region. Keep it the same as the database's.
+`vercel.json` sets the region. Keep it the same as the database's. `.vercelignore` keeps `.env` files out of the upload.
 
 **Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, then run `npm run db:import` in `server/`. It copies the old records into a workspace for the first address in `ADMIN_EMAILS` and leaves the old database as it was. That account has no password yet, so sign in with an emailed code.
 
@@ -99,7 +101,7 @@ The first makes an APK you can install on any Android phone. The second sends ne
 
 ## API
 
-Interactive documentation is at `/api/docs`, for example http://localhost:5000/api/docs. Every record type works the same way:
+Interactive documentation is at [`/api/docs`](https://academic-std-management-sys.vercel.app/api/docs/). Every record type works the same way:
 
 | Request | Does |
 |---|---|
