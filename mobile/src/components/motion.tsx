@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type StyleProp, View, type ViewStyle } from "react-native";
+import { type LayoutChangeEvent, type StyleProp, View, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
 import { useColors } from "@/lib/theme";
@@ -7,6 +7,25 @@ import { useColors } from "@/lib/theme";
 export const easeOut = Easing.bezier(0.22, 1, 0.36, 1);
 /** One way of moving for the whole app. It does nothing on phones set to reduce motion. */
 export const glide = (duration = 240) => ({ duration, easing: easeOut, reduceMotion: ReduceMotion.System });
+
+/** Where each choice lies, and a style that slides from the last chosen one to the next. */
+export const useGlide = <T extends string>(value: T) => {
+  const [spots, setSpots] = useState<Partial<Record<T, { x: number; width: number }>>>({});
+  const spot = spots[value];
+  const x = useSharedValue(0);
+  const width = useSharedValue(0);
+  const [placed, setPlaced] = useState(false);
+  useEffect(() => {
+    if (!spot) return;
+    x.value = placed ? withTiming(spot.x, glide()) : spot.x;
+    width.value = placed ? withTiming(spot.width, glide()) : spot.width;
+    if (!placed) setPlaced(true);
+  }, [spot, placed, x, width]);
+  const highlight = useAnimatedStyle(() => ({ width: width.value, transform: [{ translateX: x.value }] }));
+  const measure = (key: T) => ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    setSpots((all) => (all[key]?.x === layout.x && all[key].width === layout.width ? all : { ...all, [key]: { x: layout.x, width: layout.width } }));
+  return { highlight, measure };
+};
 
 const WAY = 700;
 

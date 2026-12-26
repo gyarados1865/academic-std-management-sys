@@ -76,7 +76,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
               Photo (optional)
             </Text>
             <Text size="sm" tone="muted">
-              Only you can see it
+              Only you and the student can see it
             </Text>
           </View>
         </View>
@@ -138,11 +138,11 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
         extraData={chosen}
         keyExtractor={({ id }) => id}
         keyboardShouldPersistTaps="handled"
-        style={{ height: 320, flexShrink: 1, marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 10 }}
+        style={{ height: 320, flexShrink: 1, marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 18 }}
         onEndReached={() => students.hasNextPage && !students.isFetchingNextPage && void students.fetchNextPage()}
         ListHeaderComponent={
           rows.length > 0 ? (
-            <View style={{ paddingHorizontal: 12, backgroundColor: colors.raised, borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
+            <View style={{ paddingHorizontal: 14, backgroundColor: colors.raised, borderTopLeftRadius: 17, borderTopRightRadius: 17 }}>
               <Checkbox label={`All ${rows.length} shown`} checked={allChosen} onChange={() => setChosen(allChosen ? chosen.filter((id) => !rows.some((row) => row.id === id)) : [...new Set([...chosen, ...rows.map(({ id }) => id)])])} />
             </View>
           ) : undefined
@@ -157,7 +157,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
           )
         }
         renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line }}>
+          <View style={{ paddingHorizontal: 14, paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line }}>
             <Checkbox label={item.name} note={item.registrationNumber} picture={<Avatar person={item as Row & { name: string }} size={30} />} checked={chosen.includes(item.id)} onChange={(checked) => setChosen(checked ? [...chosen, item.id] : chosen.filter((id) => id !== item.id))} />
           </View>
         )}

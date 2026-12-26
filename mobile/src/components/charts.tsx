@@ -4,9 +4,10 @@ import type { Point } from "@shared/trend";
 import { type ReactNode, useEffect, useState } from "react";
 import { type GestureResponderEvent, Pressable, View } from "react-native";
 import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { useColors } from "@/lib/theme";
+import { Glow, hotFill } from "./glow";
 import { GrowAcross, GrowUp, Meter, glide } from "./motion";
 import { Text, fonts } from "./text";
 import { Card, Segmented } from "./ui";
@@ -21,7 +22,7 @@ export const ChartCard = ({ title, note, columns, rows, empty, children }: { tit
     <Card>
       <View style={{ minHeight: 38, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 }}>
         <View style={{ flex: 1 }}>
-          <Text medium accessibilityRole="header">
+          <Text medium accessibilityRole="header" style={{ fontSize: 16 }}>
             {title}
           </Text>
           {note && (
@@ -44,7 +45,7 @@ export const ChartCard = ({ title, note, columns, rows, empty, children }: { tit
             {row.map((cell, column) => {
               const numeric = columns[column]?.numeric;
               return (
-                <Text key={column} size="sm" tone={index ? "text" : "muted"} mono={numeric && index > 0} style={numeric ? { width: 84, textAlign: "right" } : { flex: 1 }}>
+                <Text key={column} size="sm" tone={index ? "text" : "muted"} tnum={numeric && index > 0} style={numeric ? { width: 84, textAlign: "right" } : { flex: 1 }}>
                   {cell}
                 </Text>
               );
@@ -66,7 +67,7 @@ const DrawnLine = ({ d, length, color }: { d: string; length: number; color: str
     left.value = withDelay(120, withTiming(0, glide(900)));
   }, [left, length]);
   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: left.value }));
-  return <AnimatedPath d={d} stroke={color} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={[length, length]} animatedProps={animatedProps} />;
+  return <AnimatedPath d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={[length, length]} animatedProps={animatedProps} />;
 };
 
 const HEIGHT = 240;
@@ -93,7 +94,7 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
     const position = last === 0 ? 0 : Math.round(((nativeEvent.locationX - PAD.left) / inner) * last);
     setActive(Math.min(last, Math.max(0, position)));
   };
-  const axis = { fill: colors.muted, fontSize: 11, fontFamily: fonts.mono };
+  const axis = { fill: colors.muted, fontSize: 11, fontFamily: fonts.sans };
 
   return (
     <View
@@ -147,7 +148,7 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
       {shown && active !== null && (
         <View
           pointerEvents="none"
-          style={[{ position: "absolute", top: 0, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 10, paddingVertical: 7 }, x(active) > width / 2 ? { right: width - x(active) + 12 } : { left: x(active) + 12 }]}
+          style={[{ position: "absolute", top: 0, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 10 }, x(active) > width / 2 ? { right: width - x(active) + 12 } : { left: x(active) + 12 }]}
         >
           <Text size="xs" tone="muted">
             {shown.title}
@@ -192,13 +193,13 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
     <View style={{ flexDirection: "row", gap: 8 }}>
       <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ width: 34, height: COLUMNS, marginTop: FLAG_ROOM }}>
         {[100, 50, 0].map((tick) => (
-          <Text key={tick} size="xs" mono tone="muted" allowFontScaling={false} style={{ position: "absolute", right: 0, top: ((100 - tick) / 100) * COLUMNS - 8 }}>
+          <Text key={tick} size="xs" tnum tone="muted" allowFontScaling={false} style={{ position: "absolute", right: 0, top: ((100 - tick) / 100) * COLUMNS - 8 }}>
             {tick}%
           </Text>
         ))}
       </View>
       <View style={{ flex: 1, paddingTop: FLAG_ROOM }} onLayout={({ nativeEvent }) => setWidth(Math.round(nativeEvent.layout.width))}>
-        <View accessibilityRole="radiogroup" accessibilityLabel={name} style={{ height: COLUMNS, flexDirection: "row", borderBottomWidth: 1, borderColor: colors.line }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={name} style={{ height: COLUMNS, flexDirection: "row" }}>
           {points.map(({ title, value, detail }, index) => (
             <Pressable
               key={title}
@@ -208,7 +209,9 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
               onPress={() => onSelect(index)}
               style={{ flex: 1, height: "100%", alignItems: "center", justifyContent: "flex-end" }}
             >
-              <GrowUp value={value} delay={index * 35} style={{ width: "74%", maxWidth: 36, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: index === selected ? colors.accent : colors.bar }} />
+              <GrowUp value={value} delay={index * 35} style={{ width: "80%", maxWidth: 48, borderRadius: 8, overflow: "hidden", backgroundColor: colors.raised }}>
+                {index === selected && <Glow stops={hotFill} />}
+              </GrowUp>
             </Pressable>
           ))}
           {width > 0 && (
@@ -219,11 +222,9 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
         </View>
         {width > 0 && (
           <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[{ position: "absolute", top: 0, left: 0, width: 64, alignItems: "center" }, flag]}>
-            <View style={{ borderRadius: 6, backgroundColor: colors.text, paddingHorizontal: 7, paddingVertical: 2 }}>
-              <Text size="xs" mono allowFontScaling={false} style={{ color: colors.page }}>
-                {chosen.value}%
-              </Text>
-            </View>
+            <Text medium size="sm" tnum allowFontScaling={false} style={{ lineHeight: 24 }}>
+              {chosen.value}%
+            </Text>
           </Animated.View>
         )}
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: "row", paddingTop: 8 }}>
@@ -231,7 +232,7 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
             <View key={title} style={{ flex: 1, height: 16, alignItems: "center" }}>
               {(last - index) % every === 0 && (
                 <View style={{ position: "absolute", width: 60 }}>
-                  <Text size="xs" mono tone={index === selected ? "text" : "muted"} allowFontScaling={false} numberOfLines={1} style={{ textAlign: "center" }}>
+                  <Text size="xs" tnum tone={index === selected ? "text" : "muted"} allowFontScaling={false} numberOfLines={1} style={{ textAlign: "center" }}>
                     {label}
                   </Text>
                 </View>
@@ -244,34 +245,55 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
   );
 };
 
-/** What a whole is made of: one bar in parts, with every part named below it. */
-export const Shares = ({ parts, name }: { parts: { label: string; value: number; tone: "present" | "late" | "absent" }[]; name: string }) => {
+const TICK = 7;
+const RULER = 30;
+
+/** The ruler above a share: a tall first mark, then a tick every seven pixels. The part that is reached is dark. */
+const Ruler = ({ share, color }: { share: number; color: string }) => {
+  const [width, setWidth] = useState(0);
+  const ticks = Math.floor((width + TICK - 2) / TICK);
+  return (
+    <View onLayout={({ nativeEvent }) => setWidth(Math.round(nativeEvent.layout.width))} style={{ height: RULER, marginTop: 8 }}>
+      {width > 0 && (
+        <Svg width={width} height={RULER} pointerEvents="none">
+          {Array.from({ length: ticks }, (_, index) => (
+            <Rect key={index} x={index * TICK} y={index ? RULER * 0.48 : 0} width={2} height={index ? RULER * 0.52 : RULER} fill={color} opacity={index * TICK < (share / 100) * width ? 1 : 0.3} />
+          ))}
+        </Svg>
+      )}
+    </View>
+  );
+};
+
+/** What a whole is made of: every part with its number, a ruler, and its share. */
+export const Shares = ({ parts, name }: { parts: { label: string; value: number; tone: "accent" | "present" | "late" | "absent" }[]; name: string }) => {
   const colors = useColors();
   const total = parts.reduce((sum, { value }) => sum + value, 0);
   const share = (value: number) => (total ? Math.round((value / total) * 1000) / 10 : 0);
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`${name}: ${parts.map(({ label, value }) => `${label} ${share(value)}%`).join(", ")}`} style={{ gap: 14 }}>
-      <View style={{ height: 32, borderRadius: 8, overflow: "hidden", backgroundColor: colors.raised }}>
-        <GrowAcross value={100} style={{ height: 32, flexDirection: "row", gap: 2, overflow: "hidden", backgroundColor: colors.card }}>
-          {parts.map(({ label, value, tone }) => value > 0 && <View key={label} style={{ flexGrow: value, minWidth: 4, backgroundColor: colors[tone] }} />)}
-        </GrowAcross>
-      </View>
-      <View style={{ gap: 8 }}>
-        {parts.map(({ label, value, tone }) => (
-          <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors[tone] }} />
-            <Text size="sm" style={{ flex: 1 }}>
-              {label}
-            </Text>
-            <Text size="sm" mono tone="muted">
-              {number(value)}
-            </Text>
-            <Text size="sm" mono style={{ width: 56, textAlign: "right" }}>
-              {share(value)}%
-            </Text>
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${name}: ${parts.map(({ label, value }) => `${label} ${number(value)}, ${share(value)}%`).join(", ")}`}
+      style={{ flexDirection: "row", gap: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 14 }}
+    >
+      {parts.map(({ label, value, tone }, index) => (
+        <View key={label} style={{ flex: 1 }}>
+          <Text size="sm" tone="muted" numberOfLines={1}>
+            {label}
+          </Text>
+          <Text medium tnum style={{ fontSize: 18, lineHeight: 28 }}>
+            {number(value)}
+          </Text>
+          <Ruler share={Math.max(value ? 3 : 0, share(value))} color={colors[tone]} />
+          <View style={{ height: 8, marginTop: 5, borderRadius: 4, overflow: "hidden", backgroundColor: colors.raised }}>
+            <GrowAcross value={Math.max(value ? 6 : 0, share(value))} delay={index * 90} style={{ height: 8, borderRadius: 4, backgroundColor: colors[tone] }} />
           </View>
-        ))}
-      </View>
+          <Text size="sm" tnum tone="text2" style={{ marginTop: 6 }}>
+            {share(value)}%
+          </Text>
+        </View>
+      ))}
     </View>
   );
 };
@@ -285,14 +307,14 @@ export const ColumnChart = ({ bars, name }: { bars: { label: string; value: numb
       {bars.map(({ label, value }, index) => (
         <View key={label} style={{ flex: 1, alignItems: "center" }}>
           <View style={{ flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end", paddingTop: 24 }}>
-            <GrowUp value={value ? Math.max(2, (value / highest) * 100) : 0} delay={index * 35} style={{ width: "74%", maxWidth: 32, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: colors.accent }}>
-              <Text size="xs" mono allowFontScaling={false} tone={value ? "text" : "muted"} style={{ position: "absolute", top: -20, left: -10, right: -10, textAlign: "center" }}>
+            <GrowUp value={value ? Math.max(2, (value / highest) * 100) : 0} delay={index * 35} style={{ width: "80%", maxWidth: 40, borderRadius: 8, backgroundColor: colors.accent }}>
+              <Text size="xs" tnum allowFontScaling={false} tone={value ? "text" : "muted"} style={{ position: "absolute", top: -20, left: -10, right: -10, textAlign: "center" }}>
                 {value}
               </Text>
             </GrowUp>
           </View>
-          <View style={{ alignSelf: "stretch", borderTopWidth: 1, borderColor: colors.line, paddingTop: 6 }}>
-            <Text size="xs" mono tone="muted" style={{ textAlign: "center" }}>
+          <View style={{ alignSelf: "stretch", paddingTop: 6 }}>
+            <Text size="xs" tnum tone="muted" style={{ textAlign: "center" }}>
               {label}
             </Text>
           </View>
@@ -312,13 +334,13 @@ export const BarList = ({ items, minimum }: { items: { id: string; code: string;
         return (
           <View key={id} accessible accessibilityLabel={`${detail}${short ? ". Below minimum" : ""}`}>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
-              <Text size="xs" mono tone="muted">
+              <Text size="xs" tnum tone="muted">
                 {code}
               </Text>
               <Text size="sm" numberOfLines={1} style={{ flex: 1 }}>
                 {name}
               </Text>
-              <Text size="sm" mono tone={short ? "danger" : "text"}>
+              <Text size="sm" tnum tone={short ? "danger" : "text"}>
                 {value}%
               </Text>
             </View>

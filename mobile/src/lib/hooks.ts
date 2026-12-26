@@ -1,4 +1,4 @@
-import type { Analytics, Options, Page, Row } from "@shared/types";
+import type { AdminOverview, Analytics, JoinRequest, Options, Page, Row, StudentHome } from "@shared/types";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -50,6 +50,17 @@ export const useDebounced = <T>(value: T, milliseconds = 300) => {
 
 export const useOptions = () =>
   useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
+
+/** Everything a student can see, in one answer. */
+export const useStudentHome = () =>
+  useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data) });
+
+/** Students asking to join one of the teacher's classes. */
+export const useRequests = () =>
+  useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/requests").then(({ data }) => data) });
+
+export const useAdminOverview = () =>
+  useQuery({ queryKey: ["admin", "overview"], queryFn: () => api<{ data: AdminOverview }>("/admin/overview").then(({ data }) => data) });
 
 type Query = Record<string, string | number | undefined>;
 

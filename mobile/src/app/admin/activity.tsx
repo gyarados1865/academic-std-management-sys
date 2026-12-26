@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { CardHead, Quiet } from "@/components/board";
 import { ChartCard, LineChart } from "@/components/charts";
 import { Stat, StatGrid } from "@/components/stats";
 import { Text } from "@/components/text";
@@ -24,7 +25,7 @@ export default function Activity() {
 
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching && !query.isPlaceholderData}>
-      <Text size="sm" tone="text2">
+      <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
         How the whole site is being used. Days are in UTC.
       </Text>
       <Segmented label="Period" value={days} onChange={setDays} options={[["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
@@ -53,34 +54,22 @@ export default function Activity() {
             />
           </ChartCard>
           <Card>
-            <Text medium accessibilityRole="header" style={{ marginBottom: 4 }}>
-              What people did
-            </Text>
-            {data.actions.length === 0 && (
-              <Text size="sm" tone="muted" style={{ textAlign: "center", paddingVertical: 24 }}>
-                Nothing in this period
-              </Text>
-            )}
+            <CardHead title="What people did" />
+            {data.actions.length === 0 && <Quiet>Nothing in this period</Quiet>}
             {data.actions.map((action, index) => (
               <View key={`${action.action} ${action.resource}`} style={line(index)}>
                 <Text size="sm" style={{ flex: 1 }}>
                   {activityTotalLabel(action)}
                 </Text>
-                <Text size="sm" mono>
+                <Text size="sm" tnum>
                   {number(action.count)}
                 </Text>
               </View>
             ))}
           </Card>
           <Card>
-            <Text medium accessibilityRole="header" style={{ marginBottom: 4 }}>
-              Latest
-            </Text>
-            {data.recent.length === 0 && (
-              <Text size="sm" tone="muted" style={{ textAlign: "center", paddingVertical: 24 }}>
-                Nothing yet
-              </Text>
-            )}
+            <CardHead title="Latest" />
+            {data.recent.length === 0 && <Quiet>Nothing yet</Quiet>}
             {data.recent.map((event, index) => (
               <View key={event.id} style={line(index)}>
                 <View style={{ flex: 1 }}>

@@ -8,25 +8,36 @@ import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
 import { Drawing } from "./drawing";
 import { Meter, useCount } from "./motion";
-import { Text } from "./text";
+import { Text, fonts } from "./text";
 import { Card, Row } from "./ui";
 
-const Count = ({ value, unit }: { value: number; unit: string }) => `${number(useCount(value, Number.isInteger(value) ? 0 : 1))}${unit}`;
+/** Counts up to a number. What comes after the decimal point stands back a little. */
+export const BigNumber = ({ value, unit = "", size = "stat", color, quiet }: { value: number | null; unit?: string; size?: "stat" | "hero"; color?: string; quiet?: string }) => {
+  const colors = useColors();
+  const shown = useCount(value ?? 0, Number.isInteger(value ?? 0) ? 0 : 1);
+  const [whole, part = ""] = value === null ? ["–"] : `${number(shown)}${unit}`.split(/(?=[.%])(.*)/s);
+  return (
+    <Text size={size} medium numberOfLines={1} style={[{ color: color ?? colors.text }, size === "hero" && { fontFamily: fonts.sansSemibold }]}>
+      {whole}
+      <Text size={size} medium style={[{ color: quiet ?? colors.muted }, size === "hero" && { fontFamily: fonts.sansSemibold }]}>
+        {part}
+      </Text>
+    </Text>
+  );
+};
 
-/** A number that counts up, what it is, and what it compares to. */
-export const Stat = ({ label, value, unit = "", children }: { label: string; value: number | null; unit?: string; children?: ReactNode }) => (
-  <Card style={{ flexGrow: 1, flexBasis: "45%", padding: 14 }}>
+/** A number, what it is, and what it compares to. */
+export const Stat = ({ label, value, unit, children }: { label: string; value: number | null; unit?: string; children?: ReactNode }) => (
+  <Card style={{ flexGrow: 1, flexBasis: "45%", padding: 16 }}>
     <Text size="sm" tone="text2">
       {label}
     </Text>
-    <Text size="stat" medium style={{ marginTop: 6, fontVariant: ["tabular-nums"] }}>
-      {value === null ? "–" : <Count value={value} unit={unit} />}
+    <View style={{ marginTop: 8 }}>
+      <BigNumber value={value} unit={unit} />
+    </View>
+    <Text size="sm" tone="muted" style={{ marginTop: 2 }}>
+      {children}
     </Text>
-    {children ? (
-      <Text size="sm" tone="muted" style={{ marginTop: 2 }}>
-        {children}
-      </Text>
-    ) : null}
   </Card>
 );
 
@@ -53,13 +64,13 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
   const shown = students.slice(0, limit);
   return (
     <Card flush>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: total ? 1 : 0, borderColor: colors.rule }}>
-        <Text medium accessibilityRole="header" style={{ flex: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingTop: 16, paddingBottom: 8 }}>
+        <Text medium accessibilityRole="header" style={{ flex: 1, fontSize: 16 }}>
           Below {data.minimumAttendance}% attendance
         </Text>
         {total > 0 && (
-          <Text size="sm" mono tone="muted">
-            {number(total)}
+          <Text size="sm" tnum tone="muted">
+            {number(total)} {total === 1 ? "student" : "students"}
           </Text>
         )}
       </View>
@@ -77,17 +88,17 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
           last={index === shown.length - 1 && total <= limit}
           accessibilityLabel={`${student.name}, ${rate}%`}
           onPress={() => router.push(`/students/${student.id}`)}
-          style={{ minHeight: 60 }}
+          style={{ minHeight: 62 }}
         >
-          <Avatar person={student} />
+          <Avatar person={student} size={40} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1}>{student.name}</Text>
-            <Text size="xs" mono tone="muted" numberOfLines={1}>
+            <Text size="xs" tnum tone="muted" numberOfLines={1}>
               {student.registrationNumber}
             </Text>
           </View>
           <Meter value={rate} color={colors.absent} minimum={data.minimumAttendance} delay={index * 40} style={{ width: 56 }} />
-          <Text size="sm" mono style={{ width: 48, textAlign: "right" }}>
+          <Text size="sm" tnum style={{ width: 48, textAlign: "right" }}>
             {rate}%
           </Text>
         </Row>

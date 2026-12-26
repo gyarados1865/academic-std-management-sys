@@ -14,13 +14,13 @@ import { Button, Card, Confirm, Empty, Failed, IconButton, Input, Loading, PageH
 import { api, queryClient } from "../lib/api";
 import { useList, useOptions, useUrlState } from "../lib/hooks";
 
-const cell = ({ value, note, tone, mono }: TableColumn, row: Row, link?: string) => {
+const cell = ({ value, note, tone, tnum }: TableColumn, row: Row, link?: string) => {
   const text = value(row);
   const second = note?.(row);
   const content = tone ? <StatusDot tone={tone(row)}>{text}</StatusDot> : text;
   return (
     <>
-      <span className={`block ${mono ? "tnum whitespace-nowrap" : "break-words"}`}>
+      <span className={`block ${tnum ? "tnum whitespace-nowrap" : "break-words"}`}>
         {link ? (
           <Link to={link} className="rounded underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
             {content}

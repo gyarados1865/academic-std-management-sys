@@ -18,7 +18,7 @@ export const SheetScreen = <T extends { id: string }>({ header, students, render
         keyboardShouldPersistTaps="handled"
         initialNumToRender={16}
         ListHeaderComponent={<View style={{ gap: 12, paddingBottom: 12 }}>{header}</View>}
-        contentContainerStyle={{ padding: 16, paddingTop: 4, width: "100%", maxWidth: 1000, alignSelf: "center" }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 14, width: "100%", maxWidth: 1000, alignSelf: "center" }}
         renderItem={({ item, index }) => {
           const last = index === students.length - 1;
           return (
@@ -28,7 +28,7 @@ export const SheetScreen = <T extends { id: string }>({ header, students, render
           );
         }}
       />
-      <View style={{ gap: 10, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.page, paddingHorizontal: 16, paddingVertical: 10 }}>{footer}</View>
+      <View style={{ gap: 10, backgroundColor: colors.page, paddingHorizontal: 14, paddingVertical: 10 }}>{footer}</View>
     </KeyboardAvoidingView>
   );
 };

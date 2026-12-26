@@ -1,6 +1,7 @@
 import { must } from "@shared/auth";
-import type { DrawingName } from "@shared/drawings";
+import type { Portal } from "@shared/types";
 import { type Href, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,58 +9,78 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { queryClient } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth";
 import { useSubmit } from "@/lib/hooks";
-import { useColors } from "@/lib/theme";
+import { door } from "@/lib/portal";
+import { OnCard, useColors } from "@/lib/theme";
 import { Input } from "./fields";
-import { Drawing } from "./drawing";
+import { Shade } from "./glow";
 import { Brand } from "./logo";
+import { Photo } from "./photo";
+import { portalPhoto } from "./portal";
 import { Text } from "./text";
 import { Button, Notice } from "./ui";
 
 export const TextLink = ({ children, onPress, disabled }: { children: string; onPress: () => unknown; disabled?: boolean }) => (
   <Pressable accessibilityRole="link" disabled={disabled} onPress={() => void onPress()} hitSlop={10}>
-    <Text tone="accentText">{children}</Text>
+    <Text medium tone="accentText">
+      {children}
+    </Text>
   </Pressable>
 );
 
-/** The page behind every sign-in form, with the logo and a drawing above the form. */
-export const AuthScreen = ({ title, note, drawing, children, footer }: { title: string; note?: string; drawing: DrawingName; children: ReactNode; footer?: { text?: string; link: string; onPress?: () => void; to?: Href } }) => {
+type AuthScreenProps = {
+  title: string;
+  note?: string;
+  /** Null for the forms that are the same for everyone. */
+  portal: Portal | null;
+  children: ReactNode;
+  footer?: { text?: string; link?: string; onPress?: () => void; to?: Href };
+};
+
+/** The photograph of a portal, and a form on a card that lies over its lower edge. */
+export const AuthScreen = ({ title, note, portal, children, footer }: AuthScreenProps) => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.page }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
-        <Brand />
-        <View style={{ flex: 1, justifyContent: "center", width: "100%", maxWidth: 400, alignSelf: "center", paddingVertical: 32 }}>
-          <View style={{ marginBottom: 20 }}>
-            <Drawing key={drawing} name={drawing} width={176} />
-          </View>
-          <Text size="xl" medium accessibilityRole="header">
-            {title}
-          </Text>
-          {note && (
-            <Text tone="text2" style={{ marginTop: 6 }}>
-              {note}
-            </Text>
-          )}
-          <View style={{ marginTop: 28, gap: 18 }}>{children}</View>
-          {footer && (
-            <View style={{ marginTop: 28, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {footer.text && <Text tone="text2">{footer.text}</Text>}
-              <TextLink onPress={footer.onPress ?? (() => router.replace(footer.to!))}>{footer.link}</TextLink>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.card }}>
+      <StatusBar style="light" />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+        <Photo name={portal ? portalPhoto[portal] : "library"} style={{ height: insets.top + 216 }}>
+          <Shade height={insets.top + 48} />
+        </Photo>
+        <OnCard value>
+          <View style={{ flex: 1, marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.card, paddingTop: 18, paddingBottom: insets.bottom + 28, paddingHorizontal: 20 }}>
+            <View style={{ width: "100%", maxWidth: 440, alignSelf: "center" }}>
+              <Brand />
+              <Text size="xl" medium accessibilityRole="header" style={{ marginTop: 22 }}>
+                {title}
+              </Text>
+              {note && (
+                <Text tone="text2" style={{ marginTop: 6 }}>
+                  {note}
+                </Text>
+              )}
+              <View style={{ marginTop: 22, gap: 18 }}>{children}</View>
+              {footer && (
+                <View style={{ marginTop: 26, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {footer.text && <Text tone="text2">{footer.text}</Text>}
+                  {footer.link && <TextLink onPress={footer.onPress ?? (() => router.replace(footer.to!))}>{footer.link}</TextLink>}
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          </View>
+        </OnCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 /** Another account may have used this phone, so nothing it loaded is kept. */
-export const useSignedIn = () => {
+export const useSignedIn = (portal: Portal | null = null) => {
   const { refetch } = useSession();
   return async () => {
     queryClient.clear();
+    door.wanted = portal;
     await refetch();
   };
 };
@@ -73,7 +94,7 @@ export const PasswordInput = ({ value, onChange, label = "Password", fresh, hint
 );
 
 export const CodeInput = ({ value, onChange, onSubmit }: { value: string; onChange: (value: string) => void; onSubmit?: () => void }) => (
-  <Input label="Code" value={value} onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 6))} mono keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6 digits" onSubmitEditing={onSubmit} />
+  <Input label="Code" value={value} onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 6))} tnum keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6 digits" onSubmitEditing={onSubmit} />
 );
 
 /** Sending again is held back for half a minute, so nobody uses up their codes by accident. */
@@ -101,15 +122,15 @@ export const ResendCode = ({ send }: { send: () => Promise<unknown> }) => {
   );
 };
 
-export const ConfirmEmail = ({ email, back }: { email: string; back: () => void }) => {
+export const ConfirmEmail = ({ email, portal, back }: { email: string; portal: Portal; back: () => void }) => {
   const [otp, setOtp] = useState("");
-  const signedIn = useSignedIn();
+  const signedIn = useSignedIn(portal);
   const { submit, busy, message } = useSubmit(async () => {
     await must(authClient.emailOtp.verifyEmail({ email, otp }));
     await signedIn();
   });
   return (
-    <AuthScreen drawing="plane" title="Confirm your email address" note={`If ${email} is new here, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a different address", onPress: back }}>
+    <AuthScreen portal={portal} title="Confirm your email address" note={`If ${email} is new here, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a different address", onPress: back }}>
       <CodeInput value={otp} onChange={setOtp} />
       {message ? <Notice>{message}</Notice> : null}
       <Button busy={busy} disabled={otp.length < 6} onPress={() => submit()}>

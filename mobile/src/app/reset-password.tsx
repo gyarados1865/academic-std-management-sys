@@ -26,7 +26,7 @@ export default function ResetPassword() {
 
   return (
     <AuthScreen
-      drawing={sent ? "plane" : "school"}
+      portal={null}
       title={sent ? "Choose a new password" : "Reset your password"}
       note={sent ? `If ${email} has an account, we've sent it a 6-digit code. It works for 10 minutes.` : "Enter your email address and we'll send you a code."}
       footer={{ link: "Back to sign in", to: "/sign-in" }}

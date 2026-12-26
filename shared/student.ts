@@ -34,6 +34,23 @@ export const allowanceLine = (counts: Counts, minimum: number) => {
   return room.spare ? `You can miss ${room.spare === 1 ? "1 more class" : `${room.spare} more classes`} and stay at ${minimum}%` : `Missing the next class takes you below ${minimum}%`;
 };
 
+/** The class that needs the most care: the one below its minimum, or the one with the least room above it. */
+export const classToWatch = (classes: StudentClass[]) => {
+  const marked = classes.flatMap((row) => {
+    const room = allowance(row.attendance, row.minimumAttendance);
+    return room ? [{ row, room: room.needed === 0 ? room.spare : -(room.needed ?? Infinity) }] : [];
+  });
+  if (!marked.length) return null;
+  const { row, room } = marked.reduce((least, next) => (next.room < least.room ? next : least));
+  return { row, below: room < 0 };
+};
+
+export const countParts = ({ present, late, absent }: Counts) => [
+  { label: "Present", value: present, tone: "present" as const },
+  { label: "Late", value: late, tone: "late" as const },
+  { label: "Absent", value: absent, tone: "absent" as const },
+];
+
 export const isBelow = ({ attendance, minimumAttendance }: StudentClass) => {
   const rate = rateOf(attendance);
   return rate !== null && rate < minimumAttendance;

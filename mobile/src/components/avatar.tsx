@@ -21,9 +21,8 @@ const native = Platform.OS !== "web";
 const useCookie = (wanted: boolean) => useQuery({ queryKey: ["cookie"], queryFn: () => authClient.getCookie(), enabled: native && wanted, staleTime: Infinity }).data;
 
 /** Someone's photo, or their initials. The name is always beside it, so it stays silent for screen readers. */
-export const Avatar = ({ person, size = 36, src }: { person: Person; size?: number; src?: string | null }) => {
+export const Avatar = ({ person, size = 36, src, path = photoPath(person) }: { person: Person; size?: number; /** A picture that is not saved yet. */ src?: string | null; /** Where the saved one is. */ path?: string | null }) => {
   const colors = useColors();
-  const path = photoPath(person);
   const cookie = useCookie(Boolean(path) && src === undefined);
   const photo = src === undefined ? path && (!native || cookie) && `${API_URL}${path}` : src;
   const [broken, setBroken] = useState<string | null>(null);
@@ -70,16 +69,16 @@ export const PhotoButton = ({ person, size = 76, src, onChange }: PhotoButtonPro
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={has ? `Change ${person.name}'s photo` : "Add a photo"} onPress={() => setOpen(true)} style={({ pressed }) => ({ width: size, height: size, opacity: pressed ? 0.8 : 1 })}>
         <Avatar person={person} size={size} src={src} />
-        <View style={{ position: "absolute", right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }}>
-          <Camera size={16} color={colors.text2} strokeWidth={1.5} />
+        <View style={{ position: "absolute", right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.pill, alignItems: "center", justifyContent: "center" }}>
+          <Camera size={16} color={colors.onPill} strokeWidth={1.75} />
         </View>
       </Pressable>
       {open && (
-        <Sheet title={has ? "Change photo" : "Add a photo"} note="Only you can see your students' photos" onClose={() => setOpen(false)}>
+        <Sheet title={has ? "Change photo" : "Add a photo"} note="Only you and the student can see it" onClose={() => setOpen(false)}>
           <View style={{ marginHorizontal: -8, opacity: busy ? 0.5 : 1 }}>
             {choices.map(([label, Icon, from]) => (
-              <Row key={label} last disabled={busy} onPress={() => submit(from)} style={{ paddingHorizontal: 8, borderRadius: 10 }}>
-                <Icon size={20} color={from ? colors.accentText : colors.danger} strokeWidth={1.5} />
+              <Row key={label} last disabled={busy} onPress={() => submit(from)} style={{ paddingHorizontal: 8, borderRadius: 16 }}>
+                <Icon size={20} color={from ? colors.text : colors.danger} strokeWidth={1.5} />
                 <Text tone={from ? "text" : "danger"}>{label}</Text>
               </Row>
             ))}

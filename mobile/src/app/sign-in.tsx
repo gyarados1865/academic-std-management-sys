@@ -1,20 +1,26 @@
 import { AuthFailure, must } from "@shared/auth";
-import { useRouter } from "expo-router";
+import { PORTALS, portals } from "@shared/portals";
+import type { Portal } from "@shared/types";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { AuthScreen, CodeInput, ConfirmEmail, EmailInput, PasswordInput, ResendCode, TextLink, useSignedIn } from "@/components/auth-form";
+import { PortalPicker } from "@/components/portal";
 import { Button, Notice } from "@/components/ui";
 import { authClient } from "@/lib/auth";
 import { useSubmit } from "@/lib/hooks";
+import { lastPortal } from "@/lib/portal";
 
 export default function SignIn() {
   const router = useRouter();
+  const { portal: asked } = useLocalSearchParams<{ portal?: Portal }>();
+  const [portal, setPortal] = useState<Portal>(asked ?? lastPortal() ?? "student");
   const [mode, setMode] = useState<"password" | "code" | "enter-code" | "confirm">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const signedIn = useSignedIn();
+  const signedIn = useSignedIn(portal);
   const sendCode = () => must(authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }));
 
   const { submit, busy, message } = useSubmit(async () => {
@@ -33,11 +39,11 @@ export default function SignIn() {
     await signedIn();
   });
 
-  if (mode === "confirm") return <ConfirmEmail email={email} back={() => setMode("password")} />;
+  if (mode === "confirm") return <ConfirmEmail email={email} portal={portal} back={() => setMode("password")} />;
 
   if (mode === "enter-code") {
     return (
-      <AuthScreen drawing="plane" title="Check your email" note={`If ${email} has an account, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a password instead", onPress: () => setMode("password") }}>
+      <AuthScreen portal={portal} title="Check your email" note={`If ${email} has an account, we've sent it a 6-digit code. It works for 10 minutes.`} footer={{ link: "Use a password instead", onPress: () => setMode("password") }}>
         <CodeInput value={otp} onChange={setOtp} />
         {message ? <Notice>{message}</Notice> : null}
         <Button busy={busy} disabled={otp.length < 6} onPress={() => submit()}>
@@ -50,7 +56,13 @@ export default function SignIn() {
 
   const withPassword = mode === "password";
   return (
-    <AuthScreen drawing="register" title="Sign in" note={withPassword ? undefined : "We'll email you a code, so you don't need your password."} footer={{ text: "New here?", link: "Create an account", to: "/sign-up" }}>
+    <AuthScreen
+      portal={portal}
+      title="Sign in"
+      note={withPassword ? portals[portal].does : "We'll email you a code, so you don't need your password."}
+      footer={portal === "admin" ? { text: "Admin accounts are given out by another admin" } : { text: "New here?", link: "Create an account", to: `/sign-up?portal=${portal}` }}
+    >
+      <PortalPicker options={PORTALS} value={portal} onChange={setPortal} />
       <EmailInput value={email} onChange={setEmail} autoComplete="username" onSubmit={withPassword ? undefined : () => void submit()} />
       {withPassword && (
         <View style={{ gap: 12 }}>

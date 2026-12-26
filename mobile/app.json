@@ -8,7 +8,7 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#f5f4f8",
+    "backgroundColor": "#e9e8e5",
     "platforms": [
       "android",
       "ios",
@@ -59,10 +59,10 @@
         {
           "image": "./assets/splash.png",
           "imageWidth": 160,
-          "backgroundColor": "#f5f4f8",
+          "backgroundColor": "#e9e8e5",
           "dark": {
             "image": "./assets/splash-dark.png",
-            "backgroundColor": "#131218"
+            "backgroundColor": "#000000"
           }
         }
       ],
@@ -78,19 +78,19 @@
           "cameraPermission": "SMS uses the camera when you take a student's photo.",
           "microphonePermission": false,
           "colors": {
-            "cropToolbarColor": "#5548d2",
+            "cropToolbarColor": "#17181a",
             "cropToolbarIconColor": "#ffffff",
             "cropToolbarActionTextColor": "#ffffff",
             "cropBackButtonIconColor": "#ffffff",
-            "cropBackgroundColor": "#f5f4f8"
+            "cropBackgroundColor": "#e9e8e5"
           },
           "dark": {
             "colors": {
-              "cropToolbarColor": "#1e1d25",
-              "cropToolbarIconColor": "#f0eff5",
-              "cropToolbarActionTextColor": "#b3abfa",
-              "cropBackButtonIconColor": "#f0eff5",
-              "cropBackgroundColor": "#131218"
+              "cropToolbarColor": "#16181a",
+              "cropToolbarIconColor": "#ffffff",
+              "cropToolbarActionTextColor": "#ffffff",
+              "cropBackButtonIconColor": "#ffffff",
+              "cropBackgroundColor": "#000000"
             }
           }
         }

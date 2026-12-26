@@ -35,11 +35,11 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           entering={FadeInDown.duration(200)}
           exiting={FadeOut.duration(150)}
           pointerEvents="none"
-          style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 138, alignItems: "center" }}
+          style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 96, alignItems: "center" }}
         >
-          <View style={{ maxWidth: 420, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: colors.text, paddingHorizontal: 16, paddingVertical: 12 }}>
-            {toast.saved && <Pen strokes={strokes.PRESENT} color={colors.page} size={18} delay={180} />}
-            <Text size="sm" style={{ color: colors.page, flexShrink: 1 }}>
+          <View style={{ maxWidth: 420, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 24, backgroundColor: colors.pill, paddingHorizontal: 20, paddingVertical: 14 }}>
+            {toast.saved && <Pen strokes={strokes.PRESENT} color={colors.onPill} size={18} delay={180} />}
+            <Text size="sm" style={{ color: colors.onPill, flexShrink: 1 }}>
               {toast.message}
             </Text>
           </View>

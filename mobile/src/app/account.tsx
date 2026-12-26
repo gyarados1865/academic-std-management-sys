@@ -3,21 +3,24 @@ import { ago, day, deviceName, number } from "@shared/format";
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { File, Paths } from "expo-file-system";
+import { Stack } from "expo-router";
 import * as Sharing from "expo-sharing";
 import * as Updates from "expo-updates";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 
 import { CodeInput, EmailInput, PasswordInput } from "@/components/auth-form";
+import { DeleteAccount } from "@/components/delete-account";
 import { Input } from "@/components/fields";
 import { Logo } from "@/components/logo";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
-import { Button, Loading, Notice, Page, Section, Segmented } from "@/components/ui";
+import { Button, HeaderButton, Loading, Notice, Page, Section, Segmented } from "@/components/ui";
 import { api, queryClient } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth";
 import { signOut, useOptions, useSubmit, useUser } from "@/lib/hooks";
+import { portalOf } from "@/lib/portal";
 import { type Theme, useColors, useTheme } from "@/lib/theme";
 
 const Profile = () => {
@@ -93,11 +96,11 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-const Preferences = () => {
+/** The line under which a teacher's students are listed. */
+const Minimum = () => {
   const user = useUser();
   const { refetch } = useSession();
   const toast = useToast();
-  const { theme, setTheme } = useTheme();
   const [minimum, setMinimum] = useState(String(user.minimumAttendance));
   const value = Number(minimum);
   const valid = Number.isInteger(value) && value >= 1 && value <= 100;
@@ -107,6 +110,20 @@ const Preferences = () => {
     toast("Minimum attendance saved", { saved: true });
   });
   return (
+    <>
+      <Input label="Minimum attendance, percent" keyboardType="number-pad" value={minimum} onChangeText={setMinimum} tnum error={valid ? undefined : "Enter a whole number from 1 to 100"} hint="Students below this are listed on your overview and in analytics" />
+      {message ? <Notice>{message}</Notice> : null}
+      <Button busy={busy} disabled={!valid || value === user.minimumAttendance} onPress={() => submit()}>
+        Save minimum
+      </Button>
+    </>
+  );
+};
+
+const Preferences = () => {
+  const { role } = useUser();
+  const { theme, setTheme } = useTheme();
+  return (
     <Section title="Preferences">
       <View>
         <Text size="sm" tone="text2" style={{ marginBottom: 6 }}>
@@ -114,11 +131,7 @@ const Preferences = () => {
         </Text>
         <Segmented<Theme> label="Theme" value={theme} onChange={setTheme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]} />
       </View>
-      <Input label="Minimum attendance, percent" keyboardType="number-pad" value={minimum} onChangeText={setMinimum} mono error={valid ? undefined : "Enter a whole number from 1 to 100"} hint="Students below this are listed on your overview and in analytics" />
-      {message ? <Notice>{message}</Notice> : null}
-      <Button busy={busy} disabled={!valid || value === user.minimumAttendance} onPress={() => submit()}>
-        Save minimum
-      </Button>
+      {portalOf(role) === "teacher" && <Minimum />}
     </Section>
   );
 };
@@ -259,40 +272,21 @@ const Data = () => {
   );
 };
 
-const DeleteAccount = () => {
+const deletion = {
+  student: { goes: "Your account and class requests, for good", body: "Your account will be deleted straight away. The attendance and marks your teachers keep stay with them. This can't be undone." },
+  teacher: { goes: "Your account and everything in it, for good", body: "Your account and every record in it will be deleted straight away. This can't be undone." },
+  admin: { goes: "Your account, for good", body: "Your account will be deleted straight away. This can't be undone." },
+};
+
+const Delete = () => {
+  const { goes, body } = deletion[portalOf(useUser().role)];
   const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState("");
-  const { refetch } = useSession();
-  const { submit, busy, message } = useSubmit(async () => {
-    await must(authClient.deleteUser({ password }));
-    queryClient.clear();
-    await refetch();
-  });
   return (
-    <Section title="Delete account" note="Your account and everything in it, for good">
+    <Section title="Delete account" note={goes}>
       <Button variant="danger" onPress={() => setOpen(true)}>
         Delete account
       </Button>
-      {open && (
-        <Sheet
-          title="Delete your account?"
-          onClose={() => setOpen(false)}
-          footer={
-            <>
-              <Button variant="secondary" onPress={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="danger" busy={busy} disabled={!password} onPress={() => submit()}>
-                Delete account
-              </Button>
-            </>
-          }
-        >
-          <Text tone="text2">Your account and every record in it will be deleted straight away. This can't be undone.</Text>
-          <PasswordInput value={password} onChange={setPassword} hint="No password yet? Sign out and reset it first" />
-          {message ? <Notice>{message}</Notice> : null}
-        </Sheet>
-      )}
+      {open && <DeleteAccount body={body} onClose={() => setOpen(false)} />}
     </Section>
   );
 };
@@ -316,14 +310,16 @@ const Version = () => {
 };
 
 export default function Account() {
+  const teacher = portalOf(useUser().role) === "teacher";
   return (
     <Page>
+      <Stack.Screen options={{ headerRight: () => <HeaderButton onPress={() => void signOut()}>Sign out</HeaderButton> }} />
       <Profile />
       <Preferences />
       <Password />
       <Devices />
-      <Data />
-      <DeleteAccount />
+      {teacher && <Data />}
+      <Delete />
       <Version />
     </Page>
   );

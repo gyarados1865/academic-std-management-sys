@@ -28,17 +28,17 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
   const colors = useColors();
   const rate = rateWith(student, status);
   return (
-    <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 6 }}>
-      <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, paddingRight: 6, borderRightWidth: 1, borderColor: colors.margin, marginRight: 6 }}>
+    <View style={{ minHeight: 66, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 8 }}>
+      <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 12, paddingRight: 6, borderRightWidth: 1, borderColor: colors.margin, marginRight: 6 }}>
         <Avatar person={student} size={30} />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1}>{student.name}</Text>
           <View style={{ flexDirection: "row", gap: 6 }}>
-            <Text size="xs" mono tone="muted" numberOfLines={1} ellipsizeMode="head" style={{ flexShrink: 1, letterSpacing: -0.25 }}>
+            <Text size="xs" tnum tone="muted" numberOfLines={1} ellipsizeMode="head" style={{ flexShrink: 1, letterSpacing: -0.25 }}>
               {student.registrationNumber}
             </Text>
             {rate !== null && (
-              <Text size="xs" mono tone={rate < minimum ? "danger" : "muted"}>
+              <Text size="xs" tnum tone={rate < minimum ? "danger" : "muted"}>
                 {rate}%
               </Text>
             )}
@@ -60,7 +60,7 @@ const StudentRow = memo(({ student, status, past, minimum, drawn, last, onMark }
               accessibilityState={{ checked }}
               accessibilityLabel={`${student.name}: ${statusLabel[choice]}`}
               onPress={() => onMark(student.id, choice)}
-              style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: checked ? colors.line : "transparent", backgroundColor: checked || pressed ? colors.raised : "transparent", opacity: checked ? 1 : 0.35 })}
+              style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: checked || pressed ? colors.raised : "transparent", opacity: checked ? 1 : 0.35 })}
             >
               <Mark key={String(checked)} status={choice} drawn={checked && drawn} />
             </Pressable>
@@ -124,7 +124,7 @@ const Sheet = ({ register, controls, guarding }: SheetProps) => {
         header={
           <>
             {controls(guard)}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46, paddingLeft: 4 }}>
               <View style={{ flex: 1 }}>
                 <Text medium accessibilityRole="header">
                   {longDay(date)}
@@ -134,7 +134,7 @@ const Sheet = ({ register, controls, guarding }: SheetProps) => {
                 </Text>
               </View>
               {marked < students.length && (
-                <Button variant="secondary" onPress={markRest}>
+                <Button small variant="secondary" onPress={markRest}>
                   {marked ? "Rest present" : "All present"}
                 </Button>
               )}
@@ -142,7 +142,7 @@ const Sheet = ({ register, controls, guarding }: SheetProps) => {
             {past.length > 0 ? (
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", justifyContent: "flex-end", paddingRight: 9 + 44 * 3 + 8 }}>
                 {past.map((day) => (
-                  <Text key={day} size="xs" mono tone="muted" style={{ width: 40, textAlign: "center" }}>
+                  <Text key={day} size="xs" tnum tone="muted" style={{ width: 40, textAlign: "center" }}>
                     {`${weekday(day)}\n${dayNumber(day)}`}
                   </Text>
                 ))}
@@ -174,7 +174,7 @@ export default function Attendance() {
   const options = useOptions();
   const [chosen, setSubject] = useState("");
   const [date, setDate] = useState(today);
-  // Opened from "Not marked today" on the overview, for one class and today's date.
+  // Opened from a class on the overview, for one class and today's date.
   const guarding = useRef<Guard>(direct);
   const { subject: asked } = useLocalSearchParams<{ subject?: string }>();
   useEffect(() => {
@@ -208,7 +208,7 @@ export default function Attendance() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Tabs.Screen options={{ headerRight: () => <HeaderButton onPress={() => router.push("/records/attendances")}>Records</HeaderButton> }} />
+      <Tabs.Screen options={{ headerRight: () => <View style={{ marginRight: 14 }}><HeaderButton onPress={() => router.push("/records/attendances")}>Records</HeaderButton></View> }} />
       {register.data && register.data.students.length > 0 ? (
         <Sheet key={`${subjectId} ${date}`} register={register.data} controls={controls} guarding={guarding} />
       ) : (

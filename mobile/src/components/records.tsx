@@ -4,7 +4,7 @@ import type { Row as RecordRow } from "@shared/types";
 import { useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { api, queryClient } from "@/lib/api";
@@ -80,7 +80,7 @@ const Details = ({ config, row, onClose, onEdit, onDelete }: { config: ResourceC
 type HeaderOptions = { title: string; headerRight?: () => ReactNode };
 
 /** Every list in the app: search, filters, sorting, and forms to add and change records. */
-export const Records = ({ name, header }: { name: ResourceName; header: (options: HeaderOptions) => ReactNode }) => {
+export const Records = ({ name, header, adding }: { name: ResourceName; header: (options: HeaderOptions) => ReactNode; /** Opened to add one straight away. */ adding?: boolean }) => {
   const config: ResourceConfig = resources[name];
   const router = useRouter();
   const colors = useColors();
@@ -92,6 +92,12 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
   const [open, setOpen] = useState<RecordRow | null>(null);
   const [editing, setEditing] = useState<RecordRow | "new" | null>(null);
   const [removing, setRemoving] = useState<RecordRow | null>(null);
+
+  useEffect(() => {
+    if (!adding || !options) return;
+    if (options.departments.length) setEditing("new");
+    router.setParams({ add: undefined });
+  }, [adding, options, router]);
 
   const term = useDebounced(search.trim());
   const filtered = Boolean(term) || Object.values(filters).some(Boolean);
@@ -114,12 +120,21 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      {header({ title: config.title, headerRight: canAdd ? () => <HeaderButton onPress={add}>{name === "enrollments" ? "Enroll" : "Add"}</HeaderButton> : undefined })}
+      {header({
+        title: config.title,
+        headerRight: canAdd
+          ? () => (
+              <View style={{ marginRight: name === "students" ? 14 : 0 }}>
+                <HeaderButton onPress={add}>{name === "enrollments" ? "Enroll" : "Add"}</HeaderButton>
+              </View>
+            )
+          : undefined,
+      })}
       <FlatList
         data={rows}
         keyExtractor={({ id }) => id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 40, width: "100%", maxWidth: 760, alignSelf: "center" }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 28, width: "100%", maxWidth: 760, alignSelf: "center" }}
         refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isPlaceholderData && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} colors={[colors.accent]} tintColor={colors.muted} progressBackgroundColor={colors.card} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && void list.fetchNextPage()}
@@ -127,10 +142,10 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
           rows.length > 0 || filtered || list.isPending ? (
             <View style={{ gap: 12, paddingBottom: 12 }}>
               <SearchBox value={search} onChange={setSearch} placeholder={config.search} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -14 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}>
                 <View style={{ flexDirection: "row" }}>
                   <Filter label="Sort by" all={null} value={sort} choices={sorts} onChange={setSort} />
-                  <Pressable accessibilityRole="button" accessibilityLabel={order === "asc" ? "Ascending. Change to descending" : "Descending. Change to ascending"} onPress={() => setOrder(order === "asc" ? "desc" : "asc")} hitSlop={4} style={{ width: 40, height: 38, alignItems: "center", justifyContent: "center" }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={order === "asc" ? "Ascending. Change to descending" : "Descending. Change to ascending"} onPress={() => setOrder(order === "asc" ? "desc" : "asc")} hitSlop={4} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
                     <Direction size={17} color={colors.text2} strokeWidth={1.5} />
                   </Pressable>
                 </View>
@@ -140,7 +155,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
                 {config.dates && (["from", "to"] as const).map((key) => <DateField key={key} bare optional label={key === "from" ? "From date" : "To date"} placeholder={key === "from" ? "From" : "To"} value={filters[key] ?? ""} onChange={set(key)} />)}
               </ScrollView>
               {rows.length > 0 && (
-                <Text size="sm" tone="muted">
+                <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
                   {total} {total === 1 ? config.one : config.title.toLowerCase()}
                 </Text>
               )}
@@ -194,8 +209,8 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
           const note = main!.note?.(item);
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
-              <Row last={last} style={{ minHeight: name === "students" ? 64 : 60 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
-                {name === "students" && <Avatar person={item as RecordRow & { name: string }} />}
+              <Row last={last} style={{ minHeight: name === "students" ? 66 : 62 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
+                {name === "students" && <Avatar person={item as RecordRow & { name: string }} size={42} />}
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={2}>{main!.value(item)}</Text>
                   {(note || others.some(({ label }) => label === "Subject")) && (
@@ -208,7 +223,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
                   (side.tone ? (
                     <StatusDot tone={side.tone(item)}>{side.value(item)}</StatusDot>
                   ) : (
-                    <Text size="sm" mono={side.mono} tone="text2">
+                    <Text size="sm" tnum={side.tnum} tone="text2">
                       {side.value(item)}
                     </Text>
                   ))}

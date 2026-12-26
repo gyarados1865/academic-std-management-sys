@@ -26,7 +26,7 @@ export type TableColumn = {
   /** Second, quieter line in the same cell. */
   note?: (row: Row) => string | null | undefined;
   tone?: (row: Row) => "green" | "red" | "amber" | "grey";
-  mono?: boolean;
+  tnum?: boolean;
   numeric?: boolean;
   /** Left out on phones, where the first column and one more fit. */
   wide?: boolean;
@@ -73,7 +73,7 @@ export const resources = {
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.email },
-      { label: "Registration", sort: "registrationNumber", value: (row) => row.registrationNumber, mono: true },
+      { label: "Registration", sort: "registrationNumber", value: (row) => row.registrationNumber, tnum: true },
       { label: "Department", value: (row) => row.department.name, wide: true },
       { label: "Subjects", value: (row) => row._count.enrollments, numeric: true, wide: true },
       activeColumn,
@@ -108,7 +108,7 @@ export const resources = {
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.designation ?? row.email },
-      { label: "Employee ID", sort: "employeeId", value: (row) => row.employeeId, mono: true },
+      { label: "Employee ID", sort: "employeeId", value: (row) => row.employeeId, tnum: true },
       { label: "Department", value: (row) => row.department.name, wide: true },
       { label: "Subjects", value: (row) => row._count.subjects, numeric: true, wide: true },
       activeColumn,
@@ -141,7 +141,7 @@ export const resources = {
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.description },
-      { label: "Code", sort: "code", value: (row) => row.code, mono: true },
+      { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
       { label: "Courses", value: (row) => row._count.courses, numeric: true, wide: true },
       { label: "Students", value: (row) => row._count.students, numeric: true, wide: true },
       { label: "Teachers", value: (row) => row._count.teachers, numeric: true, wide: true },
@@ -164,7 +164,7 @@ export const resources = {
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name },
-      { label: "Code", sort: "code", value: (row) => row.code, mono: true },
+      { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
       { label: "Department", value: (row) => row.department.name, wide: true },
       { label: "Years", value: (row) => row.durationYears, numeric: true, wide: true },
       { label: "Semesters", value: (row) => `${row._count.semesters} of ${row.totalSemesters}`, numeric: true, wide: true },
@@ -217,7 +217,7 @@ export const resources = {
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.teacher?.name },
-      { label: "Code", sort: "code", value: (row) => row.code, mono: true },
+      { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
       { label: "Semester", value: (row) => row.semester.name, note: (row) => row.semester.course.code, wide: true },
       { label: "Credit hours", sort: "creditHours", value: (row) => row.creditHours, numeric: true, wide: true },
       { label: "Students", value: (row) => row._count.enrollments, numeric: true, wide: true },
@@ -287,7 +287,7 @@ export const resources = {
       studentColumn,
       subjectColumn,
       { label: "Marks", sort: "marks", value: (row) => `${row.marks} / ${row.totalMarks}`, note: (row) => percent(Math.round((row.marks / row.totalMarks) * 1000) / 10), numeric: true, wide: true },
-      { label: "Grade", sort: "grade", value: (row) => gradeLabel(row.grade), mono: true },
+      { label: "Grade", sort: "grade", value: (row) => gradeLabel(row.grade), tnum: true },
       { label: "Remarks", value: (row) => row.remarks, wide: true },
     ],
     filters: [recordFilters, { name: "grade", label: "Grade", choices: gradeChoices }],

@@ -1,13 +1,13 @@
 import Check from "lucide-react-native/icons/check";
 import type { LucideIcon } from "lucide-react-native";
 import type { DrawingName } from "@shared/drawings";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, type PressableProps, RefreshControl, ScrollView, type StyleProp, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
-import { useColors } from "@/lib/theme";
+import { OnCard, useColors, useControl } from "@/lib/theme";
 import { Drawing } from "./drawing";
-import { glide } from "./motion";
+import { useGlide } from "./motion";
 import { Text } from "./text";
 
 // --- Buttons
@@ -19,55 +19,60 @@ type ButtonProps = {
   busy?: boolean;
   disabled?: boolean;
   icon?: LucideIcon;
+  /** For a button inside a row, next to other things. */
+  small?: boolean;
+  label?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export const Button = ({ children, onPress, variant = "primary", busy, disabled, icon: Icon, style }: ButtonProps) => {
+export const Button = ({ children, onPress, variant = "primary", busy, disabled, icon: Icon, small, label, style }: ButtonProps) => {
   const colors = useColors();
+  const control = useControl();
   const primary = variant === "primary";
-  const ink = primary ? colors.onAccent : variant === "danger" ? colors.danger : variant === "quiet" ? colors.accentText : colors.text;
+  const ink = primary ? colors.onPill : variant === "danger" ? colors.danger : variant === "quiet" ? colors.text2 : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled || busy), busy }}
       disabled={disabled || busy}
+      hitSlop={small ? { top: 3, bottom: 3 } : undefined}
       onPress={() => void onPress()}
       style={({ pressed }) => [
         {
-          minHeight: 46,
-          borderRadius: 10,
-          paddingHorizontal: variant === "quiet" ? 12 : 18,
+          minHeight: small ? 40 : 48,
+          borderRadius: 24,
+          paddingHorizontal: small ? 16 : 22,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
           opacity: disabled ? 0.5 : 1,
-          borderWidth: primary || variant === "quiet" ? 0 : 1,
-          borderColor: colors.line,
-          backgroundColor: primary ? (pressed ? colors.accentPressed : colors.accent) : pressed ? colors.raised : variant === "quiet" ? "transparent" : colors.card,
+          backgroundColor: primary ? (pressed ? colors.pillPressed : colors.pill) : pressed ? colors.bar : variant === "quiet" ? "transparent" : control,
         },
         style,
       ]}
     >
       {busy ? <ActivityIndicator size="small" color={ink} /> : Icon && <Icon size={17} color={ink} strokeWidth={1.75} />}
-      <Text medium style={{ color: ink, textAlign: "center", flexShrink: 1 }}>
+      <Text medium numberOfLines={small ? 1 : undefined} style={[{ color: ink, textAlign: "center", flexShrink: 1 }, small && { fontSize: 14, lineHeight: 20 }]}>
         {children}
       </Text>
     </Pressable>
   );
 };
 
-export const IconButton = ({ label, icon: Icon, onPress, color }: { label: string; icon: LucideIcon; onPress: () => void; color?: string }) => {
+export const IconButton = ({ label, icon: Icon, onPress, color, filled }: { label: string; icon: LucideIcon; onPress: () => void; color?: string; /** On its own round ground. */ filled?: boolean }) => {
   const colors = useColors();
+  const control = useControl();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? colors.raised : "transparent" })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? colors.bar : filled ? control : "transparent" })}
     >
-      <Icon size={21} color={color ?? colors.text2} strokeWidth={1.5} />
+      <Icon size={filled ? 19 : 21} color={color ?? (filled ? colors.text : colors.text2)} strokeWidth={1.6} />
     </Pressable>
   );
 };
@@ -76,8 +81,8 @@ export const IconButton = ({ label, icon: Icon, onPress, color }: { label: strin
 export const HeaderButton = ({ children, onPress }: { children: string; onPress: () => void }) => {
   const colors = useColors();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, backgroundColor: pressed ? colors.raised : "transparent" })}>
-      <Text medium tone="accentText">
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 16, borderRadius: 20, backgroundColor: pressed ? colors.bar : colors.card })}>
+      <Text medium style={{ fontSize: 14, lineHeight: 20 }}>
         {children}
       </Text>
     </Pressable>
@@ -88,7 +93,11 @@ export const HeaderButton = ({ children, onPress }: { children: string; onPress:
 
 export const Card = ({ children, style, flush }: { children: ReactNode; style?: StyleProp<ViewStyle>; flush?: boolean }) => {
   const colors = useColors();
-  return <View style={[{ backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: flush ? 0 : 16, overflow: flush ? "hidden" : undefined }, style]}>{children}</View>;
+  return (
+    <OnCard value>
+      <View style={[{ backgroundColor: colors.card, borderRadius: 24, padding: flush ? 0 : 18, overflow: flush ? "hidden" : undefined }, style]}>{children}</View>
+    </OnCard>
+  );
 };
 
 /** Titled part of a page, like "Password" on the account page. */
@@ -116,7 +125,7 @@ export const Row = ({ children, style, last, ...props }: Omit<PressableProps, "s
       accessibilityRole="button"
       {...props}
       style={({ pressed }) => [
-        { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, backgroundColor: pressed ? colors.raised : "transparent" },
+        { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, backgroundColor: pressed ? colors.raised : "transparent" },
         style,
       ]}
     >
@@ -131,7 +140,7 @@ export const Page = ({ children, refresh, refreshing }: { children: ReactNode; r
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.page }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12, width: "100%", maxWidth: 760, alignSelf: "center" }}
+      contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 28, gap: 12, width: "100%", maxWidth: 760, alignSelf: "center" }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       refreshControl={refresh && <RefreshControl refreshing={Boolean(refreshing)} onRefresh={() => void refresh()} colors={[colors.accent]} tintColor={colors.muted} progressBackgroundColor={colors.card} />}
@@ -144,26 +153,23 @@ export const Page = ({ children, refresh, refreshing }: { children: ReactNode; r
 /** One item of a long list, drawn so the whole list looks like a single card. */
 export const Slab = ({ index, last, faded, children }: { index: number; last: boolean; faded?: boolean; children: ReactNode }) => {
   const colors = useColors();
-  const [top, bottom] = [index ? 0 : 16, last ? 16 : 0];
+  const [top, bottom] = [index ? 0 : 24, last ? 24 : 0];
   return (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderColor: colors.line,
-        borderLeftWidth: 1,
-        borderRightWidth: 1,
-        borderTopWidth: index ? 0 : 1,
-        borderBottomWidth: last ? 1 : 0,
-        borderTopLeftRadius: top,
-        borderTopRightRadius: top,
-        borderBottomLeftRadius: bottom,
-        borderBottomRightRadius: bottom,
-        overflow: "hidden",
-        opacity: faded ? 0.6 : 1,
-      }}
-    >
-      {children}
-    </View>
+    <OnCard value>
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderTopLeftRadius: top,
+          borderTopRightRadius: top,
+          borderBottomLeftRadius: bottom,
+          borderBottomRightRadius: bottom,
+          overflow: "hidden",
+          opacity: faded ? 0.6 : 1,
+        }}
+      >
+        {children}
+      </View>
+    </OnCard>
   );
 };
 
@@ -176,7 +182,7 @@ export const Notice = ({ children, tone = "error" }: { children: ReactNode; tone
     <View
       accessibilityRole={isError ? "alert" : undefined}
       accessibilityLiveRegion="polite"
-      style={{ borderRadius: 10, borderWidth: 1, borderColor: isError ? colors.margin : colors.rule, backgroundColor: isError ? colors.absentSoft : colors.accentSoft, paddingHorizontal: 12, paddingVertical: 10 }}
+      style={{ borderRadius: 16, backgroundColor: isError ? colors.absentSoft : colors.accentSoft, paddingHorizontal: 16, paddingVertical: 12 }}
     >
       <Text size="sm" tone={isError ? "danger" : "text"}>
         {children}
@@ -208,11 +214,11 @@ export const Empty = ({ title, children, action, drawing }: { title: string; chi
 export const Loading = ({ rows = 6 }: { rows?: number }) => {
   const colors = useColors();
   return (
-    <View accessibilityLabel="Loading" style={{ paddingHorizontal: 16 }}>
+    <View accessibilityLabel="Loading" style={{ paddingHorizontal: 18 }}>
       {Array.from({ length: rows }, (_, index) => (
         <View key={index} style={{ height: 52, flexDirection: "row", alignItems: "center", gap: 24, borderTopWidth: index ? 1 : 0, borderColor: colors.line }}>
-          <View style={{ height: 12, borderRadius: 4, backgroundColor: colors.raised, width: `${44 - (index % 3) * 8}%` }} />
-          <View style={{ height: 12, borderRadius: 4, backgroundColor: colors.raised, width: "20%" }} />
+          <View style={{ height: 12, borderRadius: 6, backgroundColor: colors.bar, opacity: 0.6, width: `${44 - (index % 3) * 8}%` }} />
+          <View style={{ height: 12, borderRadius: 6, backgroundColor: colors.bar, opacity: 0.6, width: "20%" }} />
         </View>
       ))}
     </View>
@@ -233,9 +239,11 @@ export const Failed = ({ error, retry }: { error: Error; retry: () => unknown })
   </Empty>
 );
 
-export const StatusDot = ({ tone, children }: { tone: "green" | "red" | "amber" | "grey"; children: ReactNode }) => {
+export type Tone = "green" | "red" | "amber" | "grey";
+
+export const StatusDot = ({ tone, children }: { tone: Tone; children: ReactNode }) => {
   const colors = useColors();
-  const color = { green: colors.present, red: colors.absent, amber: colors.late, grey: colors.muted }[tone];
+  const color = { green: colors.good, red: colors.absent, amber: colors.late, grey: colors.muted }[tone];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
@@ -249,23 +257,11 @@ export const StatusDot = ({ tone, children }: { tone: "green" | "red" | "amber" 
 /** A few choices side by side. The highlight slides to the one that is chosen. */
 export const Segmented = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) => {
   const colors = useColors();
-  const [spots, setSpots] = useState<Partial<Record<T, { x: number; width: number }>>>({});
-  const spot = spots[value];
-  const x = useSharedValue(0);
-  const width = useSharedValue(0);
-  const [placed, setPlaced] = useState(false);
-
-  useEffect(() => {
-    if (!spot) return;
-    x.value = placed ? withTiming(spot.x, glide()) : spot.x;
-    width.value = placed ? withTiming(spot.width, glide()) : spot.width;
-    if (!placed) setPlaced(true);
-  }, [spot, placed, x, width]);
-  const highlight = useAnimatedStyle(() => ({ width: width.value, transform: [{ translateX: x.value }] }));
-
+  const control = useControl();
+  const { highlight, measure } = useGlide(value);
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", alignSelf: "flex-start", gap: 2, padding: 3, borderRadius: 10, backgroundColor: colors.raised }}>
-      <Animated.View style={[{ position: "absolute", top: 3, bottom: 3, left: 0, borderRadius: 7, borderWidth: placed ? 1 : 0, borderColor: colors.line, backgroundColor: colors.card }, highlight]} />
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", alignSelf: "flex-start", padding: 3, borderRadius: 21, backgroundColor: control }}>
+      <Animated.View style={[{ position: "absolute", top: 3, bottom: 3, left: 0, borderRadius: 18, backgroundColor: colors.pill }, highlight]} />
       {options.map(([key, text]) => {
         const checked = value === key;
         return (
@@ -275,10 +271,10 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
             accessibilityState={{ checked }}
             hitSlop={{ top: 6, bottom: 6 }}
             onPress={() => onChange(key)}
-            onLayout={({ nativeEvent: { layout } }) => setSpots((all) => ({ ...all, [key]: { x: layout.x, width: layout.width } }))}
-            style={{ height: 34, justifyContent: "center", paddingHorizontal: 12 }}
+            onLayout={measure(key)}
+            style={{ height: 36, justifyContent: "center", paddingHorizontal: 14 }}
           >
-            <Text size="sm" medium={checked} tone={checked ? "text" : "text2"}>
+            <Text size="sm" medium style={{ color: checked ? colors.onPill : colors.text2 }}>
               {text}
             </Text>
           </Pressable>
@@ -292,14 +288,14 @@ export const Checkbox = ({ label, note, picture, checked, onChange }: { label: s
   const colors = useColors();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: checked ? 0 : 1.5, borderColor: colors.muted, backgroundColor: checked ? colors.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: checked ? 0 : 1.5, borderColor: colors.muted, backgroundColor: checked ? colors.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
         {checked && <Check size={14} color={colors.onAccent} strokeWidth={3} />}
       </View>
       {picture}
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1}>{label}</Text>
         {note && (
-          <Text size="xs" mono tone="muted" numberOfLines={1}>
+          <Text size="sm" tnum tone="muted" numberOfLines={1}>
             {note}
           </Text>
         )}

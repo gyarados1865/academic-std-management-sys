@@ -16,6 +16,7 @@ export const authClient = createAuthClient({
     inferAdditionalFields({
       user: {
         role: { type: "string", input: false },
+        approval: { type: "string", input: false },
         minimumAttendance: { type: "number", required: false },
       },
     }),

@@ -4,7 +4,7 @@ import Calendar from "lucide-react-native/icons/calendar";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
-import { useTheme } from "@/lib/theme";
+import { useControl, useTheme } from "@/lib/theme";
 import { Field, useFieldStyle } from "./fields";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
@@ -32,6 +32,7 @@ const toDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 
 export const DateField = ({ label, value, onChange, hint, error, optional, min, max, placeholder = "Choose a date", bare }: DateFieldProps) => {
   const { colors, isDark } = useTheme();
   const fieldStyle = useFieldStyle();
+  const ground = useControl();
   const [open, setOpen] = useState(false);
   const limits = { minimumDate: min ? toDate(min) : undefined, maximumDate: max ? toDate(max) : undefined };
 
@@ -54,7 +55,7 @@ export const DateField = ({ label, value, onChange, hint, error, optional, min, 
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value ? day(value) : "not chosen"}`}
       onPress={show}
-      style={[fieldStyle({ error: Boolean(error) }), { flexDirection: "row", alignItems: "center", gap: 8 }, bare && { minHeight: 38 }]}
+      style={[fieldStyle({ error: Boolean(error) }), { flexDirection: "row", alignItems: "center", gap: 8 }, bare && { minHeight: 40, borderRadius: 20, borderWidth: 0, paddingHorizontal: 16, backgroundColor: ground }]}
     >
       <Text numberOfLines={1} size={bare ? "sm" : "md"} tone={value ? "text" : "muted"} style={bare ? undefined : { flex: 1 }}>
         {value ? day(value) : placeholder}

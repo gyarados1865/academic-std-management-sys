@@ -3,79 +3,81 @@ import { Appearance, Platform, useColorScheme } from "react-native";
 
 import { storage } from "./storage";
 
-/** The website's palette: lavender greys, one violet for what is pressed or chosen, and the register's three inks. */
+/** Behind people without a photo: pastels with dark letters, the same in both themes. */
+const tints: [string, string][] = [
+  ["#e2defe", "#4236b0"],
+  ["#e3f5c1", "#3e580b"],
+  ["#ffe3c4", "#7c3a05"],
+  ["#fbe0e4", "#9d2f3b"],
+  ["#dcebf9", "#1c567d"],
+];
+
+/** The website's palette: stone or black ground, black or white pills, one vermilion card, and three inks for the marks. */
 const light = {
-  page: "#f5f4f8",
+  page: "#e9e8e5",
   card: "#ffffff",
-  raised: "#f1f0f6",
-  bar: "#e6e4ee",
-  line: "rgba(24, 20, 48, 0.1)",
-  rule: "rgba(24, 20, 48, 0.08)",
-  margin: "rgba(208, 54, 79, 0.42)",
-  text: "#17151e",
-  text2: "#54515f",
-  muted: "#6d6a79",
-  accent: "#5548d2",
-  accentPressed: "#473bb9",
-  accentText: "#4d40c4",
-  accentSoft: "#edebfb",
+  raised: "#f1f0ee",
+  bar: "#dddbd7",
+  line: "rgba(20, 20, 22, 0.1)",
+  rule: "rgba(20, 20, 22, 0.08)",
+  margin: "rgba(217, 42, 42, 0.38)",
+  text: "#17181a",
+  text2: "#54565a",
+  muted: "#64666a",
+  /** What is chosen or pressed. */
+  pill: "#17181a",
+  pillPressed: "#35373b",
+  onPill: "#ffffff",
+  /** What is new. */
+  hot: "#de3412",
+  accent: "#5b4be0",
+  accentText: "#5143d6",
+  accentSoft: "#ebe9fd",
   /** The accent mixed into the card colour, for the solid parts of drawings. */
-  accentFill: "#b8b2ec",
+  accentFill: "#bab3f2",
   onAccent: "#ffffff",
-  present: "#12805f",
-  late: "#c08900",
-  absent: "#d0364f",
-  absentSoft: "rgba(208, 54, 79, 0.08)",
-  danger: "#b83232",
-  good: "#1a7a4a",
-  gold: "#c98a1b",
+  present: "#5b4be0",
+  late: "#e8860c",
+  absent: "#d92a2a",
+  absentSoft: "rgba(217, 42, 42, 0.08)",
+  danger: "#bf2a1e",
+  good: "#0f7040",
+  scrim: "rgba(20, 20, 22, 0.45)",
   /** Red, orange and violet: the book covers and the globe. */
   logo: ["#f03a17", "#ff9a3d", "#5b4be0"],
-  scrim: "rgba(20, 17, 44, 0.4)",
-  /** Background and letters behind people without a photo. */
-  tints: [
-    ["#edebfb", "#4d40c4"],
-    ["#dff3e8", "#17693f"],
-    ["#fbeed6", "#80520a"],
-    ["#fbe4e6", "#9d2f3b"],
-    ["#dff0f7", "#1c617d"],
-  ] as [string, string][],
+  tints,
 };
 export type Colors = typeof light;
 
 const dark: Colors = {
-  page: "#131218",
-  card: "#1e1d25",
-  raised: "#2a2833",
-  bar: "#363441",
-  line: "rgba(238, 236, 250, 0.11)",
-  rule: "rgba(238, 236, 250, 0.09)",
-  margin: "rgba(226, 86, 111, 0.42)",
-  text: "#f0eff5",
-  text2: "#aba8b8",
-  muted: "#918e9e",
-  accent: "#9186f4",
-  accentPressed: "#a398f8",
-  accentText: "#b3abfa",
-  accentSoft: "#2c2945",
-  accentFill: "#4e497c",
-  onAccent: "#14112c",
-  present: "#2fa77f",
-  late: "#c08f22",
-  absent: "#e2566f",
-  absentSoft: "rgba(226, 86, 111, 0.12)",
-  danger: "#ff9191",
-  good: "#4cc38a",
-  gold: "#e0b25a",
+  page: "#000000",
+  card: "#16181a",
+  raised: "#232629",
+  bar: "#33373b",
+  line: "rgba(255, 255, 255, 0.1)",
+  rule: "rgba(255, 255, 255, 0.08)",
+  margin: "rgba(239, 68, 88, 0.45)",
+  text: "#f6f5f3",
+  text2: "#b2b3b5",
+  muted: "#96999c",
+  pill: "#ffffff",
+  pillPressed: "#d9d8d5",
+  onPill: "#111315",
+  hot: "#de3412",
+  accent: "#8074ff",
+  accentText: "#a49bff",
+  accentSoft: "#292645",
+  accentFill: "#433f7a",
+  onAccent: "#ffffff",
+  present: "#8074ff",
+  late: "#d08d12",
+  absent: "#ef4458",
+  absentSoft: "rgba(239, 68, 88, 0.12)",
+  danger: "#ff7d72",
+  good: "#3fcf7f",
+  scrim: "rgba(0, 0, 0, 0.65)",
   logo: ["#ff4a22", "#ffa552", "#8478ff"],
-  scrim: "rgba(0, 0, 0, 0.6)",
-  tints: [
-    ["#2f2b4e", "#b9b2fb"],
-    ["#1c3b2b", "#6ed3a1"],
-    ["#40321a", "#e5b75f"],
-    ["#452529", "#f79aa2"],
-    ["#1c3743", "#7cc9e6"],
-  ],
+  tints,
 };
 
 export type Theme = "system" | "light" | "dark";
@@ -106,3 +108,10 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
 export const useTheme = () => useContext(ThemeContext)!;
 export const useColors = () => useTheme().colors;
+
+/** Whether something lies on a card or on the open page. Fields and quiet buttons take one step from what is behind them. */
+export const OnCard = createContext(false);
+export const useControl = () => {
+  const colors = useColors();
+  return useContext(OnCard) ? colors.raised : colors.card;
+};

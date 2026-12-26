@@ -59,10 +59,10 @@ const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (chang
             <View style={{ flexDirection: "row", gap: 12 }}>
               <View style={{ flex: 3 }}>{controls(guard)}</View>
               <View style={{ flex: 2 }}>
-                <Input label="Total marks" keyboardType="decimal-pad" value={totalText} onChangeText={setTotalText} error={total ? undefined : "Enter a number"} mono />
+                <Input label="Total marks" keyboardType="decimal-pad" value={totalText} onChangeText={setTotalText} error={total ? undefined : "Enter a number"} tnum />
               </View>
             </View>
-            <Text size="sm" tone="muted">
+            <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
               {entered.length} of {sheet.students.length} entered{average !== null && `, average ${average}%`}
             </Text>
           </>
@@ -72,12 +72,12 @@ const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (chang
           const value = parseMarks(marks[id]!);
           const grade = value !== null && total !== null && !problem ? gradeFor(value, total) : null;
           return (
-            <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 16 }}>
-              <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12, paddingRight: 8, borderRightWidth: 1, borderColor: colors.margin, marginRight: 12 }}>
-                <Avatar person={{ id, name, photoId }} size={34} />
+            <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", borderBottomWidth: last ? 0 : 1, borderColor: colors.rule, paddingRight: 18 }}>
+              <View style={{ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8, borderRightWidth: 1, borderColor: colors.margin, marginRight: 12 }}>
+                <Avatar person={{ id, name, photoId }} size={36} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1}>{name}</Text>
-                  <Text size="xs" mono={!problem} tone={problem ? "danger" : "muted"} numberOfLines={1}>
+                  <Text size="xs" tnum={!problem} tone={problem ? "danger" : "muted"} numberOfLines={1}>
                     {problem || registrationNumber}
                   </Text>
                 </View>
@@ -98,9 +98,9 @@ const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (chang
                 onFocus={() => setFocused(id)}
                 onBlur={() => setFocused(null)}
                 cursorColor={colors.accent}
-                style={[fieldStyle({ focused: focused === id, error: Boolean(problem) }), { width: 84, minHeight: 44, textAlign: "right", color: colors.text, fontFamily: fonts.mono, fontSize: 16, outlineWidth: 0 }]}
+                style={[fieldStyle({ focused: focused === id, error: Boolean(problem) }), { width: 84, minHeight: 44, textAlign: "right", color: colors.text, fontFamily: fonts.sans, fontSize: 16, outlineWidth: 0 }]}
               />
-              <Text mono tone={grade === "F" ? "danger" : "text"} style={{ width: 36, textAlign: "right" }}>
+              <Text tnum tone={grade === "F" ? "danger" : "text"} style={{ width: 36, textAlign: "right" }}>
                 {grade ? gradeLabel(grade) : ""}
               </Text>
             </View>
@@ -136,7 +136,7 @@ export default function Results() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Tabs.Screen options={{ headerRight: () => <HeaderButton onPress={() => router.push("/records/results")}>Records</HeaderButton> }} />
+      <Tabs.Screen options={{ headerRight: () => <View style={{ marginRight: 14 }}><HeaderButton onPress={() => router.push("/records/results")}>Records</HeaderButton></View> }} />
       {sheet.data && sheet.data.students.length > 0 ? (
         <Sheet key={`${subjectId} ${sheet.data.totalMarks}`} sheet={sheet.data} controls={controls} />
       ) : (

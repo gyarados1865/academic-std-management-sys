@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, use
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSubmit } from "@/lib/hooks";
-import { useColors } from "@/lib/theme";
+import { OnCard, useColors } from "@/lib/theme";
 import { Text } from "./text";
 import { Button, IconButton, Notice } from "./ui";
 
@@ -15,43 +15,45 @@ export const Sheet = ({ title, note, onClose, children, footer, fixed }: SheetPr
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const body = { paddingHorizontal: 20, paddingBottom: footer ? 20 : Math.max(20, insets.bottom + 12) };
+  const body = { paddingHorizontal: 22, paddingBottom: footer ? 20 : Math.max(20, insets.bottom + 12) };
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "web"} style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Pressable accessibilityLabel="Close" onPress={onClose} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim }} />
-        <View
-          accessibilityViewIsModal
-          style={{ maxHeight: height - insets.top - 24, width: "100%", maxWidth: 640, alignSelf: "center", backgroundColor: colors.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, flexShrink: 1 }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 8, paddingTop: 10, paddingBottom: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text medium size="lg" accessibilityRole="header">
-                {title}
-              </Text>
-              {note && (
-                <Text size="sm" tone="text2">
-                  {note}
+    <OnCard value>
+      <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== "web"} style={{ flex: 1, justifyContent: "flex-end" }}>
+          <Pressable accessibilityLabel="Close" onPress={onClose} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim }} />
+          <View
+            accessibilityViewIsModal
+            style={{ maxHeight: height - insets.top - 24, width: "100%", maxWidth: 640, alignSelf: "center", backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, flexShrink: 1 }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 22, paddingRight: 12, paddingTop: 14, paddingBottom: 12, gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text medium size="lg" accessibilityRole="header">
+                  {title}
                 </Text>
-              )}
+                {note && (
+                  <Text size="sm" tone="text2">
+                    {note}
+                  </Text>
+                )}
+              </View>
+              <IconButton filled label="Close" icon={X} onPress={onClose} />
             </View>
-            <IconButton label="Close" icon={X} onPress={onClose} />
+            {fixed ? (
+              <View style={[body, { flexShrink: 1 }]}>{children}</View>
+            ) : (
+              <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={[body, { gap: 18 }]} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            )}
+            {footer && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 10, paddingHorizontal: 22, paddingTop: 12, paddingBottom: Math.max(16, insets.bottom + 8), borderTopWidth: 1, borderColor: colors.line }}>
+                {footer}
+              </View>
+            )}
           </View>
-          {fixed ? (
-            <View style={[body, { flexShrink: 1 }]}>{children}</View>
-          ) : (
-            <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={[body, { gap: 18 }]} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
-          )}
-          {footer && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(16, insets.bottom + 8), borderTopWidth: 1, borderColor: colors.line }}>
-              {footer}
-            </View>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        </KeyboardAvoidingView>
+      </Modal>
+    </OnCard>
   );
 };
 

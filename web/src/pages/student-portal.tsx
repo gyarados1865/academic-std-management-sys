@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
 import { ownPhotoPath } from "@shared/people";
 import { genders } from "@shared/resources";
-import { type Counts, allowance, allowanceLine, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
+import { allowanceLine, classToWatch, countParts, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
 import { weeklyPoints } from "@shared/trend";
 import type { Id, OpenClass, StudentClass, StudentHome } from "@shared/types";
 import { Avatar } from "../components/avatar";
@@ -32,12 +32,6 @@ const withHome = (Page: (props: { home: StudentHome }) => ReactNode) => () => {
   if (query.error) return <Failed error={query.error} retry={query.refetch} />;
   return <Page home={query.data} />;
 };
-
-const countParts = ({ present, late, absent }: Counts) => [
-  { label: "Present", value: present, tone: "present" as const },
-  { label: "Late", value: late, tone: "late" as const },
-  { label: "Absent", value: absent, tone: "absent" as const },
-];
 
 const NoRecords = () => {
   const { email } = useUser();
@@ -81,16 +75,12 @@ const ClassRow = ({ row, home, index }: { row: StudentClass; home: StudentHome; 
   );
 };
 
-/** The class that needs the most care: the one below its minimum, or the one with the least room above it. */
-const Care = ({ classes }: { classes: StudentClass[] }) => {
-  const marked = classes.flatMap((row) => {
-    const room = allowance(row.attendance, row.minimumAttendance);
-    return room ? [{ row, room: room.needed === 0 ? room.spare : -(room.needed ?? Infinity) }] : [];
-  });
-  if (!marked.length) return null;
-  const { row, room } = marked.reduce((least, next) => (next.room < least.room ? next : least));
+const Watch = ({ classes }: { classes: StudentClass[] }) => {
+  const watch = classToWatch(classes);
+  if (!watch) return null;
+  const { row, below } = watch;
   return (
-    <WideTile to={`/student/attendance?class=${row.id}`} tone={room < 0 ? "peach" : "lime"} icon={room < 0 ? TriangleAlert : CalendarCheck} title={row.name}>
+    <WideTile to={`/student/attendance?class=${row.id}`} tone={below ? "peach" : "lime"} icon={below ? TriangleAlert : CalendarCheck} title={row.name}>
       {allowanceLine(row.attendance, row.minimumAttendance)}
     </WideTile>
   );
@@ -178,7 +168,7 @@ export const StudentOverview = withHome(({ home }) => {
               </Tile>
             </div>
             <div className="mt-3 empty:hidden">
-              <Care classes={now} />
+              <Watch classes={now} />
             </div>
           </Card>
           <Card>
@@ -276,10 +266,7 @@ export const StudentAttendance = withHome(({ home }) => {
               {total > 0 && (
                 <Card>
                   <h2 className="mb-4 font-medium">Share of classes</h2>
-                  <Shares
-                    name="Share of classes"
-                    parts={countParts(counts)}
-                  />
+                  <Shares name="Share of classes" parts={countParts(counts)} />
                 </Card>
               )}
               {!chosen && withMarks.length > 0 && (

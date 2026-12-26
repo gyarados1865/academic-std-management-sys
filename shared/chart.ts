@@ -32,3 +32,14 @@ export const referenceLabel = (points: Point[], reference?: Reference) => {
   const atRight = Math.abs(right) > Math.abs(left);
   return { atRight, below: (atRight ? right : left) > 0 };
 };
+
+/** A smooth line through the points, flat at each of them, so it never swings above or below what was measured. */
+export const curve = (spots: [number, number][]) =>
+  spots
+    .map(([x, y], index) => {
+      if (!index) return `M${x} ${y}`;
+      const [px, py] = spots[index - 1]!;
+      const middle = (px + x) / 2;
+      return `C${middle} ${py} ${middle} ${y} ${x} ${y}`;
+    })
+    .join("");

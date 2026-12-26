@@ -2,22 +2,12 @@ import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 
+import { curve } from "@shared/chart";
 import type { Point } from "@shared/trend";
 import { useWidth } from "./charts";
 import { BigNumber } from "./stats";
 
 const HEIGHT = 92;
-
-/** A smooth line through the points, flat at each of them, so it never swings above or below what was measured. */
-const curve = (spots: [number, number][]) =>
-  spots
-    .map(([x, y], index) => {
-      if (!index) return `M${x} ${y}`;
-      const [px, py] = spots[index - 1]!;
-      const middle = (px + x) / 2;
-      return `C${middle} ${py} ${middle} ${y} ${x} ${y}`;
-    })
-    .join("");
 
 const Line = ({ points, name, active, onActive }: { points: Point[]; name: string; active: number; onActive: (index: number | null) => void }) => {
   const [ref, width] = useWidth();

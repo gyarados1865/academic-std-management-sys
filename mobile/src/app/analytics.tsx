@@ -25,7 +25,7 @@ export default function Analytics() {
 
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching && !query.isPlaceholderData}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -14, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}>
         <Filter label="Period" all={null} value={period} choices={periods} onChange={setPeriod} />
         {custom && (
           <>

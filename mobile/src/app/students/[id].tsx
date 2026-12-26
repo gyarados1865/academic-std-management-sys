@@ -1,4 +1,4 @@
-import { day, gradeLabel, monthOf, percent, sentence, shortDay, statusLabel } from "@shared/format";
+import { day, gradeLabel, sentence } from "@shared/format";
 import { attendanceRate, averageOf } from "@shared/marks";
 import { resources } from "@shared/resources";
 import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
@@ -8,8 +8,9 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { PhotoButton } from "@/components/avatar";
+import { CardHead, Quiet } from "@/components/board";
 import { BarList } from "@/components/charts";
-import { Mark } from "@/components/marks";
+import { MarkHistory } from "@/components/history";
 import { RecordForm } from "@/components/record-form";
 import { DeleteRecord } from "@/components/records";
 import { Stat, StatGrid } from "@/components/stats";
@@ -30,16 +31,6 @@ type Detail = Row & {
   enrollments: { id: Id; status: string; subject: Subject }[];
   attendances: { id: Id; date: string; status: AttendanceStatus; subjectId: Id }[];
   results: { id: Id; marks: number; totalMarks: number; grade: Grade; remarks: string | null; subject: Subject }[];
-};
-
-/** Entries by month, newest month first, in the order they arrive. */
-const byMonth = (entries: Detail["attendances"]) => {
-  const months = new Map<string, Detail["attendances"]>();
-  for (const entry of entries) {
-    const key = entry.date.slice(0, 7);
-    months.set(key, [...(months.get(key) ?? []), entry]);
-  }
-  return [...months];
 };
 
 export default function Student() {
@@ -84,7 +75,7 @@ export default function Student() {
             {student.name}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14 }}>
-            <Text size="sm" mono tone="text2">
+            <Text size="sm" tnum tone="text2">
               {student.registrationNumber}
             </Text>
             <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
@@ -111,65 +102,32 @@ export default function Student() {
       </StatGrid>
 
       <Card>
-        <Text medium accessibilityRole="header" style={{ marginBottom: 12 }}>
-          Attendance
-        </Text>
-        {attendances.length === 0 && (
-          <Text size="sm" tone="muted" style={{ textAlign: "center", paddingVertical: 24 }}>
-            No attendance yet
-          </Text>
-        )}
-        {byMonth(attendances).map(([month, entries], index) => (
-          <View key={month} style={{ borderTopWidth: index ? 1 : 0, borderColor: colors.rule, paddingTop: index ? 10 : 0, paddingBottom: 10 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-              <Text size="sm" tone="muted">
-                {monthOf(`${month}-01`)}
-              </Text>
-              <Text size="sm" mono tone="muted">
-                {percent(attendanceRate(entries))}
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
-              {[...entries].reverse().map(({ id: key, date, status, subjectId }) => (
-                <View key={key} accessible accessibilityLabel={`${shortDay(date)}, ${subjectName.get(subjectId) ?? "Subject"}: ${statusLabel[status]}`}>
-                  <Mark status={status} size={20} />
-                </View>
-              ))}
-            </View>
-          </View>
-        ))}
+        <CardHead title="Attendance" />
+        <MarkHistory days={attendances.map((entry) => ({ ...entry, subject: subjectName.get(entry.subjectId) ?? "Subject" }))} />
       </Card>
 
       {bySubject.length > 0 && (
         <Card>
-          <Text medium accessibilityRole="header" style={{ marginBottom: 14 }}>
-            Attendance by subject
-          </Text>
+          <CardHead title="Attendance by subject" />
           <BarList items={bySubject} minimum={minimumAttendance} />
         </Card>
       )}
 
       <Card>
-        <Text medium accessibilityRole="header" style={{ marginBottom: 4 }}>
-          Results
-        </Text>
-        {results.length === 0 && (
-          <Text size="sm" tone="muted" style={{ textAlign: "center", paddingVertical: 24 }}>
-            No results yet
-          </Text>
-        )}
+        <CardHead title="Results" />
+        {results.length === 0 && <Quiet>No results yet</Quiet>}
         {results.map(({ id: key, subject, marks, totalMarks, grade, remarks }, index) => (
           <View key={key} style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, borderTopWidth: index ? 1 : 0, borderColor: colors.rule }}>
             <View style={{ flex: 1 }}>
               <Text>{subject.name}</Text>
-              <Text size="xs" mono={!remarks} tone="muted">
+              <Text size="xs" tnum={!remarks} tone="muted">
                 {remarks || subject.code}
               </Text>
             </View>
-            <Text size="sm" mono tone="text2">
+            <Text size="sm" tnum tone="text2">
               {marks} / {totalMarks}
             </Text>
-            <Text mono tone={grade === "F" ? "danger" : "text"} style={{ width: 30, textAlign: "right" }}>
+            <Text tnum tone={grade === "F" ? "danger" : "text"} style={{ width: 30, textAlign: "right" }}>
               {gradeLabel(grade)}
             </Text>
           </View>
@@ -177,9 +135,7 @@ export default function Student() {
       </Card>
 
       <Card>
-        <Text medium accessibilityRole="header" style={{ marginBottom: 4 }}>
-          Details
-        </Text>
+        <CardHead title="Details" />
         <Facts
           items={[
             ["Department", student.department.name],

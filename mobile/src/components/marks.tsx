@@ -37,9 +37,9 @@ export const Pen = ({ strokes: lines, color, size, delay = 0 }: { strokes: strin
 );
 
 /** One pen mark: a tick, a cross, or an L. With `drawn` it appears stroke by stroke. */
-export const Mark = ({ status, drawn, size = 22 }: { status: AttendanceStatus; drawn?: boolean; size?: number }) => {
+export const Mark = ({ status, drawn, size = 22, delay }: { status: AttendanceStatus; drawn?: boolean; size?: number; delay?: number }) => {
   const color = useInk(status);
-  if (drawn) return <Pen strokes={strokes[status]} color={color} size={size} />;
+  if (drawn) return <Pen strokes={strokes[status]} color={color} size={size} delay={delay} />;
   return (
     <Svg viewBox="0 0 22 22" width={size} height={size} fill="none">
       {strokes[status].map((d) => (

@@ -1,6 +1,7 @@
-import { IBMPlexMono_400Regular } from "@expo-google-fonts/ibm-plex-mono/400Regular";
-import { IBMPlexSans_400Regular } from "@expo-google-fonts/ibm-plex-sans/400Regular";
-import { IBMPlexSans_500Medium } from "@expo-google-fonts/ibm-plex-sans/500Medium";
+import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
+import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
+import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
+import { wrongPortal } from "@shared/portals";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -11,17 +12,25 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { fonts } from "@/components/text";
-import { ToastProvider } from "@/components/toast";
+import { ToastProvider, useToast } from "@/components/toast";
 import { Failed } from "@/components/ui";
 import { onSignedOut, queryClient } from "@/lib/api";
 import { type SessionUser, useSession } from "@/lib/auth";
 import { UserContext } from "@/lib/hooks";
+import { useNews } from "@/lib/notifications";
+import { door, portalOf, rememberPortal } from "@/lib/portal";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
 
+const News = () => {
+  useNews();
+  return null;
+};
+
 const App = () => {
   const { colors, isDark } = useTheme();
+  const toast = useToast();
   const { data: session, isPending, error, refetch } = useSession();
   // Screens stay up for a moment while signing out, and still need someone to show.
   const user = useRef<SessionUser | null>(null);
@@ -40,7 +49,14 @@ const App = () => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
 
-  const signedIn = Boolean(session);
+  const portal = session && portalOf(session.user.role);
+  useEffect(() => {
+    if (!portal) return;
+    if (door.wanted && door.wanted !== portal) toast(wrongPortal(portal));
+    door.wanted = null;
+    rememberPortal(portal);
+  }, [portal, toast]);
+
   if (!checked) {
     // A server that can't be reached is not the same as being signed out.
     return isPending ? null : (
@@ -50,9 +66,15 @@ const App = () => {
     );
   }
 
+  const signedIn = Boolean(session);
+  const waiting = session?.user.approval === "PENDING" || session?.user.approval === "DISAPPROVED";
+  const inside = signedIn && !waiting;
+  /** Where someone goes when the screen they are on, or ask for, is not theirs. */
+  const home = !portal ? "sign-in" : waiting ? "waiting" : portal === "teacher" ? "(teacher)" : portal;
   return (
     <UserContext value={user.current}>
       <StatusBar style={isDark ? "light" : "dark"} />
+      {inside && <News key={session!.user.id} />}
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.page },
@@ -63,18 +85,27 @@ const App = () => {
           contentStyle: { backgroundColor: colors.page },
         }}
       >
-        <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Protected redirectTo={home} guard={inside && portal === "teacher"}>
+          <Stack.Screen name="(teacher)" options={{ headerShown: false }} />
           <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
-          <Stack.Screen name="account" options={{ title: "Account" }} />
+          <Stack.Screen name="requests" options={{ title: "Requests" }} />
           <Stack.Screen name="students/[id]" options={{ title: "" }} />
           <Stack.Screen name="records/[name]" options={{ title: "" }} />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && session?.user.role === "admin"}>
-          <Stack.Screen name="admin/users" options={{ title: "Users" }} />
-          <Stack.Screen name="admin/activity" options={{ title: "Activity" }} />
+        <Stack.Protected redirectTo={home} guard={inside && portal === "student"}>
+          <Stack.Screen name="student" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected redirectTo={home} guard={inside && portal === "admin"}>
+          <Stack.Screen name="admin" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={signedIn && waiting}>
+          <Stack.Screen name="waiting" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside}>
+          <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
+          <Stack.Screen name="account" options={{ title: "Account" }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={!signedIn}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
           <Stack.Screen name="sign-up" options={{ headerShown: false }} />
           <Stack.Screen name="reset-password" options={{ headerShown: false }} />
@@ -85,7 +116,7 @@ const App = () => {
 };
 
 export default function RootLayout() {
-  const [loaded, failed] = useFonts({ [fonts.sans]: IBMPlexSans_400Regular, [fonts.sansMedium]: IBMPlexSans_500Medium, [fonts.mono]: IBMPlexMono_400Regular });
+  const [loaded, failed] = useFonts({ [fonts.sans]: Geist_400Regular, [fonts.sansMedium]: Geist_500Medium, [fonts.sansSemibold]: Geist_600SemiBold });
   if (!loaded && !failed) return null;
   return (
     <QueryClientProvider client={queryClient}>
