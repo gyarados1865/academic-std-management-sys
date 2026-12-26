@@ -1,0 +1,61 @@
+import { lazy } from "react";
+import { createBrowserRouter } from "react-router";
+
+import { Shell } from "./components/shell";
+import { ResetPassword, SignIn, SignUp } from "./pages/auth";
+import { Landing } from "./pages/landing";
+import { Crashed, NotFound } from "./pages/problem";
+
+/** Pages behind the sign-in load when they are first opened. */
+const page = <Name extends string>(load: () => Promise<Record<Name, () => React.ReactNode>>, name: Name) =>
+  lazy(() => load().then((module) => ({ default: module[name] })));
+
+const Overview = page(() => import("./pages/overview"), "Overview");
+const Attendance = page(() => import("./pages/attendance"), "Attendance");
+const Results = page(() => import("./pages/results"), "Results");
+const Analytics = page(() => import("./pages/analytics"), "Analytics");
+const Student = page(() => import("./pages/student"), "Student");
+const Account = page(() => import("./pages/account"), "Account");
+const AdminUsers = page(() => import("./pages/admin-users"), "AdminUsers");
+const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivity");
+const Records = lazy(() => import("./pages/records").then((module) => ({ default: module.Records })));
+
+export const router = createBrowserRouter([
+  {
+    errorElement: <Crashed />,
+    children: [
+      { path: "/", element: <Landing /> },
+      { path: "/sign-in", element: <SignIn /> },
+      { path: "/sign-up", element: <SignUp /> },
+      { path: "/reset-password", element: <ResetPassword /> },
+      {
+        element: <Shell />,
+        children: [
+          {
+            errorElement: <Crashed />,
+            children: [
+              { path: "/overview", element: <Overview /> },
+              { path: "/attendance", element: <Attendance /> },
+              { path: "/attendance/records", element: <Records key="attendances" name="attendances" /> },
+              { path: "/results", element: <Results /> },
+              { path: "/results/records", element: <Records key="results" name="results" /> },
+              { path: "/analytics", element: <Analytics /> },
+              { path: "/students", element: <Records key="students" name="students" /> },
+              { path: "/students/:id", element: <Student /> },
+              { path: "/teachers", element: <Records key="teachers" name="teachers" /> },
+              { path: "/enrollments", element: <Records key="enrollments" name="enrollments" /> },
+              { path: "/departments", element: <Records key="departments" name="departments" /> },
+              { path: "/courses", element: <Records key="courses" name="courses" /> },
+              { path: "/semesters", element: <Records key="semesters" name="semesters" /> },
+              { path: "/subjects", element: <Records key="subjects" name="subjects" /> },
+              { path: "/account", element: <Account /> },
+              { path: "/admin/users", element: <AdminUsers /> },
+              { path: "/admin/activity", element: <AdminActivity /> },
+            ],
+          },
+        ],
+      },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);

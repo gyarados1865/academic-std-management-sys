@@ -1,0 +1,83 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useOutletContext, useSearchParams } from "react-router";
+
+import { ApiError, api } from "./api";
+import type { SessionUser } from "./auth";
+import type { Analytics, Options, Page, Row } from "./types";
+
+export const useUser = () => {
+  const user = useOutletContext<SessionUser>();
+  return { ...user, minimumAttendance: user.minimumAttendance ?? 75 };
+};
+
+/** Runs an action and keeps track of whether it is busy and what went wrong. */
+export const useSubmit = <Args extends unknown[]>(action: (...args: Args) => Promise<unknown>) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  const submit = async (...args: Args) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action(...args);
+      return true;
+    } catch (reason) {
+      setError(reason as Error);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fields = error instanceof ApiError ? error.fields : {};
+  return { busy, submit, fields, message: error?.message ?? "" };
+};
+
+/** Filters live in the address, so a filtered page can be reloaded, bookmarked and gone back to. */
+export const useUrlState = () => {
+  const [params, setParams] = useSearchParams();
+  const get = (key: string) => params.get(key) ?? "";
+  const set = (changes: Record<string, string | undefined>) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("page");
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  return { get, set };
+};
+
+export const useDebounced = <T>(value: T, milliseconds = 250) => {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), milliseconds);
+    return () => clearTimeout(timer);
+  }, [value, milliseconds]);
+  return settled;
+};
+
+export const useOptions = () =>
+  useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
+
+type Query = Record<string, string | number | undefined>;
+
+export const useList = <T = Row>(path: string, query: Query) =>
+  useQuery({
+    queryKey: ["list", path, query],
+    queryFn: () => api<Page<T>>(`/${path}`, { query }),
+    placeholderData: keepPreviousData,
+  });
+
+export const useAnalytics = (query: Query) =>
+  useQuery({
+    queryKey: ["analytics", query],
+    queryFn: () => api<{ data: Analytics }>("/analytics", { query }).then(({ data }) => data),
+    placeholderData: keepPreviousData,
+  });

@@ -1,0 +1,117 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { MarkKey, type Marks, RegisterGrid } from "../components/register";
+import { NoSubjects, NobodyEnrolled, SubjectPicker, defaultSubject } from "../components/subject-picker";
+import { Tabs, attendanceTabs } from "../components/tabs";
+import { Button, Card, Failed, Input, Loading, Notice, PageHeader, useToast } from "../components/ui";
+import { Unsaved } from "../components/unsaved";
+import { api, queryClient } from "../lib/api";
+import { longDay, today } from "../lib/format";
+import { useOptions, useSubmit, useUrlState, useUser } from "../lib/hooks";
+import type { AttendanceStatus, Register } from "../lib/types";
+
+const Sheet = ({ register }: { register: Register }) => {
+  const { minimumAttendance } = useUser();
+  const toast = useToast();
+  const { students, days, date, subject } = register;
+
+  const saved: Marks = Object.fromEntries(students.map(({ id, marks }) => [id, marks[date]]));
+  const [changes, setChanges] = useState<Marks>({});
+  const marks = { ...saved, ...changes };
+  const marked = students.filter(({ id }) => marks[id]).length;
+  const dirty = students.some(({ id }) => marks[id] !== saved[id]);
+
+  const { submit, busy, message } = useSubmit(async () => {
+    const entries = students.flatMap(({ id }) => (marks[id] ? [{ studentId: id, status: marks[id] }] : []));
+    await api("/register", { method: "PUT", body: { subjectId: subject.id, date, marks: entries } });
+    await queryClient.invalidateQueries();
+    setChanges({});
+    toast(`Register saved for ${longDay(date)}`);
+  });
+
+  const markRest = () => setChanges((all) => ({ ...Object.fromEntries(students.filter(({ id }) => !marks[id]).map(({ id }) => [id, "PRESENT" as const])), ...all }));
+  const onMark = (id: string, status: AttendanceStatus) => setChanges((all) => ({ ...all, [id]: status }));
+
+  return (
+    <Card className="overflow-clip p-0!">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-rule px-5 py-4 max-md:px-4">
+        <div className="mr-auto">
+          <h2 className="font-medium">{longDay(date)}</h2>
+          <p className="tnum text-[13px] text-muted">
+            {marked} of {students.length} marked
+          </p>
+        </div>
+        <div className="max-md:hidden">
+          <MarkKey />
+        </div>
+        {marked < students.length && (
+          <Button variant="secondary" onClick={markRest}>
+            {marked ? "Mark the rest present" : "Mark all present"}
+          </Button>
+        )}
+      </div>
+      <RegisterGrid days={days} date={date} students={students} marks={marks} minimum={minimumAttendance} onMark={onMark} />
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-14 max-md:px-4">
+        <p className="mr-auto text-[13px] text-muted max-md:hidden">
+          Click a mark to change it, or press <kbd className="font-mono text-text-2">P</kbd>, <kbd className="font-mono text-text-2">L</kbd> or <kbd className="font-mono text-text-2">A</kbd>
+        </p>
+        {message && <Notice>{message}</Notice>}
+        <Button disabled={!dirty} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">
+          {busy ? "Saving" : dirty || !marked ? "Save register" : "Saved"}
+        </Button>
+      </div>
+      <Unsaved when={dirty && !busy} what="The marks you changed on this register haven't been saved." />
+    </Card>
+  );
+};
+
+export const Attendance = () => {
+  const url = useUrlState();
+  const options = useOptions();
+  const subjectId = url.get("subject") || defaultSubject(options.data);
+  const date = url.get("date") || today();
+
+  const register = useQuery({
+    queryKey: ["register", subjectId, date],
+    queryFn: () => api<{ data: Register }>("/register", { query: { subjectId, date } }).then(({ data }) => data),
+    enabled: Boolean(subjectId),
+  });
+
+  return (
+    <>
+      <PageHeader title="Attendance">
+        <Tabs items={attendanceTabs} />
+      </PageHeader>
+      {options.isPending ? (
+        <Loading />
+      ) : options.error ? (
+        <Failed error={options.error} retry={options.refetch} />
+      ) : options.data.subjects.length === 0 ? (
+        <NoSubjects />
+      ) : (
+        <>
+          <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,320px)_180px]">
+            <SubjectPicker options={options.data} value={subjectId} onChange={(subject) => url.set({ subject })} />
+            <Input label="Date" type="date" value={date} max={today()} onChange={(event) => event.target.value && url.set({ date: event.target.value })} />
+          </div>
+          {register.isPending ? (
+            <Card>
+              <Loading rows={10} />
+            </Card>
+          ) : register.error ? (
+            <Card>
+              <Failed error={register.error} retry={register.refetch} />
+            </Card>
+          ) : register.data.students.length === 0 ? (
+            <Card>
+              <NobodyEnrolled />
+            </Card>
+          ) : (
+            <Sheet key={`${subjectId} ${date}`} register={register.data} />
+          )}
+        </>
+      )}
+    </>
+  );
+};
