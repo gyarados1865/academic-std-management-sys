@@ -10,8 +10,8 @@ export type Column<T> = {
   label: string;
   sort?: string;
   numeric?: boolean;
-  /** Left out on phones. */
-  wide?: boolean;
+  /** Left out on phones, or with "xl" on every screen but a wide one. */
+  wide?: boolean | "xl";
   render: (row: T) => ReactNode;
 };
 
@@ -29,11 +29,13 @@ export const SearchBox = ({ url, placeholder }: { url: UrlState; placeholder: st
   return (
     <label className="relative block min-w-0 flex-1 basis-64">
       <span className="sr-only">Search</span>
-      <Search size={16} strokeWidth={1.5} className="pointer-events-none absolute top-3 left-3 text-muted" aria-hidden />
-      <input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder={placeholder} className={`${controlClass} pl-9`} />
+      <Search size={16} strokeWidth={1.5} className="pointer-events-none absolute top-3.5 left-4 text-muted" aria-hidden />
+      <input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder={placeholder} className={`${controlClass} pl-11`} />
     </label>
   );
 };
+
+const hides = (wide?: boolean | "xl") => (wide === "xl" ? "max-xl:hidden" : wide ? "max-md:hidden" : "");
 
 /** A sortable table with ruled rows. Columns marked `wide` drop out on phones. */
 export const DataTable = <T extends { id: string }>({
@@ -64,7 +66,7 @@ export const DataTable = <T extends { id: string }>({
                 key={label}
                 scope="col"
                 aria-sort={active ? (order === "asc" ? "ascending" : "descending") : undefined}
-                className={`h-10 px-3 font-normal whitespace-nowrap first:pl-5 last:pr-5 ${numeric ? "text-right" : ""} ${wide ? "max-md:hidden" : ""}`}
+                className={`h-10 px-3 font-normal whitespace-nowrap first:pl-5.5 last:pr-5.5 ${numeric ? "text-right" : ""} ${hides(wide)}`}
               >
                 {key && url ? (
                   <button
@@ -90,9 +92,9 @@ export const DataTable = <T extends { id: string }>({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/50">
+          <tr key={row.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-raised/60">
             {columns.map(({ label, render, numeric, wide }) => (
-              <td key={label} className={`h-14 px-3 py-2 first:pl-5 last:pr-5 ${numeric ? "tnum text-right whitespace-nowrap" : ""} ${wide ? "max-md:hidden" : ""}`}>
+              <td key={label} className={`h-15 px-3 py-2 first:pl-5.5 last:pr-5.5 ${numeric ? "tnum text-right whitespace-nowrap" : ""} ${hides(wide)}`}>
                 {render(row)}
               </td>
             ))}
@@ -112,7 +114,7 @@ export const Pages = ({ pagination, url }: { pagination: Page<unknown>["paginati
   const { page, limit, total, totalPages } = pagination;
   const from = (page - 1) * limit + 1;
   return (
-    <div className="flex h-14 items-center gap-1 border-t border-line pr-3 pl-5 text-[13px] text-muted">
+    <div className="flex h-14 items-center gap-1 border-t border-line pr-3 pl-5.5 text-[13px] text-muted">
       <p className="tnum mr-auto">{totalPages > 1 ? `${number(from)} to ${number(Math.min(total, page * limit))} of ${number(total)}` : `${number(total)} in total`}</p>
       {totalPages > 1 && (
         <>

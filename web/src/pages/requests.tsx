@@ -55,7 +55,7 @@ const RequestRow = ({ request }: { request: JoinRequest }) => {
       </div>
       <p className="mt-2 pl-13 text-sm text-text-2 max-sm:pl-0">
         <span className="text-text">
-          <span className="font-mono text-[12px] text-muted">{subject.code}</span> {subject.name}
+          <span className="text-muted">{subject.code}</span> {subject.name}
         </span>
         , {ago(createdAt)}
       </p>
@@ -116,7 +116,7 @@ const OpenClasses = ({ options }: { options: Options }) => {
                 onChange={(event) => submit([id], event.target.checked)}
                 label={
                   <span className="min-w-0 truncate">
-                    <span className="mr-2 font-mono text-[12px] text-muted">{code}</span>
+                    <span className="mr-2 text-muted">{code}</span>
                     {name}
                   </span>
                 }
@@ -158,7 +158,7 @@ export const Requests = () => {
           ]}
         />
       </PageHeader>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
         <Card className="overflow-hidden p-0!">
           {shown.length === 0 ? (
             <Empty drawing="graduate" title={status === "PENDING" ? "No requests waiting" : "Nothing declined"}>

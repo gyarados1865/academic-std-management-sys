@@ -51,7 +51,7 @@ export const ApprovalButtons = ({ user }: { user: Account }) => {
     }
   });
   return (
-    <span className="flex flex-wrap gap-2">
+    <span className="flex shrink-0 gap-2">
       <Button variant="secondary" disabled={busy} onClick={() => setAsking(true)}>
         Disapprove
       </Button>

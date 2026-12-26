@@ -10,12 +10,33 @@ import { Meter } from "./meter";
 import { CountUp } from "./motion";
 import { Card } from "./ui";
 
-/** A number that counts up, what it is, and what it compares to. */
+/** Counts up to a number. What comes after the decimal point stands back a little. */
+export const BigNumber = ({ value, unit = "", quiet = "text-muted" }: { value: number | null; unit?: string; quiet?: string }) =>
+  value === null ? (
+    "–"
+  ) : (
+    <CountUp
+      value={value}
+      decimals={Number.isInteger(value) ? 0 : 1}
+      format={(shown) => `${number(shown)}${unit}`}
+      draw={(text) => {
+        const [whole, part = ""] = text.split(/(?=[.%])(.*)/s);
+        return (
+          <>
+            {whole}
+            <span className={quiet}>{part}</span>
+          </>
+        );
+      }}
+    />
+  );
+
+/** A number, what it is, and what it compares to. */
 export const Stat = ({ label, value, unit = "", children }: { label: string; value: number | null; unit?: string; children?: ReactNode }) => (
   <Card className="max-sm:p-4!">
     <p className="text-sm text-text-2">{label}</p>
-    <p className="tnum mt-2 text-[32px] leading-10 font-medium tracking-[-0.015em] max-sm:text-[28px] max-sm:leading-9">
-      {value === null ? "–" : <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} format={(shown) => `${number(shown)}${unit}`} />}
+    <p className="mt-3 text-[36px] leading-10 font-medium tracking-[-0.035em] max-sm:text-[30px] max-sm:leading-9">
+      <BigNumber value={value} unit={unit} />
     </p>
     <p className="mt-1 min-h-5 text-[13px] leading-5 text-muted">{children}</p>
   </Card>
@@ -60,21 +81,21 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
                 <span className="min-w-0 flex-1">
                   <PersonLine person={student} size={36}>
                     <span className="block truncate">{student.name}</span>
-                    <span className="block truncate font-mono text-[12px] leading-4 text-muted">{student.registrationNumber}</span>
+                    <span className="block truncate text-[12px] leading-4 text-muted">{student.registrationNumber}</span>
                   </PersonLine>
                 </span>
                 <span className="@max-md:hidden">
                   <Strip recent={recent} />
                 </span>
                 <Meter value={rate} tone="absent" minimum={data.minimumAttendance} delay={index * 40} className="w-24 @max-lg:w-14" />
-                <span className="tnum w-12 text-right font-mono text-[13px]">{rate}%</span>
+                <span className="tnum w-12 text-right">{rate}%</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
       {total > limit && (
-        <Link to="/analytics" className="mt-3 self-start rounded text-sm text-accent-text underline decoration-accent-text/35 underline-offset-4 hover:decoration-accent-text">
+        <Link to="/analytics" className="mt-3 self-start rounded text-sm font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline">
           See all {total}
         </Link>
       )}

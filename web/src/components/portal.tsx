@@ -28,8 +28,8 @@ export const PortalPicker = ({ options, value, onChange }: { options: Portal[]; 
         return (
           <label
             key={portal}
-            className={`group relative block cursor-pointer overflow-hidden rounded-xl bg-card transition-shadow duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${
-              chosen ? "ring-2 ring-accent" : "ring-1 ring-line hover:ring-muted/60"
+            className={`group relative block cursor-pointer overflow-hidden rounded-[20px] bg-control transition-shadow duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${
+              chosen ? "ring-2 ring-text" : "hover:bg-bar"
             }`}
           >
             <input type="radio" name="portal" value={portal} checked={chosen} onChange={() => onChange(portal)} className="sr-only" />
@@ -46,7 +46,7 @@ export const PortalPicker = ({ options, value, onChange }: { options: Portal[]; 
                 <Mark status="PRESENT" size={18} drawn />
               </span>
             )}
-            <span className={`block py-2 text-center text-sm transition-colors duration-150 ${chosen ? "font-medium text-accent-text" : "text-text-2"}`}>{portals[portal].label}</span>
+            <span className={`block py-2 text-center text-sm transition-colors duration-150 ${chosen ? "font-medium" : "text-text-2"}`}>{portals[portal].label}</span>
           </label>
         );
       })}
@@ -68,10 +68,10 @@ const people: [string, number][] = [
 ];
 
 const Slip = ({ title, note, children }: { title: string; note: string; children: ReactNode }) => (
-  <div className="rise rounded-2xl bg-card p-4 shadow-float ring-1 ring-line">
+  <div className="rise surface rounded-3xl p-5 shadow-float">
     <p className="mb-3 flex items-baseline gap-3">
       <span className="mr-auto truncate font-medium">{title}</span>
-      <span className="tnum font-mono text-[13px] text-text-2">{note}</span>
+      <span className="tnum text-text-2">{note}</span>
     </p>
     {children}
   </div>
@@ -112,7 +112,7 @@ const slips: Record<Portal, () => ReactNode> = {
           <li key={label} className="flex items-center gap-3 text-sm">
             <span className="w-18 text-text-2">{label}</span>
             <Meter value={Math.max(3, (count / people[0]![1]) * 100)} delay={200 + index * 90} className="flex-1" />
-            <span className="tnum w-8 text-right font-mono text-[13px]">{count}</span>
+            <span className="tnum w-8 text-right">{count}</span>
           </li>
         ))}
       </ul>
@@ -165,13 +165,13 @@ export const Banner = ({ portal, title, note, lead, children }: { portal: Portal
   useTitle(title);
   const { name, position } = portalPhoto[portal];
   return (
-    <header className="relative mb-4">
-      <Photo first name={name} alt="" sizes="(min-width: 1024px) 1200px, 100vw" position={position} className="h-64 rounded-[20px] max-sm:h-44" />
-      <div className="rise relative mx-4 -mt-24 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-2xl bg-card p-5 shadow-float ring-1 ring-line max-sm:mx-3 max-sm:-mt-14 max-sm:p-4 sm:absolute sm:bottom-4 sm:left-4 sm:mx-0 sm:mt-0 sm:max-w-[calc(100%-32px)]">
+    <header className="relative">
+      <Photo first name={name} alt="" sizes="(min-width: 1280px) 640px, 100vw" position={position} className="h-72 rounded-[28px] max-sm:h-52 max-sm:rounded-3xl" />
+      <div className="rise surface absolute inset-x-3 bottom-3 flex sm:max-w-150 flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] p-4 shadow-float">
         {lead}
-        <div className={`min-w-0 ${lead ? "max-sm:flex-1" : ""}`}>
-          <h1 className="text-2xl leading-8 font-medium tracking-[-0.01em]">{title}</h1>
-          {note && <p className="mt-0.5 text-text-2">{note}</p>}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl leading-7 font-medium tracking-[-0.02em]">{title}</h1>
+          {note && <p className="mt-0.5 text-sm text-text-2">{note}</p>}
         </div>
         {children}
       </div>

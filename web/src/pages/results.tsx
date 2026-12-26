@@ -46,7 +46,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
 
   return (
     <Card className="overflow-clip p-0!">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-rule px-5 py-4 max-md:px-4">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-rule px-5.5 py-4 max-md:px-4">
         <div className="mr-auto">
           <h2 className="font-medium">{sheet.subject.name}</h2>
           <p className="tnum text-[13px] text-muted">
@@ -60,7 +60,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
             value={totalText}
             onChange={(event) => setTotalText(event.target.value)}
             error={total ? undefined : "Enter a number above 0"}
-            className="text-right font-mono"
+            className="tnum text-right"
           />
         </div>
       </div>
@@ -79,7 +79,7 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
             <th scope="col" className="w-24 px-3 text-right font-normal max-md:hidden">
               Percent
             </th>
-            <th scope="col" className="w-20 pr-5 text-right font-normal max-md:w-16 max-md:pr-4">
+            <th scope="col" className="w-20 pr-5.5 text-right font-normal max-md:w-16 max-md:pr-4">
               Grade
             </th>
           </tr>
@@ -92,11 +92,11 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
             const grade = known ? gradeFor(value, total) : null;
             return (
               <tr key={id} className="border-b border-rule last:border-0">
-                <td className="h-14 pr-3 pl-5 font-mono text-[13px] whitespace-nowrap text-muted max-md:hidden">{registrationNumber}</td>
+                <td className="tnum h-14 pr-3 pl-5.5 text-sm whitespace-nowrap text-muted max-md:hidden">{registrationNumber}</td>
                 <th scope="row" className="margin-rule h-14 max-w-0 px-3 text-left font-normal max-md:pl-4">
                   <PersonLine person={{ id, name, photoId }} size={32}>
                     <span className="block truncate">{name}</span>
-                    <span className={`block truncate text-[12px] leading-4 ${problem ? "text-danger-text" : "font-mono text-muted md:hidden"}`}>
+                    <span className={`block truncate text-[12px] leading-4 ${problem ? "text-danger-text" : "tnum text-muted md:hidden"}`}>
                       {problem || registrationNumber}
                     </span>
                   </PersonLine>
@@ -111,17 +111,17 @@ const Sheet = ({ sheet }: { sheet: Marksheet }) => {
                     value={marks[id]}
                     onChange={(event) => setChanges({ ...changes, [id]: event.target.value })}
                     onKeyDown={(event) => move(event, row)}
-                    className="h-9 w-full rounded-lg bg-card px-3 text-right font-mono ring-1 ring-line transition-shadow duration-150 hover:ring-muted/50 focus:outline-2 focus:outline-accent aria-invalid:ring-absent max-md:h-10 max-md:text-base"
+                    className="tnum h-10 w-full rounded-xl bg-control px-3 text-right ring-1 ring-line transition-shadow duration-150 hover:ring-muted/50 focus:outline-2 focus:outline-accent aria-invalid:ring-absent max-md:h-10 max-md:text-base"
                   />
                 </td>
-                <td className="tnum px-3 text-right font-mono text-[13px] text-text-2 max-md:hidden">{known ? `${Math.round((value / total) * 1000) / 10}%` : ""}</td>
-                <td className={`pr-5 text-right font-mono max-md:pr-4 ${grade === "F" ? "text-danger-text" : ""}`}>{grade && gradeLabel(grade)}</td>
+                <td className="tnum px-3 text-right text-text-2 max-md:hidden">{known ? `${Math.round((value / total) * 1000) / 10}%` : ""}</td>
+                <td className={`tnum pr-5.5 text-right font-medium max-md:pr-4 ${grade === "F" ? "text-danger-text" : ""}`}>{grade && gradeLabel(grade)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-15 max-md:px-4">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5.5 py-3 max-lg:bottom-[calc(72px+env(safe-area-inset-bottom))] max-md:px-4">
         <p className="mr-auto text-[13px] text-muted max-md:hidden">Press Enter to go to the next student. Leave a mark empty to enter it later</p>
         {message && <Notice>{message}</Notice>}
         <Button disabled={!dirty || problems > 0 || !total || !entered.length} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">

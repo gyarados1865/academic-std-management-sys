@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bell, CalendarX, ClipboardCheck, type LucideIcon, NotebookPen, PartyPopper, TriangleAlert, UserPlus, UserX, Users } from "lucide-react";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { type RefObject, useEffect, useRef } from "react";
+import { Link } from "react-router";
 
 import { ago } from "@shared/format";
 import type { Notification, Notifications } from "@shared/types";
 import { api, queryClient } from "../lib/api";
 import { useSubmit } from "../lib/hooks";
 import { Drawing } from "./drawing";
-import { Presence, useClosing } from "./motion";
+import { Presence } from "./motion";
+import { Panel, usePopover } from "./popover";
 import { Button, IconButton, Loading, useToast } from "./ui";
 
 const KEY = ["notifications"];
@@ -72,9 +73,9 @@ const Item = ({ item, onOpen }: { item: Notification; onOpen: () => void }) => {
           onOpen();
           if (!item.readAt) void markRead([item.id]);
         }}
-        className="flex gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised"
+        className="flex gap-3 rounded-2xl px-3 py-2.5 transition-colors duration-150 hover:bg-raised"
       >
-        <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${item.kind === "warning" ? "bg-absent/10 text-danger-text" : "bg-soft text-accent-text"}`}>
+        <span className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-full ${item.kind === "warning" ? "bg-absent/12 text-danger-text" : "bg-raised"}`}>
           <Icon size={17} strokeWidth={1.5} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
@@ -82,47 +83,25 @@ const Item = ({ item, onOpen }: { item: Notification; onOpen: () => void }) => {
           {item.body && <span className="mt-0.5 block text-[13px] leading-5 break-words text-text-2">{item.body}</span>}
           <span className="mt-0.5 block text-[13px] leading-5 text-muted">{ago(item.createdAt)}</span>
         </span>
-        {!item.readAt && <i className="mt-2 size-2 shrink-0 rounded-full bg-accent" role="img" aria-label="Unread" />}
+        {!item.readAt && <i className="mt-2 size-2 shrink-0 rounded-full bg-hot" role="img" aria-label="Unread" />}
       </Link>
     </li>
   );
 };
 
-const Panel = ({ id, data, button, onClose }: { id: string; data?: Notifications; button: RefObject<HTMLSpanElement | null>; onClose: () => void }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const closing = useClosing();
+const News = ({ id, data, button, onClose }: { id: string; data?: Notifications; button: RefObject<HTMLSpanElement | null>; onClose: () => void }) => {
   const clear = useSubmit(async () => {
     await api("/notifications", { method: "DELETE" });
     queryClient.setQueryData<Notifications>(KEY, { items: [], unread: 0 });
   });
 
-  useEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-    const outside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!ref.current?.contains(target) && !button.current?.contains(target)) onClose();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      onClose();
-      button.current?.querySelector("button")?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [button, onClose]);
-
   return (
-    <div
-      ref={ref}
+    <Panel
       id={id}
-      role="dialog"
-      aria-label="Notifications"
-      tabIndex={-1}
-      className={`panel fixed top-15 right-3 z-40 flex max-h-[calc(100dvh-140px)] w-[min(384px,calc(100vw-24px))] flex-col rounded-2xl bg-card shadow-float ring-1 ring-line outline-none lg:top-6 lg:right-auto lg:left-67 lg:max-h-[min(600px,calc(100dvh-48px))] ${closing ? "closing" : ""}`}
+      label="Notifications"
+      button={button}
+      onClose={onClose}
+      className="absolute top-full right-0 mt-3 flex max-h-[min(600px,calc(100dvh-120px))] w-96 flex-col max-lg:fixed max-lg:inset-x-3 max-lg:top-16 max-lg:mt-0 max-lg:w-auto sm:max-lg:left-auto sm:max-lg:w-96"
     >
       <div className="flex min-h-14 items-center gap-2 border-b border-line pr-2 pl-5">
         <h2 className="mr-auto font-medium">Notifications</h2>
@@ -155,38 +134,32 @@ const Panel = ({ id, data, button, onClose }: { id: string; data?: Notifications
           </div>
         </>
       )}
-    </div>
+    </Panel>
   );
 };
 
 export const NotificationBell = ({ className = "" }: { className?: string }) => {
   const { data } = useNotifications();
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLSpanElement>(null);
-  const id = useId();
-  const { pathname } = useLocation();
-  useEffect(() => setOpen(false), [pathname]);
+  const { open, toggle, close, button, id } = usePopover<HTMLSpanElement>();
   const unread = data?.unread ?? 0;
 
   return (
-    <div>
+    <div className="relative max-lg:static">
       <span ref={button} className="relative block">
-        <IconButton
-          label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-          aria-expanded={open}
-          aria-controls={open ? id : undefined}
-          onClick={() => setOpen(!open)}
-          className={className}
-        >
-          <Bell size={19} strokeWidth={1.5} aria-hidden />
+        <IconButton label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={className}>
+          <Bell size={19} strokeWidth={1.6} aria-hidden />
         </IconButton>
         {unread > 0 && (
-          <span key={unread} aria-hidden className="rise pointer-events-none absolute top-0.5 right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[11px] leading-none font-medium text-on-accent ring-2 ring-page">
+          <span
+            key={unread}
+            aria-hidden
+            className="rise tnum pointer-events-none absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-hot px-1 text-[11px] leading-none font-medium text-white ring-2 ring-canvas lg:ring-card"
+          >
             {unread > 99 ? "99+" : unread}
           </span>
         )}
       </span>
-      <Presence>{open && <Panel id={id} data={data} button={button} onClose={() => setOpen(false)} />}</Presence>
+      <Presence>{open && <News id={id} data={data} button={button} onClose={close} />}</Presence>
     </div>
   );
 };

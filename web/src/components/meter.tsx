@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-const tones = { accent: "bg-accent", present: "bg-present", late: "bg-late", absent: "bg-absent" };
+export const tones = { accent: "bg-accent", present: "bg-present", late: "bg-late", absent: "bg-absent" };
 
 /** A thin bar for a percentage, with a notch where the minimum is. */
 export const Meter = ({

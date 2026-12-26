@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChartLine, Check, NotebookPen, Plus, UserCheck, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -6,12 +6,15 @@ import { daysAgo, longDay, number, percent, today } from "@shared/format";
 import { isNewWorkspace, setupSteps } from "@shared/setup";
 import { attendanceParts, trendPoints } from "@shared/trend";
 import type { Analytics, Options } from "@shared/types";
+import { Board, CardHead, Line } from "../components/board";
 import { ChartCard, Columns, Shares } from "../components/charts";
 import { Drawing } from "../components/drawing";
-import { BelowMinimum, Change, Stat } from "../components/stats";
-import { Button, Card, Failed, Loading, Notice, PageHeader, buttonClass, useToast } from "../components/ui";
+import { Hero, HeroChange } from "../components/hero";
+import { BelowMinimum, Change } from "../components/stats";
+import { Tile, WideTile } from "../components/tile";
+import { Button, Card, Failed, Loading, Notice, PageHeader, buttonClass, useTitle, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
-import { useAnalytics, useOptions, useSubmit } from "../lib/hooks";
+import { useAnalytics, useOptions, useRequests, useSubmit } from "../lib/hooks";
 
 const Setup = ({ options, analytics }: { options: Options; analytics: Analytics }) => {
   const toast = useToast();
@@ -31,8 +34,8 @@ const Setup = ({ options, analytics }: { options: Options; analytics: Analytics 
         <Card className="p-0!">
           <ol>
             {steps.map(({ resource, label, note, done }, index) => (
-              <li key={resource} className="flex min-h-16 items-center border-b border-rule last:border-0">
-                <span className="margin-rule grid w-14 shrink-0 place-items-center self-stretch font-mono text-[13px] text-muted">
+              <li key={resource} className="flex min-h-18 items-center border-b border-rule px-5.5 last:border-0">
+                <span className="tnum mr-4 grid size-10.5 shrink-0 place-items-center rounded-full bg-raised font-medium">
                   {done ? <Check size={18} strokeWidth={2} className="text-present" aria-label="Done" /> : index + 1}
                 </span>
                 <span className="min-w-0 flex-1 px-4 py-3">
@@ -94,103 +97,146 @@ const Weeks = ({ data }: { data: Analytics }) => {
   );
 };
 
-/** The classes still waiting for today's register. There is no timetable, so every class with students counts. */
-const NotMarked = ({ classes }: { classes: Analytics["classes"] }) => {
+const plural = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;
+
+/** What is left for today. There is no timetable, so every class with students counts. */
+const Today = ({ data }: { data: Analytics }) => {
+  const { classes, results } = data;
   const waiting = classes.filter(({ students, marked }) => marked < students);
+  const [next] = waiting;
   return (
-    <Card className="flex flex-col">
-      <div className="mb-3 flex min-h-9 items-center gap-3">
-        <h2 className="mr-auto font-medium">{waiting.length ? "Not marked today" : "Today"}</h2>
-        {waiting.length > 0 && (
-          <span className="tnum text-[13px] text-muted">
-            {waiting.length} of {classes.length}
-          </span>
+    <Card>
+      <CardHead title="Today" note={longDay(today())}>
+        <Link to="/students?add=1" aria-label="Add a student" title="Add a student" className="hot-fill grid size-10.5 place-items-center rounded-full text-white transition-[filter] duration-150 hover:brightness-110">
+          <Plus size={20} strokeWidth={1.75} aria-hidden />
+        </Link>
+      </CardHead>
+      <div className="grid grid-cols-2 gap-3">
+        <Tile to="/attendance" tone="violet" icon={UserCheck} title="Mark a class">
+          {waiting.length ? `${plural(waiting.length, "register")} left` : "All done today"}
+        </Tile>
+        <Tile to="/results" tone="peach" icon={NotebookPen} title="Enter marks">
+          {results.total ? `${percent(results.average)} average` : "No results yet"}
+        </Tile>
+      </div>
+      <div className="mt-3">
+        {next ? (
+          <WideTile to={`/attendance?subject=${next.id}`} tone="lime" icon={CalendarDays} title={next.name}>
+            {next.code}, {next.marked ? `${next.marked} of ${next.students} marked` : `${plural(next.students, "student")}, not marked yet`}
+          </WideTile>
+        ) : (
+          <WideTile tone="lime" icon={CalendarCheck} title="Every register is marked">
+            Nothing left for today
+          </WideTile>
         )}
       </div>
-      {waiting.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-6 text-center text-sm text-muted">
-          <Drawing name="calendar" className="mb-4 w-44" />
-          Every register is marked today
-        </div>
-      ) : (
-        <ul className="-mx-2 max-h-80 overflow-y-auto">
-          {waiting.map(({ id, code, name, students, marked }) => (
-            <li key={id}>
-              <Link to={`/attendance?subject=${id}`} className="group flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-raised">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{name}</span>
-                  <span className="tnum block truncate text-[13px] leading-5 text-muted">
-                    <span className="font-mono text-[12px]">{code}</span>, {marked ? `${marked} of ${students} marked` : `${students} ${students === 1 ? "student" : "students"}`}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1 text-sm text-accent-text">
-                  Mark
-                  <ArrowRight size={16} strokeWidth={1.5} className="transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    </Card>
+  );
+};
+
+/** Every class with its attendance. The ones still waiting for today's register come first. */
+const Classes = ({ data }: { data: Analytics }) => {
+  const rates = new Map(data.attendance.bySubject.map(({ id, rate }) => [id, rate]));
+  const done = ({ students, marked }: Analytics["classes"][number]) => marked >= students;
+  const rows = [...data.classes].sort((a, b) => Number(done(a)) - Number(done(b)));
+  return (
+    <Card>
+      <CardHead title="Classes" note={`${plural(data.counts.students, "active student")} in ${plural(data.counts.departments, "department")}`} />
+      <ul className="max-h-100 overflow-x-clip overflow-y-auto">
+        {rows.map((row) => {
+          const rate = rates.get(row.id);
+          return (
+            <Line
+              key={row.id}
+              to={`/attendance?subject=${row.id}`}
+              icon={done(row) ? Check : UserCheck}
+              title={row.name}
+              note={`${row.code}, ${done(row) ? "marked today" : row.marked ? `${row.marked} of ${row.students} marked` : "not marked today"}`}
+              value={rate === undefined ? "–" : `${rate}%`}
+              valueNote={plural(row.students, "student")}
+              bad={rate !== undefined && rate < data.minimumAttendance}
+            />
+          );
+        })}
+      </ul>
     </Card>
   );
 };
 
 export const Overview = () => {
+  useTitle("Overview");
   const analytics = useAnalytics({ from: daysAgo(83), to: today(), today: today() });
   const options = useOptions();
+  const waiting = useRequests().data?.filter(({ status }) => status === "PENDING").length;
 
   if (analytics.isPending || options.isPending) return <Loading rows={8} />;
   if (analytics.error) return <Failed error={analytics.error} retry={analytics.refetch} />;
   if (options.error) return <Failed error={options.error} retry={options.refetch} />;
 
   const data = analytics.data;
-  const { attendance, results, counts, classes } = data;
+  const { attendance, results } = data;
   if (isNewWorkspace(data)) return <Setup options={options.data} analytics={data} />;
+  const change = attendance.rate !== null && attendance.previousRate !== null ? Math.round((attendance.rate - attendance.previousRate) * 10) / 10 : null;
 
   return (
     <>
-      <PageHeader title={longDay(today())} note="Attendance covers the last 12 weeks">
-        <Link to="/results" className={buttonClass("secondary")}>
-          Enter marks
-        </Link>
-        <Link to="/attendance" className={buttonClass()}>
-          Mark attendance
-        </Link>
-      </PageHeader>
-
-      <div className="grid grid-cols-2 gap-4 max-sm:gap-3 xl:grid-cols-4">
-        <Stat label="Attendance" value={attendance.rate} unit="%">
-          {attendance.previousRate !== null && (
-            <>
-              <Change now={attendance.rate} before={attendance.previousRate} /> vs the 12 weeks before
-            </>
-          )}
-        </Stat>
-        <Stat label="Average result" value={results.average} unit="%">
-          {results.total ? `${percent(results.passRate)} passed` : "No results yet"}
-        </Stat>
-        <Stat label="Active students" value={counts.students}>
-          in {counts.departments} {counts.departments === 1 ? "department" : "departments"}
-        </Stat>
-        <Stat label="Registers marked today" value={counts.markedToday}>
-          of {counts.classes} {counts.classes === 1 ? "class" : "classes"}
-        </Stat>
-      </div>
-
-      <div className="mt-4 grid gap-4 max-sm:mt-3 max-sm:gap-3 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+      <h1 className="sr-only">Overview</h1>
+      <Board
+        lead={
+          <Hero
+            label="Attendance"
+            period="Last 12 weeks"
+            value={attendance.rate}
+            unit="%"
+            compare={
+              change === null ? (
+                attendance.total ? "No earlier weeks to compare with" : "Mark a register to begin"
+              ) : (
+                <>
+                  {change !== 0 && <HeroChange up={change > 0}>{Math.abs(change)} points</HeroChange>}
+                  {change === 0 ? "Same as the 12 weeks before" : "vs the 12 weeks before"}
+                </>
+              )
+            }
+            points={trendPoints(data)}
+            pointUnit="%"
+            name="Attendance by week"
+            links={[
+              { to: "/attendance", label: "Register", icon: UserCheck },
+              { to: "/results", label: "Marks", icon: NotebookPen },
+              { to: "/requests", label: "Requests", icon: UserPlus, count: waiting },
+              { to: "/analytics", label: "Analytics", icon: ChartLine },
+            ]}
+          />
+        }
+        under={
+          <Card>
+            <CardHead title="Marks taken" note={`${number(attendance.total)} in the last 12 weeks`} />
+            {attendance.total ? <Shares name="Marks in the last 12 weeks" parts={attendanceParts(attendance)} /> : <p className="py-8 text-center text-sm text-muted">No attendance yet</p>}
+          </Card>
+        }
+        side={
+          <>
+            <Today data={data} />
+            <Classes data={data} />
+          </>
+        }
+      >
         <Weeks data={data} />
-        <NotMarked classes={classes} />
         <BelowMinimum data={data} limit={6} />
-        <Card>
-          <h2 className="mb-4 flex min-h-9 items-center font-medium">Marks in the last 12 weeks</h2>
-          {attendance.total ? (
-            <Shares name="Marks in the last 12 weeks" parts={attendanceParts(attendance)} />
-          ) : (
-            <p className="py-10 text-center text-sm text-muted">No attendance yet</p>
-          )}
-        </Card>
-      </div>
+        {results.total > 0 && (
+          <Card>
+            <CardHead title="Results" note="Every subject you have entered marks for" to="/results/records" />
+            <Shares
+              name="Results"
+              parts={[
+                { label: "Passed", value: results.total - (results.grades.find(({ grade }) => grade === "F")?.count ?? 0), tone: "accent" },
+                { label: "Failed", value: results.grades.find(({ grade }) => grade === "F")?.count ?? 0, tone: "absent" },
+              ]}
+            />
+          </Card>
+        )}
+      </Board>
     </>
   );
 };

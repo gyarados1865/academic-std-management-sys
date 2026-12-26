@@ -66,15 +66,15 @@ export const Waiting = ({ user }: { user: SessionUser }) => {
 
   return (
     <div className="grid min-h-dvh max-sm:grid-rows-[auto_1fr] sm:grid-cols-2 sm:p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <main className="relative flex flex-col bg-page px-6 py-6 max-sm:-mt-5 max-sm:rounded-t-[24px] max-sm:px-5 max-sm:pt-3 sm:rounded-[20px] lg:px-10">
+      <main className="surface relative flex flex-col px-6 py-6 max-sm:-mt-7 max-sm:rounded-t-[28px] max-sm:px-5 max-sm:pt-4 sm:rounded-[28px] lg:px-10">
         <div className="flex h-11 items-center">
           <span className="mr-auto">
             <Brand />
           </span>
-          <ThemeSwitch className="-mr-2 max-md:size-11!" />
+          <ThemeSwitch className="bg-control! max-md:size-11!" />
         </div>
         <div className="mx-auto flex w-full max-w-100 flex-1 flex-col justify-center py-10 max-sm:max-w-none max-sm:justify-start max-sm:py-6">
-          <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{refused ? "Your account was not approved" : `Almost there, ${user.name.split(" ")[0]}`}</h1>
+          <h1 className="text-[32px] leading-10 font-medium tracking-[-0.03em]">{refused ? "Your account was not approved" : `Almost there, ${user.name.split(" ")[0]}`}</h1>
           <p className="mt-2 text-text-2">
             {refused
               ? "An admin looked at your account and did not approve it. If you think this is a mistake, contact your school."
@@ -84,8 +84,8 @@ export const Waiting = ({ user }: { user: SessionUser }) => {
             {steps.map((step, index) => {
               const last = index === steps.length - 1;
               return (
-                <li key={step} className="flex h-13 items-center gap-4 border-b border-rule last:border-0">
-                  <span className="margin-rule grid w-11 place-items-center self-stretch">
+                <li key={step} className="flex h-15 items-center gap-4 border-b border-rule last:border-0">
+                  <span className="grid size-10 place-items-center rounded-full bg-control">
                     {last && !refused ? <span className="size-2.5 rounded-full border-2 border-late" /> : <Mark status={last ? "ABSENT" : "PRESENT"} drawn delay={250 + index * 180} />}
                   </span>
                   <span className={last && !refused ? "text-text-2" : ""}>{last ? (refused ? "Not approved by an admin" : "Waiting for an admin") : step}</span>
@@ -110,7 +110,7 @@ export const Waiting = ({ user }: { user: SessionUser }) => {
         </div>
       </main>
       <aside aria-hidden className="max-sm:order-first sm:pl-3">
-        <div className="relative overflow-hidden bg-raised max-sm:h-52 sm:sticky sm:top-3 sm:h-[calc(100dvh-24px)] sm:rounded-[20px]">
+        <div className="relative overflow-hidden bg-raised max-sm:h-52 sm:sticky sm:top-3 sm:h-[calc(100dvh-24px)] sm:rounded-[28px]">
           <PortalScene portal={user.role as Portal} />
         </div>
       </aside>

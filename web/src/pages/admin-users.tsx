@@ -218,7 +218,11 @@ export const AdminUsers = () => {
                 {user.name}
                 {user.id === me.id && <span className="text-muted"> (you)</span>}
               </span>
-              <span className="block text-[13px] leading-5 break-all text-muted">{user.email}</span>
+              <span className="block text-[13px] leading-5 wrap-anywhere text-muted">{user.email}</span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] leading-5 md:hidden">
+                <AccountStatus user={user} />
+                <span className="text-text-2">{portals[user.role].label}</span>
+              </span>
             </PersonLine>
           </button>
           {accountStatus(user) === "waiting" && (
@@ -229,9 +233,9 @@ export const AdminUsers = () => {
         </>
       ),
     },
-    { label: "Status", render: (user) => <AccountStatus user={user} /> },
+    { label: "Status", wide: true, render: (user) => <AccountStatus user={user} /> },
     { label: "Portal", wide: true, render: ({ role }) => portals[role].label },
-    { label: "Last seen", wide: true, render: ({ lastSeenAt }) => (lastSeenAt ? ago(lastSeenAt) : "Signed out") },
+    { label: "Last seen", wide: "xl", render: ({ lastSeenAt }) => (lastSeenAt ? ago(lastSeenAt) : "Signed out") },
     { label: "Joined", sort: "createdAt", wide: true, render: ({ createdAt }) => day(createdAt) },
   ];
 

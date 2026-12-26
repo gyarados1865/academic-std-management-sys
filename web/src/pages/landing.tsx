@@ -59,10 +59,10 @@ const students: RegisterStudent[] = sample.map(([name, past], index) => ({
 const Register = () => {
   const [marks, setMarks] = useState<Marks>(() => Object.fromEntries(sample.map(([, , now], index) => [index, letters[now]])));
   return (
-    <figure className="overflow-hidden rounded-[20px] bg-card shadow-float ring-1 ring-line">
-      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-5 py-4 max-md:px-4">
+    <figure className="surface overflow-hidden rounded-[28px] max-sm:rounded-3xl">
+      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-5.5 py-4 max-md:px-4">
         <span className="font-medium">Database Systems</span>
-        <span className="font-mono text-[13px] text-muted">CS-301</span>
+        <span className="tnum text-muted">CS-301</span>
         <span className="ml-auto text-[13px] text-muted max-lg:hidden">An example. Click today's column to mark it</span>
         <MarkKey />
       </figcaption>
@@ -92,14 +92,8 @@ const ClassPhoto = () => {
     setMarks(marks.map((mark, seat) => (seat === index ? STATUSES[(STATUSES.indexOf(mark) + 1) % STATUSES.length]! : mark)));
   };
   return (
-    <figure>
-      <Photo
-        first
-        name="class"
-        alt="A teacher talking to seven students in a lecture hall"
-        sizes="(min-width: 1024px) 660px, 100vw"
-        className="aspect-3/2 rounded-3xl shadow-float"
-      >
+    <figure className="relative h-full">
+      <Photo first name="class" alt="A teacher talking to seven students in a lecture hall" sizes="(min-width: 1024px) 840px, 100vw" className="aspect-3/2 h-full w-full rounded-[28px] max-sm:rounded-3xl">
         {seats.map(([left, top], index) => {
           const status = marks[index]!;
           return (
@@ -116,11 +110,17 @@ const ClassPhoto = () => {
           );
         })}
       </Photo>
-      <figcaption className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 text-sm">
-        <span className="mr-auto text-text-2">Press a student to change their mark</span>
-        <span className="tnum" aria-live="polite">
-          {count("PRESENT")} present, {count("LATE")} late, {count("ABSENT")} absent: <span className="font-medium">{attendanceRate(marks.map((status) => ({ status })))}%</span>
+      <figcaption className="surface absolute top-3 left-3 flex items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-[13px] leading-5 max-sm:static max-sm:mt-3 max-sm:rounded-3xl">
+        <span className="rounded-full bg-pill px-3 py-1 text-sm font-medium text-on-pill" aria-live="polite">
+          {attendanceRate(marks.map((status) => ({ status })))}%<span className="sr-only"> attended</span>
         </span>
+        {touched ? (
+          <span className="tnum">
+            {count("PRESENT")} present, {count("LATE")} late, {count("ABSENT")} absent
+          </span>
+        ) : (
+          "Press a student to change their mark"
+        )}
       </figcaption>
     </figure>
   );
@@ -154,10 +154,10 @@ const Marksheet = () => {
                   inputMode="numeric"
                   value={score}
                   onChange={(event) => setScores({ ...scores, [name]: event.target.value.replace(/\D/g, "").slice(0, 3) })}
-                  className="h-9 w-16 rounded-lg bg-card px-3 text-right font-mono ring-1 ring-line focus:outline-2 focus:outline-accent max-md:text-base"
+                  className="tnum h-10 w-18 rounded-xl bg-control px-3 text-right ring-1 ring-line focus:outline-2 focus:outline-accent max-md:text-base"
                 />
               </td>
-              <td className={`w-12 text-right font-mono ${valid && gradeFor(value, 100) === "F" ? "text-danger-text" : ""}`}>{valid ? gradeLabel(gradeFor(value, 100)) : "–"}</td>
+              <td className={`tnum w-12 text-right font-medium ${valid && gradeFor(value, 100) === "F" ? "text-danger-text" : ""}`}>{valid ? gradeLabel(gradeFor(value, 100)) : "–"}</td>
             </tr>
           );
         })}
@@ -185,7 +185,7 @@ const Minimum = () => {
       <label className="block">
         <span className="flex items-baseline gap-3">
           <span className="mr-auto font-medium">Minimum attendance</span>
-          <span className="tnum font-mono text-lg">{minimum}%</span>
+          <span className="text-[28px] leading-8 font-medium tracking-[-0.03em]">{minimum}%</span>
         </span>
         <input type="range" min={50} max={95} value={minimum} onChange={(event) => setMinimum(Number(event.target.value))} className="mt-3 block w-full" />
       </label>
@@ -206,7 +206,7 @@ const Minimum = () => {
                 <Strip recent={recent(marks)} />
               </span>
               <Meter value={rate} tone={short ? "absent" : "present"} minimum={minimum} delay={index * 60} className="w-28 max-sm:w-20" />
-              <span className={`tnum w-10 text-right font-mono text-[13px] transition-colors duration-200 ${short ? "text-danger-text" : ""}`}>{rate}%</span>
+              <span className={`tnum w-10 text-right transition-colors duration-200 ${short ? "text-danger-text" : ""}`}>{rate}%</span>
             </li>
           );
         })}
@@ -257,20 +257,22 @@ const Access = () => (
 /** The three ways in, each with its photograph. */
 const Portals = () => (
   <Reveal>
-    <section className="mx-auto max-w-[1200px] px-6 py-16 max-md:px-4 max-md:py-10">
-      <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">One register, seen from three sides</h2>
-      <p className="mt-3 max-w-[60ch] text-base leading-6 text-text-2">What a teacher marks, the student sees straight away. New accounts wait for an admin, so nobody walks in unannounced.</p>
-      <ul className="mt-9 grid gap-5 sm:grid-cols-3 max-sm:gap-4">
+    <section className="mx-auto max-w-[1440px] px-3 py-16 max-md:px-4 max-md:py-10">
+      <h2 className="px-1 text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">One register, seen from three sides</h2>
+      <p className="mt-3 max-w-[60ch] px-1 text-base leading-6 text-text-2">What a teacher marks, the student sees straight away. New accounts wait for an admin, so nobody walks in unannounced.</p>
+      <ul className="mt-8 grid gap-3.5 sm:grid-cols-3">
         {PORTALS.map((portal, index) => (
           <li key={portal} className="rise" style={{ "--delay": `${index * 90}ms` } as CSSProperties}>
-            <Link to={`/sign-in?portal=${portal}`} className="group block overflow-hidden rounded-[20px] bg-card ring-1 ring-line transition-shadow duration-150 hover:ring-muted/60">
-              <Photo name={portalPhoto[portal].name} alt="" position={portalPhoto[portal].position} sizes="(min-width: 640px) 380px, 100vw" className="aspect-4/3 max-sm:aspect-2/1" />
+            <Link to={`/sign-in?portal=${portal}`} className="group surface block h-full overflow-hidden rounded-[28px] max-sm:rounded-3xl">
+              <Photo name={portalPhoto[portal].name} alt="" position={portalPhoto[portal].position} sizes="(min-width: 640px) 470px, 100vw" className="aspect-3/2 max-sm:aspect-2/1" />
               <span className="flex items-center gap-4 p-5 max-sm:p-4">
                 <span className="mr-auto min-w-0">
                   <span className="block text-lg leading-7 font-medium">{portals[portal].label}</span>
                   <span className="block text-sm text-text-2">{portals[portal].does}</span>
                 </span>
-                <ArrowRight size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-accent-text transition-transform duration-150 group-hover:translate-x-1" />
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-raised transition-colors duration-150 group-hover:bg-pill group-hover:text-on-pill">
+                  <ArrowRight size={20} strokeWidth={1.5} aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />
+                </span>
               </span>
             </Link>
           </li>
@@ -300,23 +302,23 @@ const Feature = ({
 }) => (
   <Reveal>
     <section
-      className={`mx-auto grid max-w-[1200px] gap-x-20 gap-y-10 px-6 py-16 max-md:px-4 max-md:py-10 lg:items-center ${flipped ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}`}
+      className={`mx-auto grid max-w-[1280px] gap-x-20 gap-y-10 px-6 py-16 max-md:px-4 max-md:py-10 lg:items-center ${flipped ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}`}
     >
       <div className={`rise ${flipped ? "lg:order-last" : ""}`}>
         {photo ? (
           <div className="relative mb-12">
-            <Photo {...photo} sizes="(min-width: 1024px) 480px, 100vw" className="aspect-3/2 rounded-[20px]" />
-            <span className="absolute -right-3 -bottom-7 rounded-2xl bg-card p-2 shadow-float ring-1 ring-line max-md:right-3">
+            <Photo {...photo} sizes="(min-width: 1024px) 480px, 100vw" className="aspect-3/2 rounded-[28px] max-sm:rounded-3xl" />
+            <span className="absolute -right-3 -bottom-7 surface rounded-3xl p-2.5 shadow-float max-md:right-3">
               <Drawing name={drawing} className="w-28 max-md:w-24" />
             </span>
           </div>
         ) : (
           <Drawing name={drawing} className="mb-8 -ml-8 w-52" />
         )}
-        <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">{title}</h2>
+        <h2 className="text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">{title}</h2>
         <p className="mt-3 max-w-[46ch] text-base leading-6 text-text-2">{text}</p>
       </div>
-      <Card className="rise p-6! max-sm:p-4!">{children}</Card>
+      <Card className="rise p-7! max-sm:p-5!">{children}</Card>
     </section>
   </Reveal>
 );
@@ -328,48 +330,38 @@ export const Landing = () => {
   }, []);
 
   const home = session ? portals[session.user.role as Portal].home : "";
-  const start = session ? (
-    <Link to={home} className={buttonClass("primary", true)}>
-      Open your portal
-    </Link>
-  ) : (
-    <Link to="/sign-up" className={buttonClass("primary", true)}>
-      Create account
-    </Link>
-  );
+  const [way, wayLabel] = session ? [home, "Open your portal"] : ["/sign-up", "Create account"];
 
   return (
     <>
-      <header className="mx-auto flex h-18 max-w-[1200px] items-center gap-4 px-6 max-md:gap-2 max-md:px-4">
-        <Link to="/" className="mr-auto rounded-lg">
-          <Brand />
-        </Link>
-        <ThemeSwitch className="max-md:size-11!" />
-        {session ? (
-          <Link to={home} className={buttonClass("secondary")}>
-            Overview
+      <header className="mx-auto max-w-[1440px] px-4 lg:px-3 lg:pt-3">
+        <div className="flex h-17 items-center gap-2 lg:surface lg:h-18 lg:rounded-[28px] lg:pr-3.5 lg:pl-4">
+          <Link to="/" className="mr-auto rounded-full">
+            <Brand />
           </Link>
-        ) : (
-          <Link to="/sign-in" className="rounded text-text-2 transition-colors duration-150 hover:text-text">
-            Sign in
+          <ThemeSwitch className="size-10.5! bg-control text-text! hover:bg-bar!" />
+          <Link to={session ? home : "/sign-in"} className={`${buttonClass("secondary")} h-10.5!`}>
+            {session ? "Your portal" : "Sign in"}
           </Link>
-        )}
+        </div>
       </header>
 
       <main>
-        <section className="mx-auto max-w-[1200px] px-6 pt-10 max-md:px-4 max-md:pt-6">
-          <div className="grid items-center gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <div className="rise">
-              <h1 className="max-w-[17ch] text-[50px] leading-[54px] font-medium tracking-[-0.025em] text-balance max-xl:text-[42px] max-xl:leading-[48px] max-md:text-[36px] max-md:leading-[42px]">
+        <section className="mx-auto max-w-[1440px] px-4 lg:px-3 lg:pt-3.5">
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="hero-page hero flex flex-col rounded-[28px] p-9 max-xl:p-7 max-sm:rounded-3xl max-sm:p-6">
+              <h1 className="rise max-w-[15ch] text-[54px] leading-[56px] font-medium tracking-[-0.045em] text-balance max-xl:text-[42px] max-xl:leading-[45px] max-sm:text-[36px] max-sm:leading-10">
                 Attendance and results, kept like a good register
               </h1>
-              <p className="mt-5 max-w-[52ch] text-lg leading-7 text-text-2 max-md:text-base max-md:leading-6">
+              <p className="rise mt-5 max-w-[42ch] text-[17px] leading-[26px] max-sm:text-base max-sm:leading-6">
                 Mark a whole class on one page, enter results once, and see which students are falling behind while there is still time to help.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                {start}
+              <div className="mt-auto flex flex-wrap gap-3 pt-10 max-sm:pt-8">
+                <Link to={way} className="inline-flex h-12 items-center rounded-full bg-white px-6 font-medium text-[#17181a] transition-colors duration-150 hover:bg-[#ffe9df]">
+                  {wayLabel}
+                </Link>
                 {!session && (
-                  <Link to="/sign-in" className={buttonClass("secondary", true)}>
+                  <Link to="/sign-in" className="hero-control inline-flex h-12 items-center rounded-full px-6 font-medium">
                     Sign in
                   </Link>
                 )}
@@ -377,12 +369,12 @@ export const Landing = () => {
             </div>
             <ClassPhoto />
           </div>
-          <Reveal className="mt-12 max-md:mt-10">
+          <Reveal className="mt-3.5">
             <Register />
           </Reveal>
         </section>
 
-        <div className="mt-20 rounded-t-[32px] bg-page py-12 max-md:mt-12">
+        <div className="py-10 max-md:py-4">
           <Portals />
           <Feature
             drawing="calendar"
@@ -410,23 +402,27 @@ export const Landing = () => {
           </Feature>
 
           <Reveal>
-            <section className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-6 py-16 max-md:px-4 max-md:py-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center">
-              <Photo name="graduation" alt="Seven graduates throwing their caps at sunset" sizes="(min-width: 1024px) 640px, 100vw" className="rise aspect-3/2 rounded-3xl" />
-              <div className="rise">
-                <Logo className="mb-8 w-40 max-md:w-32" />
-                <h2 className="text-[32px] leading-[38px] font-medium tracking-[-0.015em] text-balance max-md:text-[28px] max-md:leading-[34px]">Look around with an example term</h2>
-                <p className="mt-3 mb-7 max-w-[46ch] text-pretty text-base leading-6 text-text-2">
-                  One press fills a new workspace with sample students, registers and results. Clear it when you're ready to add your own.
-                </p>
-                {start}
+            <section className="mx-auto max-w-[1440px] px-4 py-12 max-md:py-8 lg:px-3">
+              <div className="surface grid gap-3.5 rounded-[36px] p-3.5 max-sm:rounded-[28px] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                <Photo name="graduation" alt="Seven graduates throwing their caps at sunset" sizes="(min-width: 1024px) 800px, 100vw" className="rise aspect-3/2 rounded-3xl lg:aspect-auto lg:h-full" />
+                <div className="rise flex flex-col justify-center p-10 max-xl:p-7 max-sm:p-4">
+                  <Logo className="mb-8 w-52 max-md:w-40" />
+                  <h2 className="text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">Look around with an example term</h2>
+                  <p className="mt-3 mb-7 max-w-[46ch] text-base leading-6 text-pretty text-text-2">
+                    One press fills a new workspace with sample students, registers and results. Clear it when you're ready to add your own.
+                  </p>
+                  <Link to={way} className={`${buttonClass("primary", true)} self-start`}>
+                    {wayLabel}
+                  </Link>
+                </div>
               </div>
             </section>
           </Reveal>
         </div>
       </main>
 
-      <footer className="border-t border-line bg-page">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-3 px-6 py-8 text-sm text-text-2 max-md:px-4">
+      <footer>
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-4 pt-2 pb-8 text-sm text-text-2 lg:px-4">
           <span className="mr-auto">SMS, a student management system</span>
           <a href="/api/docs" className="rounded hover:text-text">
             API reference

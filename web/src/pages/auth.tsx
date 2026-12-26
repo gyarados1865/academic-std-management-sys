@@ -12,7 +12,7 @@ import { AuthFailure, authClient, must, useSession } from "../lib/auth";
 import { useSubmit } from "../lib/hooks";
 import { canOpen, lastPortal, rememberPortal } from "../lib/portal";
 
-const linkClass = "rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 transition-colors duration-150 hover:decoration-accent-text";
+const linkClass = "rounded font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline";
 
 // The session is checked again whenever the tab comes back to the front. Only the first check hides
 // the form: someone returning from their inbox with a code shouldn't find it gone.
@@ -49,22 +49,22 @@ const AuthLayout = ({ title, note, portal, children, footer }: { title: string; 
 
   return (
     <div className="grid min-h-dvh max-sm:grid-rows-[auto_1fr] sm:grid-cols-2 sm:p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <main className="relative flex flex-col bg-page px-6 py-6 max-sm:-mt-5 max-sm:rounded-t-[24px] max-sm:px-5 max-sm:pt-3 sm:rounded-[20px] lg:px-10">
+      <main className="surface relative flex flex-col px-6 py-6 max-sm:-mt-7 max-sm:rounded-t-[28px] max-sm:px-5 max-sm:pt-4 sm:rounded-[28px] lg:px-10">
         <div className="flex h-11 items-center">
           <Link to="/" className="mr-auto rounded-lg">
             <Brand />
           </Link>
-          <ThemeSwitch className="-mr-2 max-md:size-11!" />
+          <ThemeSwitch className="bg-control! max-md:size-11!" />
         </div>
         <div className="mx-auto flex w-full max-w-92 flex-1 flex-col justify-center py-10 max-sm:max-w-none max-sm:justify-start max-sm:py-6">
-          <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
+          <h1 className="text-[32px] leading-10 font-medium tracking-[-0.03em]">{title}</h1>
           {note && <p className="mt-2 text-text-2">{note}</p>}
           <div className={`mt-6 ${sessionChecked ? "" : "invisible"}`}>{children}</div>
           {footer && <p className="mt-8 text-sm text-text-2">{footer}</p>}
         </div>
       </main>
       <aside aria-hidden className="max-sm:order-first sm:pl-3">
-        <div className="relative overflow-hidden bg-raised max-sm:h-52 sm:sticky sm:top-3 sm:h-[calc(100dvh-24px)] sm:rounded-[20px]">
+        <div className="relative overflow-hidden bg-raised max-sm:h-52 sm:sticky sm:top-3 sm:h-[calc(100dvh-24px)] sm:rounded-[28px]">
           <PortalScene portal={portal} />
         </div>
       </aside>
@@ -97,7 +97,7 @@ const CodeInput = ({ value, onChange }: { value: string; onChange: (value: strin
     title="The 6 digits from the email"
     required
     autoFocus
-    className="font-mono text-lg! tracking-[0.3em]"
+    className="tnum text-lg! tracking-[0.3em]"
   />
 );
 

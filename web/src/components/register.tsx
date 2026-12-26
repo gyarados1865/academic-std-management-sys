@@ -69,14 +69,14 @@ export const RegisterGrid = ({
             <th
               key={day}
               scope="col"
-              className={`h-13 min-w-11 p-0 text-center font-mono text-[12px] leading-4 font-normal ${day === date ? "bg-accent/8 text-text" : columnClass(index)}`}
+              className={`h-13 min-w-11 p-0 text-center text-[12px] leading-4 font-normal ${day === date ? "bg-raised/60 text-text" : columnClass(index)}`}
             >
               {weekday(day)}
               <br />
               {dayNumber(day)}
             </th>
           ))}
-          <th scope="col" className="w-18 pr-5 pl-3 text-right text-[13px] font-normal">
+          <th scope="col" className="w-18 pr-5.5 pl-3 text-right text-[13px] font-normal">
             Rate
           </th>
         </tr>
@@ -89,14 +89,14 @@ export const RegisterGrid = ({
           const drawn = drawIn || touched.current.has(student.id);
           return (
             <tr key={student.id} className="border-b border-rule last:border-0 max-md:flex max-md:min-h-16 max-md:items-center max-md:pr-3">
-              <td className="h-12 pr-3 pl-5 font-mono text-[13px] whitespace-nowrap text-muted max-md:hidden">{student.registrationNumber}</td>
+              <td className="tnum h-12 pr-3 pl-5.5 text-sm whitespace-nowrap text-muted max-md:hidden">{student.registrationNumber}</td>
               <th
                 scope="row"
                 className="margin-rule h-12 max-w-0 min-w-36 px-3 text-left font-normal max-md:mr-3 max-md:flex max-md:h-16 max-md:max-w-none max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:justify-center max-md:pl-4"
               >
                 <PersonLine person={student} size={30}>
                   <span className="block truncate">{student.name}</span>
-                  <span className="block truncate font-mono text-[12px] leading-4 text-muted md:hidden">
+                  <span className="block truncate text-[12px] leading-4 text-muted md:hidden">
                     {student.registrationNumber}
                     {rate !== null && <span className={rate < minimum ? "text-danger-text" : ""}> {rate}%</span>}
                   </span>
@@ -111,14 +111,14 @@ export const RegisterGrid = ({
                   )}
                 </td>
               ))}
-              <td className="p-0 md:bg-accent/8">
+              <td className="p-0 md:bg-raised/60">
                 <button
                   type="button"
                   data-row={row}
                   aria-label={label}
                   onClick={() => mark(student.id, status ? next[status] : "PRESENT")}
                   onKeyDown={(event) => onKeyDown(event, row)}
-                  className="grid h-12 w-full place-items-center rounded-md transition-colors duration-150 hover:bg-accent/12 focus-visible:-outline-offset-2 max-md:hidden"
+                  className="grid h-12 w-full place-items-center rounded-xl transition-colors duration-150 hover:bg-raised focus-visible:-outline-offset-2 max-md:hidden"
                 >
                   {status ? (
                     <Mark key={status} status={status} drawn={drawn} delay={touched.current.has(student.id) ? 0 : columnDelay(pastDays.length, row)} />
@@ -135,14 +135,14 @@ export const RegisterGrid = ({
                       aria-checked={status === choice}
                       aria-label={statusLabel[choice]}
                       onClick={() => mark(student.id, choice)}
-                      className={`grid size-11 place-items-center rounded-[9px] transition-colors duration-150 ${status === choice ? "bg-raised ring-1 ring-line" : "opacity-35"}`}
+                      className={`grid size-11 place-items-center rounded-2xl transition-colors duration-150 ${status === choice ? "bg-raised" : "opacity-35"}`}
                     >
                       <Mark key={String(status === choice)} status={choice} drawn={status === choice && drawn} delay={touched.current.has(student.id) ? 0 : 200 + row * 60} />
                     </button>
                   ))}
                 </div>
               </td>
-              <td className={`tnum pr-5 pl-3 text-right font-mono text-[13px] max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>
+              <td className={`tnum pr-5.5 pl-3 text-right text-sm font-medium max-md:hidden ${rate !== null && rate < minimum ? "text-danger-text" : ""}`}>
                 {rate === null ? "" : `${rate}%`}
               </td>
             </tr>

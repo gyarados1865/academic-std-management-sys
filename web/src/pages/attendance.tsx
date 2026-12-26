@@ -36,7 +36,7 @@ const Sheet = ({ register }: { register: Register }) => {
 
   return (
     <Card className="overflow-clip p-0!">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-rule px-5 py-4 max-md:px-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-rule px-5.5 py-4 max-md:px-4">
         <div className="mr-auto">
           <h2 className="font-medium">{longDay(date)}</h2>
           <p className="tnum text-[13px] text-muted">
@@ -53,10 +53,10 @@ const Sheet = ({ register }: { register: Register }) => {
         )}
       </div>
       <RegisterGrid days={days} date={date} students={students} marks={marks} minimum={minimumAttendance} onMark={onMark} />
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 max-lg:bottom-15 max-md:px-4">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5.5 py-3 max-lg:bottom-[calc(72px+env(safe-area-inset-bottom))] max-md:px-4">
         <p className="mr-auto text-[13px] text-muted max-md:hidden">
-          Click a mark to change it, or press <kbd className="font-mono text-text-2">P</kbd>, <kbd className="font-mono text-text-2">L</kbd> or{" "}
-          <kbd className="font-mono text-text-2">A</kbd>
+          Click a mark to change it, or press <kbd className="keycap">P</kbd>, <kbd className="keycap">L</kbd> or{" "}
+          <kbd className="keycap">A</kbd>
         </p>
         {message && <Notice>{message}</Notice>}
         <Button disabled={!dirty} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">

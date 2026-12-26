@@ -37,8 +37,8 @@ export const AdminActivity = () => {
       ) : !data ? (
         <Loading rows={8} />
       ) : (
-        <div className={`space-y-4 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className={`space-y-3.5 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <Stat label="Accounts" value={data.totals.users} />
             <Stat label="New accounts" value={data.totals.newUsers}>
               in the last {data.days} days
@@ -65,7 +65,7 @@ export const AdminActivity = () => {
               }))}
             />
           </ChartCard>
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <Card>
               <h2 className="mb-2 font-medium">What people did</h2>
               {data.actions.length === 0 ? (
@@ -75,7 +75,7 @@ export const AdminActivity = () => {
                   {data.actions.map((action) => (
                     <li key={`${action.action} ${action.resource}`} className="flex gap-4 border-b border-line py-2 text-sm last:border-0">
                       <span className="mr-auto">{activityTotalLabel(action)}</span>
-                      <span className="tnum font-mono text-[13px]">{number(action.count)}</span>
+                      <span className="tnum font-medium">{number(action.count)}</span>
                     </li>
                   ))}
                 </ul>

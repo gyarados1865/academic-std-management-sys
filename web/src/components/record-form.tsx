@@ -59,7 +59,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
                   <button
                     type="button"
                     onClick={() => setPhoto(row?.photoId ? null : undefined)}
-                    className="rounded text-accent-text underline decoration-accent-text/35 underline-offset-4 hover:decoration-accent-text"
+                    className="rounded font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline"
                   >
                     Remove photo
                   </button>
@@ -174,7 +174,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
         <div className="mt-5">
           <Input label="Students" type="search" placeholder="Name or registration number" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
-        <div className="mt-3 h-72 overflow-y-auto rounded-[9px] ring-1 ring-line">
+        <div className="mt-3 h-72 overflow-y-auto rounded-2xl ring-1 ring-line">
           {students.isPending ? (
             <div className="px-3">
               <Loading rows={5} />
@@ -193,7 +193,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
                       <span className="flex min-w-0 flex-1 items-center gap-3 py-1">
                         <Avatar person={{ id, name, photoId }} size={28} />
                         <span className="truncate">{name}</span>
-                        <span className="font-mono text-[13px] whitespace-nowrap text-muted">{registrationNumber}</span>
+                        <span className="tnum whitespace-nowrap text-muted">{registrationNumber}</span>
                       </span>
                     }
                     checked={chosen.includes(id)}

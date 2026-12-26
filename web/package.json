@@ -13,8 +13,7 @@
     "preview": "node node_modules/vite/bin/vite.js preview"
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^6.0.0",
-    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource-variable/geist": "^6.0.0",
     "@tanstack/react-query": "^5.108.10",
     "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",

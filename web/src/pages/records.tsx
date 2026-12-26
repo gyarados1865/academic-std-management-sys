@@ -20,7 +20,7 @@ const cell = ({ value, note, tone, mono }: TableColumn, row: Row, link?: string)
   const content = tone ? <StatusDot tone={tone(row)}>{text}</StatusDot> : text;
   return (
     <>
-      <span className={`block ${mono ? "font-mono text-[13px] whitespace-nowrap" : "break-words"}`}>
+      <span className={`block ${mono ? "tnum whitespace-nowrap" : "break-words"}`}>
         {link ? (
           <Link to={link} className="rounded underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
             {content}
@@ -40,7 +40,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
   const url = useUrlState();
   const toast = useToast();
   const { data: options } = useOptions();
-  const [editing, setEditing] = useState<Row | "new" | null>(null);
+  const [editing, setEditing] = useState<Row | "new" | null>(() => (url.get("add") ? "new" : null));
   const [removing, setRemoving] = useState<Row | null>(null);
 
   const sort = url.get("sort") || config.sort;
@@ -54,6 +54,11 @@ export const Records = ({ name }: { name: ResourceName }) => {
   const sheet = name === "attendances" ? "/attendance" : name === "results" ? "/results" : null;
   const missing = config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
   const addLabel = name === "enrollments" ? "Enroll students" : `Add ${config.one}`;
+  const closeForm = () => {
+    setEditing(null);
+    // The overview links straight to an empty form. Reloading shouldn't open it again.
+    if (url.get("add")) url.set({ add: undefined });
+  };
   const add = !sheet && !missing && (
     <Button onClick={() => setEditing("new")}>
       <Plus size={16} strokeWidth={1.75} aria-hidden />
@@ -185,9 +190,9 @@ export const Records = ({ name }: { name: ResourceName }) => {
 
       <Presence>
         {editing === "new" && name === "enrollments" ? (
-          <EnrollForm subject={url.get("subjectId")} onClose={() => setEditing(null)} />
+          <EnrollForm subject={url.get("subjectId")} onClose={closeForm} />
         ) : (
-          editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+          editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={closeForm} />
         )}
       </Presence>
       <Presence>

@@ -1,15 +1,18 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { BookOpen, CalendarCheck, CircleUser, NotebookPen, Search, TriangleAlert, UserCheck } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
 import { ownPhotoPath } from "@shared/people";
 import { genders } from "@shared/resources";
-import { allowanceLine, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
+import { type Counts, allowance, allowanceLine, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
+import { weeklyPoints } from "@shared/trend";
 import type { Id, OpenClass, StudentClass, StudentHome } from "@shared/types";
 import { Avatar } from "../components/avatar";
+import { Board, CardHead, Line } from "../components/board";
 import { Shares } from "../components/charts";
+import { Hero, HeroPill } from "../components/hero";
 import { MarkHistory } from "../components/history";
 import { Mark, Strip } from "../components/marks";
 import { Meter } from "../components/meter";
@@ -17,6 +20,7 @@ import { Presence } from "../components/motion";
 import { Banner } from "../components/portal";
 import { Stat } from "../components/stats";
 import { SearchBox } from "../components/table";
+import { Tile, WideTile } from "../components/tile";
 import { Button, Card, Dialog, DialogActions, DialogBody, Empty, Failed, Input, Loading, Notice, PageHeader, Select, StatusDot, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { useStudentHome, useSubmit, useUrlState, useUser } from "../lib/hooks";
@@ -29,8 +33,11 @@ const withHome = (Page: (props: { home: StudentHome }) => ReactNode) => () => {
   return <Page home={query.data} />;
 };
 
-const more =
-  "inline-flex items-center gap-1 rounded text-sm text-accent-text transition-colors duration-150 hover:text-accent [&_svg]:transition-transform [&_svg]:duration-150 hover:[&_svg]:translate-x-0.5";
+const countParts = ({ present, late, absent }: Counts) => [
+  { label: "Present", value: present, tone: "present" as const },
+  { label: "Late", value: late, tone: "late" as const },
+  { label: "Absent", value: absent, tone: "absent" as const },
+];
 
 const NoRecords = () => {
   const { email } = useUser();
@@ -55,22 +62,37 @@ const ClassRow = ({ row, home, index }: { row: StudentClass; home: StudentHome; 
   const rate = rateOf(row.attendance);
   const below = isBelow(row);
   return (
-    <li className="border-b border-rule py-4 first:pt-0 last:border-0 last:pb-0">
+    <li className="border-b border-rule py-4 first:pt-1 last:border-0 last:pb-0">
       <div className="flex items-center gap-4">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{row.name}</span>
           <span className="block truncate text-[13px] leading-5 text-muted">
-            <span className="font-mono text-[12px]">{row.code}</span>, {row.teacher}
+            {row.code}, {row.teacher}
           </span>
         </span>
         <span className="@max-lg:hidden">
           <Strip recent={recentOf(home.days, row.id)} />
         </span>
         {rate !== null && <Meter value={rate} tone={below ? "absent" : "present"} minimum={row.minimumAttendance} delay={index * 60} className="w-28 @max-md:hidden" />}
-        <span className={`tnum w-14 text-right font-mono ${below ? "text-danger-text" : ""}`}>{rate === null ? "–" : `${rate}%`}</span>
+        <span className={`tnum w-14 text-right font-medium ${below ? "text-danger-text" : ""}`}>{rate === null ? "–" : `${rate}%`}</span>
       </div>
       <p className={`mt-1.5 text-[13px] leading-5 ${below ? "text-danger-text" : "text-text-2"}`}>{allowanceLine(row.attendance, row.minimumAttendance)}</p>
     </li>
+  );
+};
+
+/** The class that needs the most care: the one below its minimum, or the one with the least room above it. */
+const Care = ({ classes }: { classes: StudentClass[] }) => {
+  const marked = classes.flatMap((row) => {
+    const room = allowance(row.attendance, row.minimumAttendance);
+    return room ? [{ row, room: room.needed === 0 ? room.spare : -(room.needed ?? Infinity) }] : [];
+  });
+  if (!marked.length) return null;
+  const { row, room } = marked.reduce((least, next) => (next.room < least.room ? next : least));
+  return (
+    <WideTile to={`/student/attendance?class=${row.id}`} tone={room < 0 ? "peach" : "lime"} icon={room < 0 ? TriangleAlert : CalendarCheck} title={row.name}>
+      {allowanceLine(row.attendance, row.minimumAttendance)}
+    </WideTile>
   );
 };
 
@@ -82,112 +104,130 @@ export const StudentOverview = withHome(({ home }) => {
   const now = classes.filter(isCurrent);
   const marked = classes.filter(({ result }) => result).sort((a, b) => b.result!.updatedAt.localeCompare(a.result!.updatedAt));
 
-  return (
-    <>
-      <Banner
-        portal="student"
-        lead={record && <Avatar person={record} src={ownPhotoPath(record)} size={56} />}
-        title={record?.name ?? name}
-        note={
-          record ? (
-            <>
-              <span className="font-mono text-[13px]">{record.registrationNumber}</span>, {record.department}
-            </>
-          ) : (
-            longDay(today())
-          )
-        }
-      />
-      {!record ? (
+  const banner = (
+    <Banner
+      portal="student"
+      lead={record && <Avatar person={record} src={ownPhotoPath(record)} size={48} />}
+      title={record?.name ?? name}
+      note={
+        record ? (
+          <>
+            <span className="tnum">{record.registrationNumber}</span>, {record.department}
+          </>
+        ) : (
+          longDay(today())
+        )
+      }
+    />
+  );
+  if (!record)
+    return (
+      <div className="space-y-3.5">
+        {banner}
         <NoRecords />
-      ) : (
+      </div>
+    );
+
+  return (
+    <Board
+      lead={
+        <Hero
+          label="Your attendance"
+          period="All classes"
+          value={rate}
+          unit="%"
+          compare={
+            total ? (
+              <>
+                <HeroPill good={!below.length}>{below.length ? `Below in ${below.length === 1 ? below[0]!.code : `${below.length} classes`}` : "Above the minimum"}</HeroPill>
+                {total} {total === 1 ? "class" : "classes"}
+              </>
+            ) : (
+              "Nothing marked yet"
+            )
+          }
+          points={weeklyPoints(days)}
+          pointUnit="%"
+          name="Your attendance by week"
+          links={[
+            { to: "/student/attendance", label: "Attendance", icon: UserCheck },
+            { to: "/student/results", label: "Results", icon: NotebookPen },
+            { to: "/student/classes", label: "Classes", icon: Search },
+            { to: "/account", label: "Account", icon: CircleUser },
+          ]}
+        />
+      }
+      under={
+        total > 0 && (
+          <Card>
+            <CardHead title="Your marks" note="Late still counts as attended" />
+            <Shares name="Your marks" parts={countParts(counts)} />
+          </Card>
+        )
+      }
+      side={
         <>
-          <div className="grid grid-cols-2 gap-4 max-sm:gap-3 lg:grid-cols-4">
-            <Stat label="Attendance" value={rate} unit="%">
-              {below.length > 0 ? (
-                <span className="text-danger-text">Below the minimum in {below.length === 1 ? below[0]!.code : `${below.length} classes`}</span>
-              ) : total ? (
-                "Above every minimum"
-              ) : (
-                "Nothing marked yet"
-              )}
-            </Stat>
-            <Stat label="Classes missed" value={counts.absent}>
-              of {total}, and late to {counts.late}
-            </Stat>
-            <Stat label="Average result" value={average} unit="%">
-              {results ? `${results} ${results === 1 ? "subject" : "subjects"} marked` : "No results yet"}
-            </Stat>
-            <Stat label="Classes now" value={current} />
-          </div>
-          <div className="mt-4 grid grid-cols-1 items-start gap-4 max-sm:mt-3 max-sm:gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-            <div className="space-y-4 max-sm:space-y-3">
-              <Card className="@container">
-                <div className="mb-4 flex items-center">
-                  <h2 className="mr-auto font-medium">Your classes</h2>
-                  <Link to="/student/classes" className={more}>
-                    Find a class <ArrowRight size={16} strokeWidth={1.5} aria-hidden />
-                  </Link>
-                </div>
-                {now.length ? (
-                  <ul>
-                    {now.map((row, index) => (
-                      <ClassRow key={row.id} row={row} home={home} index={index} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="py-8 text-center text-sm text-muted">You aren't enrolled in a class at the moment</p>
-                )}
-              </Card>
-              <Card>
-                <div className="mb-2 flex items-center">
-                  <h2 className="mr-auto font-medium">Latest results</h2>
-                  <Link to="/student/results" className={more}>
-                    All <ArrowRight size={16} strokeWidth={1.5} aria-hidden />
-                  </Link>
-                </div>
-                {marked.length ? (
-                  <ul>
-                    {marked.slice(0, 4).map(({ id, name: subject, result }) => (
-                      <li key={id} className="flex h-11 items-center gap-3 border-b border-rule last:border-0">
-                        <span className="mr-auto truncate">{subject}</span>
-                        <span className="tnum font-mono text-[13px] text-text-2">{scoreOf(result!)}%</span>
-                        <span className={`w-7 text-right font-mono ${result!.grade === "F" ? "text-danger-text" : ""}`}>{gradeLabel(result!.grade)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="py-8 text-center text-sm text-muted">No results yet</p>
-                )}
-              </Card>
+          <Card>
+            <CardHead title="This term" note={longDay(today())} />
+            <div className="grid grid-cols-2 gap-3">
+              <Tile to="/student/results" tone="violet" icon={NotebookPen} title={average === null ? "Results" : `${average}% average`}>
+                {results ? `${results} ${results === 1 ? "subject" : "subjects"} marked` : "Nothing marked yet"}
+              </Tile>
+              <Tile to="/student/classes" tone="peach" icon={BookOpen} title={`${current} ${current === 1 ? "class" : "classes"} now`}>
+                Find another one
+              </Tile>
             </div>
-            <Card>
-              <div className="mb-2 flex items-center">
-                <h2 className="mr-auto font-medium">Last classes</h2>
-                <Link to="/student/attendance" className={more}>
-                  All <ArrowRight size={16} strokeWidth={1.5} aria-hidden />
-                </Link>
-              </div>
-              {days.length ? (
-                <ul>
-                  {days.slice(0, 6).map(({ id, date, status, subject }, index) => (
-                    <li key={id} className="flex h-11 items-center gap-3 border-b border-rule last:border-0">
-                      <span className="tnum w-20 text-[13px] text-muted">
-                        {weekday(date)} {shortDay(date)}
-                      </span>
-                      <span className="mr-auto truncate">{subject}</span>
-                      <Mark status={status} drawn delay={200 + index * 60} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-8 text-center text-sm text-muted">Nothing marked yet</p>
-              )}
-            </Card>
-          </div>
+            <div className="mt-3 empty:hidden">
+              <Care classes={now} />
+            </div>
+          </Card>
+          <Card>
+            <CardHead title="Latest results" to="/student/results" />
+            {marked.length ? (
+              <ul>
+                {marked.slice(0, 4).map(({ id, code, name: subject, result }) => (
+                  <Line key={id} icon={NotebookPen} title={subject} note={code} value={gradeLabel(result!.grade)} valueNote={`${scoreOf(result!)}%`} bad={result!.grade === "F"} />
+                ))}
+              </ul>
+            ) : (
+              <p className="py-8 text-center text-sm text-muted">No results yet</p>
+            )}
+          </Card>
         </>
-      )}
-    </>
+      }
+    >
+      {banner}
+      <Card className="@container">
+        <CardHead title="Your classes" to="/student/classes" link="Find a class" />
+        {now.length ? (
+          <ul>
+            {now.map((row, index) => (
+              <ClassRow key={row.id} row={row} home={home} index={index} />
+            ))}
+          </ul>
+        ) : (
+          <p className="py-8 text-center text-sm text-muted">You aren't enrolled in a class at the moment</p>
+        )}
+      </Card>
+      <Card>
+        <CardHead title="Last classes" to="/student/attendance" />
+        {days.length ? (
+          <ul>
+            {days.slice(0, 6).map(({ id, date, status, subject }, index) => (
+              <li key={id} className="flex h-12 items-center gap-3 border-b border-rule last:border-0">
+                <span className="tnum w-20 text-[13px] text-muted">
+                  {weekday(date)} {shortDay(date)}
+                </span>
+                <span className="mr-auto truncate">{subject}</span>
+                <Mark status={status} drawn delay={200 + index * 60} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-8 text-center text-sm text-muted">Nothing marked yet</p>
+        )}
+      </Card>
+    </Board>
   );
 });
 
@@ -219,7 +259,7 @@ export const StudentAttendance = withHome(({ home }) => {
         <NoRecords />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 max-sm:gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <Stat label="Attendance" value={rate} unit="%" />
             <Stat label="Present" value={counts.present}>
               of {total}
@@ -232,17 +272,13 @@ export const StudentAttendance = withHome(({ home }) => {
               <h2 className="mb-4 font-medium">Every mark</h2>
               <MarkHistory days={shown} className="max-h-140" />
             </Card>
-            <div className="space-y-4 max-sm:space-y-3">
+            <div className="space-y-3.5">
               {total > 0 && (
                 <Card>
                   <h2 className="mb-4 font-medium">Share of classes</h2>
                   <Shares
                     name="Share of classes"
-                    parts={[
-                      { label: "Present", value: counts.present, tone: "present" },
-                      { label: "Late", value: counts.late, tone: "late" },
-                      { label: "Absent", value: counts.absent, tone: "absent" },
-                    ]}
+                    parts={countParts(counts)}
                   />
                 </Card>
               )}
@@ -277,7 +313,7 @@ export const StudentResults = withHome(({ home }) => {
         <NoRecords />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 max-sm:gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <Stat label="Average" value={average} unit="%" />
             <Stat label="Passed" value={passed}>
               of {results}
@@ -287,7 +323,7 @@ export const StudentResults = withHome(({ home }) => {
             </Stat>
             <Stat label="Not marked yet" value={waiting.length} />
           </div>
-          <Card className="mt-4 max-sm:mt-3">
+          <Card className="mt-3.5">
             <h2 className="mb-2 font-medium">By subject</h2>
             {marked.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted">No results yet</p>
@@ -298,15 +334,15 @@ export const StudentResults = withHome(({ home }) => {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{name}</span>
                       <span className="block truncate text-[13px] leading-5 text-muted">
-                        <span className="font-mono text-[12px]">{code}</span>, {teacher}
+                        {code}, {teacher}
                       </span>
                     </span>
                     <Meter value={scoreOf(result!)} tone={result!.grade === "F" ? "absent" : "accent"} delay={index * 60} className="w-40 max-md:hidden" />
                     <span className="flex items-baseline gap-4 max-sm:gap-2">
-                      <span className="tnum text-right font-mono text-[13px] whitespace-nowrap text-text-2">
+                      <span className="tnum text-right whitespace-nowrap text-text-2">
                         {result!.marks} / {result!.totalMarks}
                       </span>
-                      <span className={`w-8 text-right font-mono text-lg ${result!.grade === "F" ? "text-danger-text" : ""}`}>{gradeLabel(result!.grade)}</span>
+                      <span className={`w-8 text-right tnum text-lg ${result!.grade === "F" ? "text-danger-text" : ""}`}>{gradeLabel(result!.grade)}</span>
                     </span>
                     {result!.remarks && <p className="basis-full text-sm text-text-2">{result!.remarks}</p>}
                   </li>
@@ -400,7 +436,7 @@ const OpenClassRow = ({ row, onAsk }: { row: OpenClass; onAsk: () => void }) => 
       <span className="min-w-0 flex-1 basis-60">
         <span className="block truncate font-medium">{row.name}</span>
         <span className="block truncate text-[13px] leading-5 text-muted">
-          <span className="font-mono text-[12px]">{row.code}</span>, {row.course}, {row.semester}
+          {row.code}, {row.course}, {row.semester}
         </span>
       </span>
       <span className="min-w-0 basis-44 truncate text-text-2 max-sm:basis-full">{row.teacher}</span>

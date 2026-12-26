@@ -52,9 +52,9 @@ const Profile = ({ student, onEdit }: { student: Detail; onEdit: () => void }) =
     <header className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-4">
       <PhotoButton person={student} size={88} src={saving} onPick={save} />
       <div className="mr-auto min-w-0">
-        <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{student.name}</h1>
+        <h1 className="text-[30px] leading-9 font-medium tracking-[-0.025em]">{student.name}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 text-text-2">
-          <span className="font-mono text-[13px]">{student.registrationNumber}</span>
+          <span className="tnum">{student.registrationNumber}</span>
           <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
         </p>
       </div>
@@ -72,7 +72,7 @@ export const Student = () => {
   const query = useQuery({ queryKey: ["student", id], queryFn: () => api<{ data: Detail }>(`/students/${encodeURIComponent(id)}`).then(({ data }) => data) });
 
   const back = (
-    <Link to="/students" className="mb-4 inline-flex items-center gap-2 rounded text-sm text-text-2 transition-colors duration-150 hover:text-text">
+    <Link to="/students" className="mt-3 mb-4 inline-flex items-center gap-2 rounded text-sm text-text-2 transition-colors duration-150 hover:text-text">
       <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
       Students
     </Link>
@@ -114,7 +114,7 @@ export const Student = () => {
       {back}
       <Profile student={student} onEdit={() => setEditing(true)} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Stat label="Attendance" value={overall} unit="%">
           {overall !== null && (overall < minimumAttendance ? <span className="text-danger-text">Below your {minimumAttendance}% minimum</span> : `Minimum ${minimumAttendance}%`)}
         </Stat>
@@ -127,8 +127,8 @@ export const Student = () => {
         <Stat label="Subjects now" value={enrollments.filter(({ status }) => status === "ENROLLED").length} />
       </div>
 
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+      <div className="mt-4 grid items-start gap-3.5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-3.5">
           <Card>
             <h2 className="mb-4 font-medium">Attendance</h2>
             <MarkHistory days={attendances.map((entry) => ({ ...entry, subject: subjectName.get(entry.subjectId) ?? "Subject" }))} />
@@ -151,14 +151,14 @@ export const Student = () => {
                   {results.map(({ id: key, subject, marks, totalMarks, grade, remarks }) => (
                     <tr key={key} className="border-b border-rule last:border-0">
                       <td className="h-13 py-2 pr-3">
-                        <span className="mr-2 font-mono text-[12px] text-muted">{subject.code}</span>
+                        <span className="mr-2 text-muted">{subject.code}</span>
                         {subject.name}
                         {remarks && <span className="block text-[13px] text-muted">{remarks}</span>}
                       </td>
-                      <td className="tnum text-right font-mono text-[13px] whitespace-nowrap text-text-2">
+                      <td className="tnum text-right whitespace-nowrap text-text-2">
                         {marks} / {totalMarks}
                       </td>
-                      <td className={`w-12 text-right font-mono ${grade === "F" ? "text-danger-text" : ""}`}>{gradeLabel(grade)}</td>
+                      <td className={`w-12 text-right tnum ${grade === "F" ? "text-danger-text" : ""}`}>{gradeLabel(grade)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -167,7 +167,7 @@ export const Student = () => {
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {bySubject.length > 0 && (
             <Card>
               <h2 className="mb-4 font-medium">Attendance by subject</h2>

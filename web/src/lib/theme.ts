@@ -20,8 +20,8 @@ const isDark = () => current === "dark" || (current === "system" && media.matche
 const apply = () => {
   const root = document.documentElement;
   root.dataset.theme = isDark() ? "dark" : "light";
-  // The bar around the page on phones follows the choice, not the system. Same values as --page.
-  const page = isDark() ? "#0d0c11" : "#e7e4f0";
+  // The bar around the page on phones follows the choice, not the system. Same values as --canvas.
+  const page = isDark() ? "#000000" : "#e9e8e5";
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => (meta.content = page));
   listeners.forEach((listener) => listener());
 };

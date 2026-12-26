@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, createContext, useContext, useEffect, u
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 export const wantsCalm = () => calm.matches;
 
-/** Slides a highlight to whichever item inside `box` is chosen: the current page, or the checked option. */
+/** Slides a highlight to whichever item inside `box` is chosen: the current page, the checked option, or what is marked with data-chosen. */
 export const useGlide = <Box extends HTMLElement>(chosen: unknown) => {
   const box = useRef<Box>(null);
   const mark = useRef<HTMLSpanElement>(null);
@@ -11,7 +11,7 @@ export const useGlide = <Box extends HTMLElement>(chosen: unknown) => {
   useLayoutEffect(() => {
     let frame = 0;
     const place = () => {
-      const item = box.current?.querySelector<HTMLElement>('[aria-current="page"], [aria-checked="true"]');
+      const item = box.current?.querySelector<HTMLElement>('[data-chosen], [aria-current="page"], [aria-checked="true"]');
       const { current: highlight } = mark;
       if (!highlight) return;
       // Inside a menu that hasn't opened yet there is nothing to measure.
@@ -39,7 +39,17 @@ export const useGlide = <Box extends HTMLElement>(chosen: unknown) => {
 const WAY = 700;
 
 /** Counts from the last number to this one. Screen readers only ever get the real one. */
-export const CountUp = ({ value, format = String, decimals = 0 }: { value: number; format?: (value: number) => string; decimals?: number }) => {
+export const CountUp = ({
+  value,
+  format = String,
+  draw = (text) => text,
+  decimals = 0,
+}: {
+  value: number;
+  format?: (value: number) => string;
+  draw?: (text: string) => ReactNode;
+  decimals?: number;
+}) => {
   const [shown, setShown] = useState(() => (wantsCalm() ? value : 0));
   const from = useRef(shown);
 
@@ -74,7 +84,7 @@ export const CountUp = ({ value, format = String, decimals = 0 }: { value: numbe
 
   return (
     <>
-      <span aria-hidden>{format(shown)}</span>
+      <span aria-hidden>{draw(format(shown))}</span>
       <span className="sr-only">{format(value)}</span>
     </>
   );

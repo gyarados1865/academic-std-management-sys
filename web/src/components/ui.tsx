@@ -25,18 +25,18 @@ const cx = (...names: (string | false | undefined | null)[]) => names.filter(Boo
 // --- Buttons
 
 const variants = {
-  primary: "bg-accent text-on-accent hover:bg-accent-hover",
-  secondary: "bg-card ring-1 ring-line hover:bg-raised",
-  quiet: "text-text-2 hover:bg-raised hover:text-text",
-  danger: "bg-card text-danger-text ring-1 ring-line hover:bg-raised",
+  primary: "bg-pill text-on-pill hover:bg-pill-hover",
+  secondary: "bg-control hover:bg-bar",
+  quiet: "text-text-2 hover:bg-control hover:text-text",
+  danger: "bg-control text-danger-text hover:bg-bar",
 };
 
 export const buttonClass = (variant: keyof typeof variants = "primary", large = false) =>
   cx(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] font-medium whitespace-nowrap",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap",
     "transition-[background-color,color,transform] duration-150 active:scale-[0.98]",
     "disabled:pointer-events-none disabled:opacity-50",
-    large ? "h-11.5 px-5 text-[15px]" : "h-9 px-4 text-sm",
+    large ? "h-12 px-6 text-[15px]" : "h-10 px-5 text-sm",
     variants[variant]
   );
 
@@ -59,7 +59,7 @@ export const IconButton = ({ label, className, children, ...props }: ButtonHTMLA
     {...props}
     aria-label={label}
     title={label}
-    className={cx("grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-raised hover:text-text disabled:opacity-40", className)}
+    className={cx("grid size-10 shrink-0 place-items-center rounded-full text-text-2 transition-colors duration-150 hover:bg-control hover:text-text disabled:opacity-40", className)}
   >
     {children}
   </button>
@@ -68,7 +68,7 @@ export const IconButton = ({ label, className, children, ...props }: ButtonHTMLA
 // --- Form fields
 
 export const controlClass =
-  "h-10 w-full rounded-[10px] bg-card px-3 text-[15px] ring-1 ring-line transition-shadow duration-150 placeholder:text-muted " +
+  "h-11 w-full rounded-2xl bg-control px-4 text-[15px] ring-1 ring-line transition-shadow duration-150 placeholder:text-muted " +
   "hover:ring-muted/50 focus:outline-2 focus:outline-offset-0 focus:outline-accent aria-invalid:ring-absent disabled:opacity-60 max-md:text-base";
 
 type FieldProps = { label: string; hint?: ReactNode; error?: string; optional?: boolean; hideLabel?: boolean };
@@ -109,7 +109,7 @@ export const Textarea = ({ label, hint, error, optional, hideLabel, ...props }: 
   const field = { label, hint, error, optional, hideLabel };
   return (
     <Field {...field} id={id}>
-      <textarea rows={3} {...props} {...noteProps(id, field)} className={cx(controlClass, "h-auto py-2")} />
+      <textarea rows={3} {...props} {...noteProps(id, field)} className={cx(controlClass, "h-auto py-2.5")} />
     </Field>
   );
 };
@@ -120,10 +120,10 @@ export const Select = ({ label, hint, error, optional, hideLabel, className, chi
   return (
     <Field {...field} id={id}>
       <span className="relative block">
-        <select {...props} {...noteProps(id, field)} className={cx(controlClass, "appearance-none truncate pr-9", className)}>
+        <select {...props} {...noteProps(id, field)} className={cx(controlClass, "appearance-none truncate pr-10", className)}>
           {children}
         </select>
-        <ChevronDown size={16} strokeWidth={1.5} className="pointer-events-none absolute top-3 right-3 text-muted" aria-hidden />
+        <ChevronDown size={16} strokeWidth={1.5} className="pointer-events-none absolute top-3.5 right-3.5 text-muted" aria-hidden />
       </span>
     </Field>
   );
@@ -136,10 +136,10 @@ export const Checkbox = ({ label, ...props }: InputHTMLAttributes<HTMLInputEleme
   </label>
 );
 
-export const switchClass = "relative inline-flex h-9 items-center gap-0.5 rounded-[10px] bg-raised p-0.5";
-export const switchMarkClass = "glide rounded-lg bg-card shadow-sm ring-1 ring-line";
+export const switchClass = "relative inline-flex h-10 items-center rounded-full bg-control p-1";
+export const switchMarkClass = "glide rounded-full bg-pill";
 export const switchItemClass = (chosen: boolean) =>
-  cx("relative flex h-8 items-center rounded-lg px-3 text-sm transition-colors duration-150", chosen ? "text-text" : "text-text-2 hover:text-text");
+  cx("relative flex h-8 items-center rounded-full px-3.5 text-sm transition-colors duration-150", chosen ? "font-medium text-on-pill" : "text-text-2 hover:text-text");
 
 export const Segmented = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) => {
   const { box, mark } = useGlide<HTMLDivElement>(value);
@@ -163,15 +163,15 @@ export const useTitle = (title: string) =>
   }, [title]);
 
 export const Card = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <section className={cx("min-w-0 rounded-2xl bg-card p-5 ring-1 ring-line", className)}>{children}</section>
+  <section className={cx("surface min-w-0 rounded-[28px] p-5.5 max-sm:rounded-3xl max-sm:p-5", className)}>{children}</section>
 );
 
 export const PageHeader = ({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) => {
   useTitle(title);
   return (
-    <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+    <header className="mt-3 mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="mr-auto min-w-0">
-        <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.01em]">{title}</h1>
+        <h1 className="text-[30px] leading-9 font-medium tracking-[-0.025em] max-sm:text-[26px] max-sm:leading-8">{title}</h1>
         {note && <p className="mt-1 text-text-2">{note}</p>}
       </div>
       {children}
@@ -182,7 +182,7 @@ export const PageHeader = ({ title, note, children }: { title: string; note?: Re
 export const Notice = ({ tone = "error", children }: { tone?: "error" | "info"; children: ReactNode }) => (
   <p
     role={tone === "error" ? "alert" : "status"}
-    className={cx("rounded-[10px] px-3 py-2.5 text-sm ring-1", tone === "error" ? "bg-absent/8 text-danger-text ring-absent/25" : "bg-accent/8 text-text ring-accent/20")}
+    className={cx("rounded-2xl px-4 py-2.5 text-sm ring-1", tone === "error" ? "bg-absent/8 text-danger-text ring-absent/25" : "bg-accent/8 text-text ring-accent/20")}
   >
     {children}
   </p>
@@ -226,7 +226,7 @@ export const Failed = ({ error, retry }: { error: Error; retry: () => void }) =>
 export type Tone = "green" | "red" | "amber" | "grey";
 
 export const StatusDot = ({ tone, children }: { tone: Tone; children: ReactNode }) => {
-  const tones = { green: "bg-present", red: "bg-absent", amber: "bg-late", grey: "bg-muted" };
+  const tones = { green: "bg-good", red: "bg-absent", amber: "bg-late", grey: "bg-muted" };
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <i className={cx("size-1.5 rounded-full", tones[tone])} />
@@ -261,7 +261,7 @@ export const Dialog = ({ title, note, onClose, wide, children }: { title: string
       }}
       onClose={() => !ref.current?.open && onClose()}
       onMouseDown={(event) => event.target === ref.current && onClose()}
-      className={cx("w-[calc(100vw-32px)] rounded-[20px] bg-card p-0 shadow-float ring-1 ring-line", wide ? "max-w-[640px]" : "max-w-[460px]", closing && "closing")}
+      className={cx("surface w-[calc(100vw-32px)] rounded-[28px] p-0 shadow-float", wide ? "max-w-[640px]" : "max-w-[460px]", closing && "closing")}
     >
       <div className="flex max-h-[calc(100dvh-48px)] flex-col">
         <header className="flex items-start gap-4 px-6 pt-5 pb-4">
@@ -352,9 +352,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   return (
     <ToastContext value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-22">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-lg:bottom-24">
         {toast && (
-          <p key={toast.id} className="rise flex items-center gap-2.5 rounded-xl bg-text px-4 py-2.5 text-sm text-page shadow-float [&_svg]:stroke-page!">
+          <p key={toast.id} className="rise flex items-center gap-2.5 rounded-full bg-pill px-5 py-2.5 text-sm text-on-pill shadow-float [&_svg]:stroke-on-pill!">
             {toast.saved && (
               <span aria-hidden>
                 <Mark status="PRESENT" size={20} drawn delay={180} />

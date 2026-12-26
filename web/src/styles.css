@@ -1,72 +1,77 @@
 @import "tailwindcss";
-@import "@fontsource-variable/ibm-plex-sans/index.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource-variable/geist/index.css";
 
-/* A lavender desk, white paper, one violet for what can be pressed or is chosen,
-   and the three inks of the register: green for present, amber for late, red for absent. */
+/* Rounded panels on a quiet ground, black in the dark theme and stone in the light one.
+   What is chosen or pressed is a black or white pill. Vermilion belongs to one bright card on a page
+   and to what is new. Violet, amber and red are the marks: present, late and absent. */
 :root {
   color-scheme: light;
-  --canvas: #e7e4f0;
-  --page: #ffffff;
-  --deep: #f5f4f8;
+  --canvas: #e9e8e5;
   --card: #ffffff;
-  --raised: #f1f0f6;
-  --bar: #e6e4ee;
-  --line: rgb(24 20 48 / 0.1);
-  --rule: rgb(24 20 48 / 0.08);
-  --margin: rgb(208 54 79 / 0.42);
-  --text: #17151e;
-  --text-2: #54515f;
-  --muted: #6d6a79;
-  --accent: #5548d2;
-  --accent-hover: #473bb9;
-  --accent-text: #4d40c4;
-  --on-accent: #ffffff;
-  --soft: #edebfb;
-  --present: #12805f;
-  --late: #c08900;
-  --absent: #d0364f;
-  --danger-text: #b83232;
-  --good-text: #1a7a4a;
-  --gold: #c98a1b;
-  --float: 0 1px 2px rgb(24 20 48 / 0.06), 0 16px 40px -12px rgb(24 20 48 / 0.2);
+  --raised: #f1f0ee;
+  --bar: #dddbd7;
+  --line: rgb(20 20 22 / 0.1);
+  --rule: rgb(20 20 22 / 0.08);
+  --margin: rgb(217 42 42 / 0.38);
+  --text: #17181a;
+  --text-2: #54565a;
+  --muted: #64666a;
+  --pill: #17181a;
+  --pill-hover: #35373b;
+  --on-pill: #ffffff;
+  --hot: #de3412;
+  --accent: #5b4be0;
+  --accent-hover: #4a3bc8;
+  --accent-text: #5143d6;
+  --soft: #ebe9fd;
+  --present: #5b4be0;
+  --late: #e8860c;
+  --absent: #d92a2a;
+  --good: #13804a;
+  --good-text: #0f7040;
+  --danger-text: #bf2a1e;
+  --logo-red: #f03a17;
+  --logo-orange: #ff9a3d;
+  --logo-violet: #5b4be0;
+  --control: var(--card);
+  --float: 0 1px 2px rgb(20 20 22 / 0.05), 0 18px 44px -14px rgb(20 20 22 / 0.24);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #0d0c11;
-  --page: #1a1920;
-  --deep: #131218;
-  --card: #1e1d25;
-  --raised: #2a2833;
-  --bar: #363441;
-  --line: rgb(238 236 250 / 0.11);
-  --rule: rgb(238 236 250 / 0.09);
-  --margin: rgb(226 86 111 / 0.42);
-  --text: #f0eff5;
-  --text-2: #aba8b8;
-  --muted: #918e9e;
-  --accent: #9186f4;
-  --accent-hover: #a398f8;
-  --accent-text: #b3abfa;
-  --on-accent: #14112c;
-  --soft: #2c2945;
-  --present: #2fa77f;
-  --late: #c08f22;
-  --absent: #e2566f;
-  --danger-text: #ff9191;
-  --good-text: #4cc38a;
-  --gold: #e0b25a;
-  --float: 0 0 0 1px rgb(238 236 250 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --canvas: #000000;
+  --card: #16181a;
+  --raised: #232629;
+  --bar: #33373b;
+  --line: rgb(255 255 255 / 0.1);
+  --rule: rgb(255 255 255 / 0.08);
+  --margin: rgb(239 68 88 / 0.45);
+  --text: #f6f5f3;
+  --text-2: #b2b3b5;
+  --muted: #96999c;
+  --pill: #ffffff;
+  --pill-hover: #d9d8d5;
+  --on-pill: #111315;
+  --hot: #de3412;
+  --accent: #8074ff;
+  --accent-hover: #948aff;
+  --accent-text: #a49bff;
+  --soft: #292645;
+  --present: #8074ff;
+  --late: #d08d12;
+  --absent: #ef4458;
+  --good: #3fcf7f;
+  --good-text: #3fcf7f;
+  --danger-text: #ff7d72;
+  --logo-red: #ff4a22;
+  --logo-orange: #ffa552;
+  --logo-violet: #8478ff;
+  --float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 18px 44px -8px rgb(0 0 0 / 0.75);
 }
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
   --color-canvas: var(--canvas);
-  --color-page: var(--page);
-  --color-deep: var(--deep);
   --color-card: var(--card);
   --color-raised: var(--raised);
   --color-bar: var(--bar);
@@ -76,17 +81,24 @@
   --color-text: var(--text);
   --color-text-2: var(--text-2);
   --color-muted: var(--muted);
+  --color-pill: var(--pill);
+  --color-pill-hover: var(--pill-hover);
+  --color-on-pill: var(--on-pill);
+  --color-hot: var(--hot);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
-  --color-on-accent: var(--on-accent);
   --color-soft: var(--soft);
   --color-present: var(--present);
   --color-late: var(--late);
   --color-absent: var(--absent);
-  --color-danger-text: var(--danger-text);
+  --color-good: var(--good);
   --color-good-text: var(--good-text);
-  --color-gold: var(--gold);
+  --color-danger-text: var(--danger-text);
+  --color-logo-red: var(--logo-red);
+  --color-logo-orange: var(--logo-orange);
+  --color-logo-violet: var(--logo-violet);
+  --color-control: var(--control);
   --shadow-float: var(--float);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -98,6 +110,7 @@
     font-family: var(--font-sans);
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.006em;
     -webkit-tap-highlight-color: transparent;
   }
   * {
@@ -108,6 +121,10 @@
     font-size: 15px;
     line-height: 22px;
     min-height: 100dvh;
+  }
+  h2 {
+    font-size: 16px;
+    line-height: 24px;
   }
   button:not(:disabled),
   select,
@@ -143,26 +160,98 @@
   border-right: 3px double var(--margin);
 }
 
-/* Behind initials, for people without a photo. */
+/* A surface that buttons and fields sit on. On the open page they are the colour of a card, on a card one step up from it. */
+@utility surface {
+  --control: var(--raised);
+  background-color: var(--card);
+}
+
+/* Behind initials, for people without a photo. The same in both themes. */
 .tint-0 {
-  background: light-dark(#edebfb, #2f2b4e);
-  color: light-dark(#4d40c4, #b9b2fb);
+  background: #e2defe;
+  color: #4236b0;
 }
 .tint-1 {
-  background: light-dark(#dff3e8, #1c3b2b);
-  color: light-dark(#17693f, #6ed3a1);
+  background: #e3f5c1;
+  color: #3e580b;
 }
 .tint-2 {
-  background: light-dark(#fbeed6, #40321a);
-  color: light-dark(#80520a, #e5b75f);
+  background: #ffe3c4;
+  color: #7c3a05;
 }
 .tint-3 {
-  background: light-dark(#fbe4e6, #452529);
-  color: light-dark(#9d2f3b, #f79aa2);
+  background: #fbe0e4;
+  color: #9d2f3b;
 }
 .tint-4 {
-  background: light-dark(#dff0f7, #1c3743);
-  color: light-dark(#1c617d, #7cc9e6);
+  background: #dcebf9;
+  color: #1c567d;
+}
+
+.keycap {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--control);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* The one bright card on a page. */
+.hero {
+  color: #ffffff;
+  background:
+    radial-gradient(90% 60% at 50% 108%, #f24a20 0%, rgb(242 74 32 / 0) 70%),
+    radial-gradient(75% 70% at 100% 0%, #ff9a58 0%, rgb(255 154 88 / 0) 72%),
+    linear-gradient(180deg, #d1440f 0%, #c93313 52%, #b51c0c 100%);
+}
+/* Larger, with words across the top, so the light corner moves to the bottom right. */
+.hero-page {
+  background:
+    radial-gradient(60% 70% at 104% 104%, #ff9a58 0%, rgb(255 154 88 / 0) 74%),
+    radial-gradient(70% 60% at 0% 0%, #e04a1a 0%, rgb(224 74 26 / 0) 80%),
+    linear-gradient(180deg, #d1440f 0%, #bf260e 100%);
+}
+/* What lies on it: chips, round buttons. */
+.hero-control {
+  background: rgb(70 6 0 / 0.44);
+  transition: background-color 150ms ease-out;
+}
+a:hover > .hero-control,
+a.hero-control:hover {
+  background: rgb(70 6 0 / 0.62);
+}
+.hero :focus-visible {
+  outline-color: #ffffff;
+}
+.hot-fill {
+  background: linear-gradient(180deg, #ff8a4a, #d93a16);
+}
+
+/* Pastel tiles with a glow in one corner. Light in both themes, so their text is always dark. */
+.tile {
+  color: #17181a;
+}
+.tile-violet {
+  background: radial-gradient(80% 90% at 88% 6%, #8b7dff 0%, rgb(139 125 255 / 0) 78%), #dfe5ff;
+}
+.tile-peach {
+  background: radial-gradient(80% 90% at 88% 6%, #ffab4f 0%, rgb(255 171 79 / 0) 78%), #ffeedb;
+}
+.tile-lime {
+  background: radial-gradient(60% 160% at 0% 40%, #c9f25a 0%, rgb(201 242 90 / 0) 80%), #eefcd0;
+}
+
+/* The ruler above a share: a tall first mark, then a tick every seven pixels. */
+.ticks {
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 7px);
+  mask:
+    linear-gradient(#000, #000) 0 0 / 2px 100% no-repeat,
+    linear-gradient(#000, #000) 0 100% / 100% 52% no-repeat;
 }
 
 /* --- Motion. One curve, short, and never on a loop. */
@@ -286,7 +375,7 @@ dialog[open].drawer {
   animation: from-right 280ms var(--ease-out);
 }
 dialog::backdrop {
-  background: rgb(14 11 26 / 0.45);
+  background: rgb(10 10 11 / 0.55);
   animation: fade 220ms ease-out;
 }
 dialog[open].closing {
@@ -319,17 +408,7 @@ dialog.closing::backdrop {
 @property --canvas {
   syntax: "<color>";
   inherits: true;
-  initial-value: #e7e4f0;
-}
-@property --page {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #ffffff;
-}
-@property --deep {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #f5f4f8;
+  initial-value: #e9e8e5;
 }
 @property --card {
   syntax: "<color>";
@@ -339,101 +418,131 @@ dialog.closing::backdrop {
 @property --raised {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f1f0f6;
+  initial-value: #f1f0ee;
 }
 @property --bar {
   syntax: "<color>";
   inherits: true;
-  initial-value: #e6e4ee;
+  initial-value: #dddbd7;
 }
 @property --line {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(24 20 48 / 0.1);
+  initial-value: rgb(20 20 22 / 0.1);
 }
 @property --rule {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(24 20 48 / 0.08);
+  initial-value: rgb(20 20 22 / 0.08);
 }
 @property --margin {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(208 54 79 / 0.42);
+  initial-value: rgb(217 42 42 / 0.38);
 }
 @property --text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #17151e;
+  initial-value: #17181a;
 }
 @property --text-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #54515f;
+  initial-value: #54565a;
 }
 @property --muted {
   syntax: "<color>";
   inherits: true;
-  initial-value: #6d6a79;
+  initial-value: #64666a;
 }
-@property --accent {
+@property --pill {
   syntax: "<color>";
   inherits: true;
-  initial-value: #5548d2;
+  initial-value: #17181a;
 }
-@property --accent-hover {
+@property --pill-hover {
   syntax: "<color>";
   inherits: true;
-  initial-value: #473bb9;
+  initial-value: #35373b;
 }
-@property --accent-text {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #4d40c4;
-}
-@property --on-accent {
+@property --on-pill {
   syntax: "<color>";
   inherits: true;
   initial-value: #ffffff;
 }
+@property --hot {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #de3412;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5b4be0;
+}
+@property --accent-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4a3bc8;
+}
+@property --accent-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5143d6;
+}
 @property --soft {
   syntax: "<color>";
   inherits: true;
-  initial-value: #edebfb;
+  initial-value: #ebe9fd;
 }
 @property --present {
   syntax: "<color>";
   inherits: true;
-  initial-value: #12805f;
+  initial-value: #5b4be0;
 }
 @property --late {
   syntax: "<color>";
   inherits: true;
-  initial-value: #c08900;
+  initial-value: #e8860c;
 }
 @property --absent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #d0364f;
+  initial-value: #d92a2a;
 }
-@property --danger-text {
+@property --good {
   syntax: "<color>";
   inherits: true;
-  initial-value: #b83232;
+  initial-value: #13804a;
 }
 @property --good-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #1a7a4a;
+  initial-value: #0f7040;
 }
-@property --gold {
+@property --danger-text {
   syntax: "<color>";
   inherits: true;
-  initial-value: #c98a1b;
+  initial-value: #bf2a1e;
+}
+@property --logo-red {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f03a17;
+}
+@property --logo-orange {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff9a3d;
+}
+@property --logo-violet {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5b4be0;
 }
 .theme-fading {
   /* "all" leaves custom properties out, so each one is named. */
-  transition-property: --canvas, --page, --deep, --card, --raised, --bar, --line, --rule, --margin, --text, --text-2, --muted, --accent, --accent-hover, --accent-text, --on-accent, --soft, --present, --late, --absent, --danger-text, --good-text, --gold;
+  transition-property: --canvas, --card, --raised, --bar, --line, --rule, --margin, --text, --text-2, --muted, --pill, --pill-hover, --on-pill, --hot, --accent, --accent-hover, --accent-text, --soft, --present, --late, --absent, --good, --good-text, --danger-text, --logo-red, --logo-orange, --logo-violet;
   transition-duration: 280ms;
   transition-timing-function: ease-out;
 }

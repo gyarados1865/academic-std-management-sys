@@ -12,7 +12,7 @@ import { useOptions, useSubmit, useUser } from "../lib/hooks";
 import { type Theme, setTheme, useTheme } from "../lib/theme";
 
 const Section = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
-  <Card className="grid gap-x-10 gap-y-5 p-6! lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)] max-sm:p-5!">
+  <Card className="grid gap-x-10 gap-y-5 p-7! lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)] max-sm:p-5!">
     <div>
       <h2 className="font-medium">{title}</h2>
       {note && <p className="mt-1 text-sm text-text-2">{note}</p>}
@@ -96,7 +96,7 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
                 pattern="\d{6}"
                 required
                 autoFocus
-                className="font-mono tracking-[0.3em]"
+                className="tnum tracking-[0.3em]"
               />
             ) : (
               <Input
@@ -396,7 +396,7 @@ export const Account = () => {
   const { role } = useUser();
   const navigate = useNavigate();
   return (
-    <>
+    <div className="mx-auto max-w-240">
       <PageHeader title="Account">
         <button
           type="button"
@@ -409,7 +409,7 @@ export const Account = () => {
           Sign out
         </button>
       </PageHeader>
-      <div className="max-w-220 space-y-4">
+      <div className="space-y-3.5">
         <Profile />
         <Preferences />
         <Password />
@@ -417,6 +417,6 @@ export const Account = () => {
         {role === "teacher" && <Data />}
         <DeleteAccount />
       </div>
-    </>
+    </div>
   );
 };

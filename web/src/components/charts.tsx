@@ -1,11 +1,13 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type Reference, lineScale, referenceLabel } from "@shared/chart";
+import { number } from "@shared/format";
 import type { Point } from "@shared/trend";
-import { Meter } from "./meter";
+import { Meter, tones } from "./meter";
 import { Card, Segmented } from "./ui";
 
-const useWidth = () => {
+/** How wide a chart may be drawn. */
+export const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -93,7 +95,7 @@ export const ChartCard = ({
 
 const Tooltip = ({ x, width, children }: { x: number; width: number; children: ReactNode }) => (
   <div
-    className="pointer-events-none absolute top-0 left-0 z-10 rounded-[10px] bg-card px-3 py-2 text-[13px] leading-5 whitespace-nowrap shadow-float ring-1 ring-line transition-transform duration-200 ease-out"
+    className="pointer-events-none absolute top-0 left-0 z-10 rounded-2xl bg-card px-3.5 py-2.5 text-[13px] leading-5 whitespace-nowrap shadow-float transition-transform duration-200 ease-out"
     style={{ transform: `translateX(${x}px) translateX(${x > width / 2 ? "-100%" : "0%"}) translateX(${x > width / 2 ? -12 : 12}px)` }}
   >
     {children}
@@ -148,7 +150,7 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
             setActive(Math.min(last, Math.max(0, (active ?? (change > 0 ? -1 : last + 1)) + change)));
           }}
         >
-          <g className="fill-muted font-mono text-[12px]">
+          <g className="fill-muted text-[12px]">
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-line" />
@@ -166,7 +168,7 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
               ) : null
             )}
           </g>
-          {points.length > 1 && <path d={`${line}L${x(last)} ${y(bottom)}L${x(0)} ${y(bottom)}Z`} className="fill-accent/10" />}
+          {points.length > 1 && <path d={`${line}L${x(last)} ${y(bottom)}L${x(0)} ${y(bottom)}Z`} className="fill-hot/10" />}
           {reference && (
             <>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} className="stroke-text-2" strokeWidth={1.5} strokeDasharray="6 4" />
@@ -180,16 +182,16 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
               </text>
             </>
           )}
-          <path key={line} d={line} pathLength={1} className="chart-line stroke-accent" fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={line} d={line} pathLength={1} className="chart-line stroke-hot" fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           {active !== null && <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={y(bottom)} className="stroke-muted" />}
           <circle
             r={5}
-            className="fill-accent stroke-card transition-transform duration-200 ease-out"
+            className="fill-hot stroke-card transition-transform duration-200 ease-out"
             strokeWidth={2}
             style={{ transform: `translate(${x(active ?? last)}px, ${y(points[active ?? last]!.value)}px)` }}
           />
           {active === null && (
-            <text x={x(last) + 10} y={y(points[last]!.value) + 4} className="fill-text font-mono text-[12px]">
+            <text x={x(last) + 10} y={y(points[last]!.value) + 4} className="fill-text text-[12px]">
               {points[last]!.value}
               {unit}
             </text>
@@ -235,7 +237,7 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
 
   return (
     <div className="flex gap-3">
-      <div aria-hidden className="relative w-9 shrink-0 text-right font-mono text-[12px] leading-4 text-muted" style={{ height: HEIGHT, marginTop: FLAG_ROOM }}>
+      <div aria-hidden className="relative w-9 shrink-0 text-right text-[12px] leading-4 text-muted" style={{ height: HEIGHT, marginTop: FLAG_ROOM }}>
         {[100, 50, 0].map((tick) => (
           <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - tick}%` }}>
             {tick}%
@@ -247,7 +249,7 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
           ref={group}
           role="radiogroup"
           aria-label={name}
-          className="relative flex border-b border-line"
+          className="relative flex"
           style={{ height: HEIGHT }}
           onKeyDown={(event) => {
             const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
@@ -267,9 +269,9 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
               onClick={() => onSelect(index)}
               className="group relative h-full min-w-0 flex-1 rounded-lg focus-visible:-outline-offset-2"
             >
-              <span className="mx-auto block h-full w-3/4 max-w-10 overflow-hidden">
+              <span className="mx-auto block h-full w-4/5 max-w-14 overflow-hidden rounded-b-lg">
                 <span
-                  className={`column-grow block h-full rounded-t-lg ${index === selected ? "bg-accent" : "bg-bar group-hover:bg-accent/45"}`}
+                  className={`column-grow block h-full rounded-t-xl ${index === selected ? "hot-fill" : "bg-raised group-hover:bg-bar"}`}
                   style={{ transform: `translateY(${100 - value}%)`, "--delay": `${index * 35}ms` } as CSSProperties}
                 />
               </span>
@@ -283,10 +285,10 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
             className="pointer-events-none absolute top-0 left-0 transition-transform duration-300 ease-out"
             style={{ transform: `translate(${centre}px, ${((100 - chosen.value) / 100) * HEIGHT + 4}px)` }}
           >
-            <span className="tnum block -translate-x-1/2 rounded-md bg-text px-2 py-0.5 font-mono text-[12px] leading-5 text-page">{chosen.value}%</span>
+            <span className="tnum block -translate-x-1/2 text-[13px] leading-6 font-medium">{chosen.value}%</span>
           </span>
         )}
-        <div aria-hidden className="flex pt-2 font-mono text-[12px] leading-4 text-muted">
+        <div aria-hidden className="flex pt-2 text-[12px] leading-4 text-muted">
           {points.map(({ title, label }, index) => (
             <span key={title} className={`flex min-w-0 flex-1 justify-center whitespace-nowrap transition-colors duration-150 ${index === selected ? "text-text" : ""}`}>
               {(last - index) % every === 0 ? label : ""}
@@ -298,31 +300,33 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
   );
 };
 
-/** What a whole is made of: one bar in parts, with every part named below it. */
-export const Shares = ({ parts, name }: { parts: { label: string; value: number; tone: "present" | "late" | "absent" }[]; name: string }) => {
+/** What a whole is made of. Every part has a ruler, filled as far as its share of the whole. */
+export const Shares = ({ parts, name }: { parts: { label: string; value: number; tone: "accent" | "present" | "late" | "absent" }[]; name: string }) => {
   const total = parts.reduce((sum, { value }) => sum + value, 0);
   const share = (value: number) => (total ? Math.round((value / total) * 1000) / 10 : 0);
-  const fills = { present: "bg-present", late: "bg-late", absent: "bg-absent" };
+  const inks = { accent: "text-accent", present: "text-present", late: "text-late", absent: "text-absent" };
   return (
-    <div>
-      <div role="img" aria-label={`${name}: ${parts.map(({ label, value }) => `${label} ${share(value)}%`).join(", ")}`} className="overflow-hidden rounded-lg">
-        <div className="bar-grow flex h-9 gap-0.5">
-          {parts.map(
-            ({ label, value, tone }) => value > 0 && <span key={label} title={`${label}: ${share(value)}%`} className={`min-w-1 ${fills[tone]}`} style={{ flexGrow: value }} />
-          )}
+    <dl aria-label={name} className="grid auto-cols-fr grid-flow-col gap-3 rounded-[20px] p-4 ring-1 ring-line max-sm:gap-2.5 max-sm:p-3.5">
+      {parts.map(({ label, value, tone }, index) => (
+        <div key={label} className="min-w-0">
+          <dt className="truncate text-[13px] leading-5 text-muted">{label}</dt>
+          <dd className="tnum">
+            <span className="block text-lg leading-7 font-medium">{number(value)}</span>
+            <span aria-hidden className={`relative mt-2 block h-8 ${inks[tone]}`}>
+              <span className="ticks absolute inset-0 opacity-30" />
+              <span className="ticks absolute inset-0" style={{ clipPath: `inset(0 ${100 - Math.max(value ? 3 : 0, share(value))}% 0 0)` }} />
+            </span>
+            <span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-full bg-raised">
+              <span
+                className={`bar-grow block h-full rounded-full ${tones[tone]}`}
+                style={{ transform: `translateX(${Math.max(value ? 6 : 0, share(value)) - 100}%)`, "--delay": `${index * 90}ms` } as CSSProperties}
+              />
+            </span>
+            <span className="mt-1.5 block text-[13px] leading-5 text-text-2">{share(value)}%</span>
+          </dd>
         </div>
-      </div>
-      <ul className="mt-4 space-y-2.5 text-sm">
-        {parts.map(({ label, value, tone }) => (
-          <li key={label} className="flex items-center gap-2.5">
-            <i className={`size-2.5 rounded-[3px] ${fills[tone]}`} aria-hidden />
-            <span className="mr-auto">{label}</span>
-            <span className="tnum font-mono text-[13px] text-muted">{value.toLocaleString("en-GB")}</span>
-            <span className="tnum w-14 text-right font-mono text-[13px]">{share(value)}%</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+      ))}
+    </dl>
   );
 };
 
@@ -336,14 +340,14 @@ export const ColumnChart = ({ bars, name }: { bars: { label: string; value: numb
         <div key={label} className="group flex h-full min-w-0 flex-1 flex-col" title={`${label}: ${value} (${total ? Math.round((value / total) * 100) : 0}%)`}>
           <div className="min-h-0 flex-1 overflow-hidden border-b border-line pt-6">
             <div
-              className="column-grow relative mx-auto h-full max-w-9"
+              className="column-grow relative mx-auto h-full max-w-11"
               style={{ transform: `translateY(${value ? 100 - Math.max(2, (value / highest) * 100) : 100}%)`, "--delay": `${index * 35}ms` } as CSSProperties}
             >
-              <span className={`tnum absolute inset-x-0 -top-6 text-center font-mono text-[12px] leading-4 ${value ? "text-text" : "text-muted"}`}>{value}</span>
-              <span className="block h-full rounded-t-lg bg-accent transition-colors duration-150 group-hover:bg-accent-hover" />
+              <span className={`tnum absolute inset-x-0 -top-6 text-center text-[12px] leading-4 ${value ? "text-text" : "text-muted"}`}>{value}</span>
+              <span className="block h-full rounded-t-xl bg-accent transition-colors duration-150 group-hover:bg-accent-hover" />
             </div>
           </div>
-          <span className="pt-1.5 text-center font-mono text-[12px] leading-4 text-muted">{label}</span>
+          <span className="pt-1.5 text-center text-[12px] leading-4 text-muted">{label}</span>
         </div>
       ))}
     </div>
@@ -359,11 +363,11 @@ export const BarList = ({ items, minimum }: { items: { id: string; code: string;
         <li key={id} title={detail}>
           <div className="flex items-baseline gap-3 text-sm">
             <span className="mr-auto min-w-0 truncate">
-              <span className="mr-2 font-mono text-[12px] text-muted">{code}</span>
+              <span className="mr-2 text-muted">{code}</span>
               {name}
             </span>
             {short && <span className="text-[13px] whitespace-nowrap text-danger-text">Below minimum</span>}
-            <span className="tnum font-mono text-[13px]">{value}%</span>
+            <span className="tnum font-medium">{value}%</span>
           </div>
           <Meter value={value} tone={short ? "absent" : "accent"} delay={index * 40} className="mt-1.5" />
         </li>

@@ -8,14 +8,16 @@ import {
   Building2,
   CalendarRange,
   ChartLine,
+  ChevronDown,
   LibraryBig,
   GraduationCap,
   LayoutGrid,
   LogOut,
-  Menu,
+  Menu as MenuIcon,
   NotebookPen,
   Presentation,
   Search,
+  Settings,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -34,28 +36,30 @@ import { Avatar } from "./avatar";
 import { Brand } from "./logo";
 import { Presence, useClosing, useGlide } from "./motion";
 import { NotificationBell, useNews } from "./notifications";
+import { Panel, usePopover } from "./popover";
 import { ThemeSwitch } from "./theme-switch";
 import { Failed, IconButton, Loading } from "./ui";
 
 type Item = readonly [to: string, label: string, icon: LucideIcon];
 type Group = { title?: string; items: readonly Item[] };
 
+/** The first group is always in view. On computers the others are behind "More". */
 const teacherNav: Group[] = [
   {
     items: [
       ["/overview", "Overview", LayoutGrid],
       ["/attendance", "Attendance", UserCheck],
       ["/results", "Results", NotebookPen],
+      ["/students", "Students", GraduationCap],
       ["/analytics", "Analytics", ChartLine],
     ],
   },
   {
     title: "People",
     items: [
-      ["/students", "Students", GraduationCap],
-      ["/teachers", "Teachers", Presentation],
-      ["/enrollments", "Enrollments", Users],
       ["/requests", "Requests", UserPlus],
+      ["/enrollments", "Enrollments", Users],
+      ["/teachers", "Teachers", Presentation],
     ],
   },
   {
@@ -92,80 +96,161 @@ const nav: Record<Portal, Group[]> = { student: studentNav, teacher: teacherNav,
 /** The pages at the bottom of the screen on phones. */
 const quick: Record<Portal, readonly Item[]> = {
   student: studentNav[0]!.items,
-  teacher: [...teacherNav[0]!.items.slice(0, 3), teacherNav[1]!.items[0]!],
+  teacher: teacherNav[0]!.items.slice(0, 4),
   admin: adminNav[0]!.items,
 };
 /** The front page of a portal would otherwise count as open on every page under it. */
 const exact = (to: string) => to === portals.student.home || to === portals.admin.home;
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `relative flex h-9 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors duration-150 max-lg:h-11 ${
-    isActive ? "font-medium text-accent-text" : "text-text-2 hover:bg-bar/60 hover:text-text [&_svg]:text-muted"
-  }`;
-
 /** How many requests are waiting, beside the link that leads to them. */
-const PendingRequests = () => {
+const PendingRequests = ({ dot }: { dot?: boolean }) => {
   const count = useRequests().data?.filter(({ status }) => status === "PENDING").length;
-  return count ? <span className="tnum ml-auto rounded-full bg-accent px-2 text-[12px] leading-5 font-medium text-on-accent">{count}</span> : null;
+  if (!count) return null;
+  if (dot) return <i className="size-1.5 rounded-full bg-hot" role="img" aria-label={`${count} requests waiting`} />;
+  return <span className="tnum ml-auto rounded-full bg-hot px-2 text-[12px] leading-5 font-medium text-white">{count}</span>;
 };
 
-const Sidebar = ({ portal, user }: { portal: Portal; user: SessionUser }) => {
-  const { id, name, email } = user;
-  const navigate = useNavigate();
-  const own = useStudentHome(portal === "student").data?.records.find(({ photoId }) => photoId);
-  const person: Person = { id, name };
-  const { box, mark } = useGlide<HTMLElement>(useLocation().pathname);
+/** Pages one under the other, for the menus. */
+const MenuLinks = ({ groups }: { groups: Group[] }) => (
+  <>
+    {groups.map(({ title, items }, index) => (
+      <div key={index} className="min-w-0">
+        {title && <p className="mb-1 px-3 text-[13px] leading-5 text-muted">{title}</p>}
+        <ul>
+          {items.map(([to, label, Icon]) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                end={exact(to)}
+                className={({ isActive }) =>
+                  `flex h-11 items-center gap-3 rounded-full px-3 text-[15px] transition-colors duration-150 ${isActive ? "bg-pill font-medium text-on-pill" : "hover:bg-raised"}`
+                }
+              >
+                <Icon size={18} strokeWidth={1.6} aria-hidden />
+                {label}
+                {to === "/requests" && <PendingRequests />}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </>
+);
+
+const topClass = (chosen: boolean) =>
+  `relative flex h-9 items-center gap-1.5 rounded-full px-4 text-sm transition-colors duration-150 max-xl:px-3.5 ${chosen ? "font-medium text-on-pill" : "text-text-2 hover:text-text"}`;
+
+/** The pages of a portal in one pill, on computers. */
+const TopNav = ({ portal }: { portal: Portal }) => {
+  const { pathname } = useLocation();
+  const { box, mark } = useGlide<HTMLElement>(pathname);
+  const { open, toggle, close, button, id } = usePopover<HTMLButtonElement>();
+  const [first, ...more] = nav[portal];
+  const current = more.flatMap(({ items }) => items).find(([to]) => pathname === to);
   return (
-    <div className="flex h-full flex-col">
-      <div className="mx-3 mt-3 flex items-center gap-1 max-lg:mr-14">
-        <NavLink
-          to="/account"
-          className={({ isActive }) => `flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 transition-colors duration-150 ${isActive ? "bg-soft" : "hover:bg-bar/60"}`}
-        >
-          <Avatar person={person} size={40} src={own && ownPhotoPath(own)} />
-          <span className="min-w-0 leading-5">
-            <span className="block truncate font-medium">{name}</span>
-            <span className="block truncate text-[13px] text-muted">{email}</span>
-          </span>
+    <nav ref={box} aria-label="Main" className="relative mx-auto flex rounded-full bg-raised p-1 max-lg:hidden">
+      <span ref={mark} className="glide rounded-full bg-pill" aria-hidden />
+      {first!.items.map(([to, label]) => (
+        <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => topClass(isActive)}>
+          {label}
         </NavLink>
-        <span className="max-lg:hidden">
-          <NotificationBell />
-        </span>
-      </div>
-      <nav ref={box} aria-label="Main" className="relative mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        <span ref={mark} className="glide rounded-[10px] bg-soft" aria-hidden />
-        {nav[portal].map((group, index) => (
-          <div key={index} className={index ? "mt-5" : ""}>
-            {group.title && <p className="mb-1.5 px-3 text-[13px] leading-4 text-muted">{group.title}</p>}
-            <ul className="space-y-0.5">
-              {group.items.map(([to, label, Icon]) => (
-                <li key={to}>
-                  <NavLink to={to} end={exact(to)} className={navClass}>
-                    <Icon size={18} strokeWidth={1.5} aria-hidden />
-                    {label}
-                    {to === "/requests" && <PendingRequests />}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+      ))}
+      {more.length > 0 && (
+        <>
+          <button ref={button} type="button" data-chosen={current ? "" : undefined} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={topClass(Boolean(current))}>
+            {current?.[1] ?? "More"}
+            {current?.[0] !== "/requests" && <PendingRequests dot />}
+            <ChevronDown size={14} strokeWidth={1.75} aria-hidden className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+          </button>
+          <Presence>
+            {open && (
+              <Panel id={id} label="More pages" button={button} onClose={close} className="absolute top-full right-0 mt-4 grid w-110 grid-cols-2 gap-x-2 p-4">
+                <MenuLinks groups={more} />
+              </Panel>
+            )}
+          </Presence>
+        </>
+      )}
+    </nav>
+  );
+};
+
+const useLeave = () => {
+  const navigate = useNavigate();
+  return async () => {
+    await signOut();
+    navigate("/sign-in");
+  };
+};
+
+/** Whoever is signed in: their picture, name and address. */
+const Self = ({ user, size, children }: { user: SessionUser; size: number; children?: ReactNode }) => {
+  const own = useStudentHome(user.role === "student").data?.records.find(({ photoId }) => photoId);
+  const person: Person = { id: user.id, name: user.name };
+  return (
+    <>
+      <Avatar person={person} size={size} src={own && ownPhotoPath(own)} />
+      {children}
+    </>
+  );
+};
+const NameAndEmail = ({ user: { name, email } }: { user: SessionUser }) => (
+  <span className="min-w-0 leading-5">
+    <span className="block truncate font-medium">{name}</span>
+    <span className="block truncate text-[13px] text-muted">{email}</span>
+  </span>
+);
+
+const rowClass = "flex h-11 w-full items-center gap-3 rounded-full px-3 text-[15px] transition-colors duration-150 hover:bg-raised";
+
+/** The menu behind the picture in the corner. */
+const AccountMenu = ({ user }: { user: SessionUser }) => {
+  const { open, toggle, close, button, id } = usePopover<HTMLButtonElement>();
+  const leave = useLeave();
+  return (
+    <div className="relative max-lg:hidden">
+      <button ref={button} type="button" aria-label="Your account" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className="block rounded-full transition-opacity duration-150 hover:opacity-85">
+        <Self user={user} size={42} />
+      </button>
+      <Presence>
+        {open && (
+          <Panel id={id} label="Your account" button={button} onClose={close} className="absolute top-full right-0 mt-4 w-72 p-3">
+            <div className="flex items-center gap-3 px-3 pt-2 pb-4">
+              <NameAndEmail user={user} />
+            </div>
+            <Link to="/account" className={rowClass}>
+              <Settings size={18} strokeWidth={1.6} aria-hidden />
+              Account
+            </Link>
+            <button type="button" onClick={leave} className={rowClass}>
+              <LogOut size={18} strokeWidth={1.6} aria-hidden />
+              Sign out
+            </button>
+          </Panel>
+        )}
+      </Presence>
+    </div>
+  );
+};
+
+/** Everything in one list, for the menu on phones. */
+const Menu = ({ portal, user }: { portal: Portal; user: SessionUser }) => {
+  const leave = useLeave();
+  return (
+    <div className="flex h-full flex-col p-3">
+      <Link to="/account" className="mr-12 flex min-w-0 items-center gap-3 rounded-full p-2 pr-4 transition-colors duration-150 hover:bg-raised">
+        <Self user={user} size={44}>
+          <NameAndEmail user={user} />
+        </Self>
+      </Link>
+      <nav aria-label="All pages" className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+        <MenuLinks groups={nav[portal]} />
       </nav>
-      <div className="flex h-16 shrink-0 items-center gap-1 border-t border-line pr-3 pl-4">
-        <Link to={portals[portal].home} className="mr-auto rounded-lg">
-          <Brand />
-        </Link>
-        <ThemeSwitch />
-        <IconButton
-          label="Sign out"
-          onClick={async () => {
-            await signOut();
-            navigate("/sign-in");
-          }}
-        >
-          <LogOut size={18} strokeWidth={1.5} />
-        </IconButton>
-      </div>
+      <button type="button" onClick={leave} className={`${rowClass} mt-2`}>
+        <LogOut size={18} strokeWidth={1.6} aria-hidden />
+        Sign out
+      </button>
     </div>
   );
 };
@@ -188,15 +273,18 @@ const Drawer = ({ onClose, children }: { onClose: () => void; children: ReactNod
         onClose();
       }}
       onMouseDown={(event) => event.target === ref.current && onClose()}
-      className={`drawer m-0 ml-auto h-dvh max-h-none w-[min(320px,88vw)] rounded-l-[20px] bg-deep p-0 shadow-float ${closing ? "closing" : ""}`}
+      className={`drawer surface m-0 ml-auto h-dvh max-h-none w-[min(320px,88vw)] rounded-l-[28px] p-0 shadow-float ${closing ? "closing" : ""}`}
     >
       {children}
-      <IconButton label="Close menu" onClick={onClose} className="absolute! top-4 right-3 size-11!">
+      <IconButton label="Close menu" onClick={onClose} className="absolute! top-4.5 right-3 size-11!">
         <X size={20} strokeWidth={1.5} />
       </IconButton>
     </dialog>
   );
 };
+
+/** The round buttons in the header. */
+const round = "size-10.5! bg-control text-text! hover:bg-bar!";
 
 /** Says what is new while someone is working. Drawn once, however many bells there are. */
 const News = () => {
@@ -204,24 +292,28 @@ const News = () => {
   return null;
 };
 
+/** The floating pill at the bottom of a phone. The page that is open has its name beside its icon. */
 const QuickLinks = ({ portal }: { portal: Portal }) => {
   const { box, mark } = useGlide<HTMLElement>(useLocation().pathname);
   return (
-    <nav ref={box} aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-line bg-page pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <span ref={mark} className="glide" aria-hidden>
-        <i className="mx-auto mt-1.5 block h-7 w-14 rounded-full bg-soft" />
-      </span>
+    <nav
+      ref={box}
+      aria-label="Quick links"
+      className="fixed inset-x-3.5 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-110 rounded-full bg-raised p-1.5 shadow-float lg:hidden"
+    >
+      <span ref={mark} className="glide rounded-full bg-pill" aria-hidden />
       {quick[portal].map(([to, label, Icon]) => (
         <NavLink
           key={to}
           to={to}
           end={exact(to)}
+          title={label}
           className={({ isActive }) =>
-            `relative flex h-15 flex-col items-center gap-1.5 pt-2.5 text-[12px] leading-4 transition-colors duration-150 ${isActive ? "font-medium text-accent-text" : "text-text-2"}`
+            `group relative flex h-12 items-center justify-center gap-2 rounded-full text-[13px] transition-colors duration-150 ${isActive ? "flex-[1.9] font-medium text-on-pill" : "flex-1 text-text-2"}`
           }
         >
-          <Icon size={20} strokeWidth={1.5} aria-hidden />
-          {label}
+          <Icon size={20} strokeWidth={1.6} aria-hidden />
+          <span className="group-not-aria-[current=page]:sr-only">{label}</span>
         </NavLink>
       ))}
     </nav>
@@ -252,40 +344,43 @@ export const Shell = () => {
   const portal = session.user.role as Portal;
   if (!canOpen(portal, pathname)) return <Navigate to={portals[portal].home} replace />;
 
-  const sidebar = <Sidebar portal={portal} user={session.user} />;
-
   return (
-    <div className="lg:p-3">
+    <>
       <News />
-      <a href="#content" className="sr-only z-50 rounded-lg bg-card px-4 py-2 ring-1 ring-line focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+      <a href="#content" className="sr-only z-50 rounded-full bg-pill px-5 py-2.5 text-on-pill focus:not-sr-only focus:fixed focus:top-4 focus:left-4">
         Skip to content
       </a>
-      <header className="sticky top-0 z-20 flex h-14 items-center bg-canvas pr-2 pl-4 lg:hidden">
-        <Link to={portals[portal].home} className="mr-auto rounded-lg">
-          <Brand />
-        </Link>
-        <ThemeSwitch className="size-11! text-text-2!" />
-        <NotificationBell className="size-11! text-text-2!" />
-        <IconButton label="Open menu" onClick={() => setMenuOpen(true)} className="size-11! text-text-2!">
-          <Menu size={20} strokeWidth={1.5} />
-        </IconButton>
+      <header className="sticky top-0 z-30 bg-canvas px-4 lg:px-3 lg:pt-3 lg:pb-3.5">
+        <div className="mx-auto flex h-17 max-w-[1440px] items-center gap-2 lg:surface lg:h-18 lg:rounded-[28px] lg:pr-3.5 lg:pl-4">
+          <Link to={portals[portal].home} aria-label="SMS, overview" className="rounded-full max-lg:mr-auto">
+            <Brand />
+          </Link>
+          <TopNav key={portal} portal={portal} />
+          <ThemeSwitch className={round} />
+          <NotificationBell className={round} />
+          <AccountMenu user={session.user} />
+          <IconButton label="Open menu" onClick={() => setMenuOpen(true)} className={`${round} lg:hidden`}>
+            <MenuIcon size={19} strokeWidth={1.6} />
+          </IconButton>
+        </div>
       </header>
-      <Presence>{menuOpen && <Drawer onClose={() => setMenuOpen(false)}>{sidebar}</Drawer>}</Presence>
+      <Presence>
+        {menuOpen && (
+          <Drawer onClose={() => setMenuOpen(false)}>
+            <Menu portal={portal} user={session.user} />
+          </Drawer>
+        )}
+      </Presence>
 
-      <div className="overflow-clip rounded-t-[20px] bg-page lg:grid lg:min-h-[calc(100dvh-24px)] lg:grid-cols-[248px_minmax(0,1fr)] lg:rounded-[20px]">
-        <aside className="border-r border-line bg-deep max-lg:hidden">
-          <div className="sticky top-0 z-30 h-[calc(100dvh-24px)] max-h-dvh">{sidebar}</div>
-        </aside>
-        <main id="content" tabIndex={-1} className="min-h-[calc(100dvh-56px)] min-w-0 px-4 pt-6 pb-28 outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
-          <div key={pathname} className="rise mx-auto max-w-[1240px]">
-            <Suspense fallback={<Loading />}>
-              <Outlet context={session.user} />
-            </Suspense>
-          </div>
-        </main>
-      </div>
+      <main id="content" tabIndex={-1} className="px-4 pb-30 outline-none lg:px-3 lg:pb-10">
+        <div key={pathname} className="rise mx-auto max-w-[1440px]">
+          <Suspense fallback={<Loading />}>
+            <Outlet context={session.user} />
+          </Suspense>
+        </div>
+      </main>
 
       <QuickLinks key={portal} portal={portal} />
-    </div>
+    </>
   );
 };

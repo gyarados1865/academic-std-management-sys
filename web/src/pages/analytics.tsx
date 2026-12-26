@@ -58,8 +58,8 @@ export const Analytics = () => {
       ) : !data ? (
         <Loading rows={8} />
       ) : (
-        <div className={`space-y-4 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className={`space-y-3.5 transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
+          <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             <Stat label="Attendance" value={data.attendance.rate} unit="%">
               {data.attendance.previousRate !== null && (
                 <>
@@ -78,7 +78,7 @@ export const Analytics = () => {
             </Stat>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+          <div className="grid gap-3.5 xl:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
             <ChartCard
               title={`Attendance by ${bucketName[data.bucket]}`}
               empty="No attendance in this period"
@@ -106,7 +106,7 @@ export const Analytics = () => {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3.5 lg:grid-cols-2">
             <ChartCard
               title="Attendance by subject"
               note="Lowest first"

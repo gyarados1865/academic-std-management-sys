@@ -29,6 +29,8 @@ const light = {
   danger: "#b83232",
   good: "#1a7a4a",
   gold: "#c98a1b",
+  /** Red, orange and violet: the book covers and the globe. */
+  logo: ["#f03a17", "#ff9a3d", "#5b4be0"],
   scrim: "rgba(20, 17, 44, 0.4)",
   /** Background and letters behind people without a photo. */
   tints: [
@@ -65,6 +67,7 @@ const dark: Colors = {
   danger: "#ff9191",
   good: "#4cc38a",
   gold: "#e0b25a",
+  logo: ["#ff4a22", "#ffa552", "#8478ff"],
   scrim: "rgba(0, 0, 0, 0.6)",
   tints: [
     ["#2f2b4e", "#b9b2fb"],
