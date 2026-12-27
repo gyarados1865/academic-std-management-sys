@@ -203,6 +203,7 @@ it("has no workspace for admins", async () => {
     ["get", "/requests"],
     ["put", "/requests/open", {}],
     ["get", `/students/${hers.student.id}/photo`],
+    ["get", `/teachers/${hers.teacher.id}/photo`],
     ["get", "/account/export"],
     ["post", "/account/sample-data"],
     ["post", "/account/clear", { confirm: "DELETE" }],

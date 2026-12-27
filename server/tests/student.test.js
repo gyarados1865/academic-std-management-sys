@@ -64,6 +64,8 @@ describe("a student account", () => {
       ["get", `/students/${id}/photo`],
       ["put", `/students/${id}/photo`],
       ["delete", `/students/${id}/photo`],
+      ["get", `/teachers/${id}/photo`],
+      ["put", `/teachers/${id}/photo`],
       ["get", "/requests"],
       ["put", "/requests/open"],
       ["post", "/requests/x/accept"],
