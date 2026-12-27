@@ -168,8 +168,8 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
 const COLUMNS = 180;
 const FLAG_ROOM = 32;
 
-/** One column for each week. Pressing one selects it. The dashed line is the minimum they should reach. */
-export const Columns = ({ points, selected, onSelect, minimum, name }: { points: Point[]; selected: number; onSelect: (index: number) => void; minimum: number; name: string }) => {
+/** One column for each week or day. Pressing one selects it. The dashed line is the minimum they should reach. */
+export const Columns = ({ points, selected, onSelect, minimum, name }: { points: Point[]; selected: number; onSelect: (index: number) => void; minimum?: number | null; name: string }) => {
   const colors = useColors();
   const [width, setWidth] = useState(0);
   const last = points.length - 1;
@@ -214,7 +214,7 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
               </GrowUp>
             </Pressable>
           ))}
-          {width > 0 && (
+          {width > 0 && minimum != null && (
             <Svg pointerEvents="none" width={width} height={2} style={{ position: "absolute", left: 0, top: ((100 - minimum) / 100) * COLUMNS - 1 }}>
               <Line x1={0} x2={width} y1={1} y2={1} stroke={colors.text2} strokeWidth={1.5} strokeDasharray={[6, 4]} />
             </Svg>

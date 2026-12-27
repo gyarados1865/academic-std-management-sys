@@ -10,7 +10,7 @@ import { CardSheet, IdCard } from "@/components/id-card";
 import { RecordForm } from "@/components/record-form";
 import { Text } from "@/components/text";
 import { Button, Empty, Failed, Loading, Segmented } from "@/components/ui";
-import { useDebounced, useList, useOptions } from "@/lib/hooks";
+import { useDebounced, useList, useOptions, useUser } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 
 const make = { students: studentCard, teachers: teacherCard };
@@ -22,6 +22,7 @@ const Whose = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => <Seg
 const People = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => {
   const router = useRouter();
   const colors = useColors();
+  const isHead = useUser().role === "hod";
   const { data: options } = useOptions();
   const [search, setSearch] = useState("");
   const [semesterId, setSemester] = useState("");
@@ -72,7 +73,7 @@ const People = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => {
               Try a different search or another semester.
             </Empty>
           ) : (
-            <Empty drawing="register" title={`No ${of} yet`} action={<Button onPress={() => router.navigate(of === "students" ? "/hod/requests" : "/hod/teachers")}>{of === "students" ? "Go to requests" : "Go to teachers"}</Button>}>
+            <Empty drawing="register" title={`No ${of} yet`} action={isHead ? <Button onPress={() => router.navigate(of === "students" ? "/hod/requests" : "/hod/teachers")}>{of === "students" ? "Go to requests" : "Go to teachers"}</Button> : undefined}>
               Everyone in the department gets a card with their photo, {of === "students" ? "roll number" : "employee ID"}, phone number and address.
             </Empty>
           )
@@ -91,10 +92,14 @@ const People = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => {
         <CardSheet
           card={cardOf(showing)}
           onClose={() => setShowing(null)}
-          onEdit={() => {
-            setEditing(showing);
-            setShowing(null);
-          }}
+          onEdit={
+            isHead
+              ? () => {
+                  setEditing(showing);
+                  setShowing(null);
+                }
+              : undefined
+          }
         />
       )}
       {editing && <RecordForm config={config} row={editing} onClose={() => setEditing(null)} />}

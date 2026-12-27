@@ -19,9 +19,22 @@ export const door: { wanted: Portal | null } = { wanted: null };
 /** A session kept from an older version of the app may still have the first name for teachers. */
 export const portalOf = (role: unknown): Portal => (isPortal(role) ? role : "teacher");
 
-/** The website's pages have the same addresses here, except for the front page of the staff and the tabs of a head. */
+const elsewhere: Partial<Record<Portal, [from: RegExp, to: string][]>> = {
+  hod: [[/^\/requests/, "/hod/requests"]],
+  admin: [
+    [/^\/admin\/departments\//, "/departments/"],
+    [/^\/admin\/activity/, "/activity"],
+  ],
+};
+
+/** The website's pages have the same addresses here, except for the front page of the staff and the tabs of a portal. */
 export const screenOf = (link: string, portal: Portal) => {
   const front = portal === "hod" ? "/hod" : "/";
   if (link === "/overview") return front as Href;
-  return (portal === "hod" && link === "/requests" ? "/hod/requests" : link) as Href;
+  const [from, to] = elsewhere[portal]?.find(([address]) => address.test(link)) ?? [];
+  return (from ? link.replace(from, to!) : link) as Href;
 };
+
+const closed: Partial<Record<Portal, RegExp>> = { student: /./, teacher: /^\/(teachers|courses|admin)\//, hod: /^\/admin\// };
+/** Whether this portal has the page a link leads to. Names without one are plain text. */
+export const canOpen = (portal: Portal, link: string) => !closed[portal]?.test(link);

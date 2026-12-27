@@ -37,7 +37,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
     onClose();
   });
   const pictured = config.path === "students" || config.path === "teachers" ? config.path : null;
-  const seen = pictured === "teachers" ? "You and the teacher can see it" : "You, their teachers and the student can see it";
+  const seen = pictured === "teachers" ? "You, the admins and the teacher can see it" : "You, their teachers, the admins and the student can see it";
   const shown = config.fields.some(({ name }) => errors[name]);
   const incomplete = config.fields.some(({ name, optional, type }) => !optional && type !== "checkbox" && !String(values[name]).trim());
 

@@ -69,8 +69,8 @@ const CardDetails = ({ role }: { role: Exclude<Portal, "admin"> }) => {
       title={words.title}
       note={
         role === "hod"
-          ? "Only you can open your card"
-          : `The head of your department also sees your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
+          ? "You and the admins can open your card"
+          : `The head of your department and the admins also see your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
       }
     >
       <IdCard card={ownCard({ ...user, idNumber, phone, address }, records)} />
@@ -110,7 +110,7 @@ const Profile = () => {
     toast("Name saved", { saved: true });
   });
   return (
-    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your name, email address and picture`}>
+    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your account and what your department keeps about you`}>
       <Picture />
       <Input label="Name" value={name} onChangeText={setName} autoComplete="name" maxLength={80} />
       {message ? <Notice>{message}</Notice> : null}

@@ -1,23 +1,20 @@
-import { teacherCard } from "@shared/card";
 import { drawingOf } from "@shared/drawings";
 import { day } from "@shared/format";
-import { type ResourceConfig, type ResourceName, canWrite, choicesFor, resources } from "@shared/resources";
+import { type ResourceConfig, type ResourceName, canWrite, choicesFor, clearedBy, configFor, narrow, resources } from "@shared/resources";
 import type { Row as RecordRow } from "@shared/types";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
-import IdCardIcon from "lucide-react-native/icons/id-card";
 import { type ReactNode, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { api, queryClient } from "@/lib/api";
 import { useDebounced, useList, useOptions, useUser } from "@/lib/hooks";
-import { screenOf } from "@/lib/portal";
+import { canOpen, screenOf } from "@/lib/portal";
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
 import { DateField } from "./date-field";
 import { Filter, SearchBox } from "./fields";
-import { CardSheet } from "./id-card";
 import { EnrollForm, RecordForm } from "./record-form";
 import { Confirm, Sheet } from "./sheet";
 import { Text } from "./text";
@@ -53,9 +50,10 @@ const moreFacts = ({ columns, fields }: ResourceConfig, row: RecordRow): [string
   });
 };
 
-const Details = ({ config, row, onClose, onEdit, onDelete, onCard }: { config: ResourceConfig; row: RecordRow; onClose: () => void; /** Left out for someone who can only read. */ onEdit?: () => void; onDelete?: () => void; onCard?: () => void }) => {
+const Details = ({ config, row, onClose, onEdit, onDelete }: { config: ResourceConfig; row: RecordRow; onClose: () => void; /** Left out for someone who can only read. */ onEdit?: () => void; onDelete?: () => void }) => {
   const router = useRouter();
-  const student = row.student as { id: string } | undefined;
+  const { role } = useUser();
+  const [label, page] = row.student ? ["Student", `/students/${row.student.id}`] : config.path === "semesters" ? ["Course", `/courses/${row.courseId}`] : [];
   return (
     <Sheet
       title={config.describe(row)}
@@ -67,20 +65,15 @@ const Details = ({ config, row, onClose, onEdit, onDelete, onCard }: { config: R
               Delete
             </Button>
           )}
-          {student && (
+          {page && canOpen(role, page) && (
             <Button
               variant="secondary"
               onPress={() => {
                 onClose();
-                router.push(`/students/${student.id}`);
+                router.push(screenOf(page, role));
               }}
             >
-              Student
-            </Button>
-          )}
-          {onCard && (
-            <Button variant="secondary" icon={IdCardIcon} onPress={onCard}>
-              Card
+              {label!}
             </Button>
           )}
           {onEdit && <Button onPress={onEdit}>Edit</Button>}
@@ -104,31 +97,33 @@ const Details = ({ config, row, onClose, onEdit, onDelete, onCard }: { config: R
 
 type HeaderOptions = { title: string; headerRight?: () => ReactNode };
 
+/** The ones with a screen of their own. The others open in a sheet. */
+const paged: ResourceName[] = ["students", "teachers", "courses", "subjects"];
+
 /** Every list in the app: search, filters, sorting, and forms to add and change records. */
-export const Records = ({ name, header }: { name: ResourceName; header: (options: HeaderOptions) => ReactNode }) => {
-  const config: ResourceConfig = resources[name];
+export const Records = ({ name, start = {}, header }: { name: ResourceName; /** Filters that are already set when it opens. */ start?: Record<string, string>; header: (options: HeaderOptions) => ReactNode }) => {
   const router = useRouter();
   const colors = useColors();
   const { role } = useUser();
+  const config: ResourceConfig = configFor(name, role);
   const writes = canWrite(config, role);
   const { data: options } = useOptions();
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState(start);
   const [sort, setSort] = useState(config.sort);
   const [order, setOrder] = useState<"asc" | "desc">(config.order ?? "desc");
   const [open, setOpen] = useState<RecordRow | null>(null);
   const [editing, setEditing] = useState<RecordRow | "new" | null>(null);
   const [removing, setRemoving] = useState<RecordRow | null>(null);
-  const [showing, setShowing] = useState<RecordRow | null>(null);
   const pictured = name === "students" || name === "teachers" ? name : null;
 
   const term = useDebounced(search.trim());
   const filtered = Boolean(term) || Object.values(filters).some(Boolean);
   const list = useList(config.path, { search: term, sortBy: sort, sortOrder: order, ...filters });
   const { rows, total } = list;
-  const set = (key: string) => (value: string) => setFilters((all) => ({ ...all, [key]: value }));
+  const set = (key: string) => (value: string) => setFilters((all) => ({ ...all, ...Object.fromEntries(clearedBy(key).map((below) => [below, ""])), [key]: value }));
 
-  const missing = config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
+  const missing = writes && config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
   const canAdd = writes && !config.addedOn && !missing;
   const add = () => setEditing("new");
   const addLabel = name === "enrollments" ? "Enroll students" : `Add ${config.one}`;
@@ -143,13 +138,14 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
     <View style={{ flex: 1, backgroundColor: colors.page }}>
       {header({
         title: config.title,
-        headerRight: canAdd
-          ? () => (
-              <View style={{ marginRight: name === "teachers" ? 14 : 0 }}>
-                <HeaderButton onPress={add}>{name === "enrollments" ? "Enroll" : "Add"}</HeaderButton>
-              </View>
-            )
-          : undefined,
+        // Left out rather than empty, or a tab would lose the bell and the account.
+        ...(canAdd && {
+          headerRight: () => (
+            <View style={{ marginRight: name === "teachers" ? 14 : 0 }}>
+              <HeaderButton onPress={add}>{name === "enrollments" ? "Enroll" : "Add"}</HeaderButton>
+            </View>
+          ),
+        }),
       })}
       <FlatList
         data={rows}
@@ -171,7 +167,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
                   </Pressable>
                 </View>
                 {config.filters?.map((filter) => (
-                  <Filter key={filter.name} label={filter.label} value={filters[filter.name] ?? ""} choices={choicesFor(filter, options)} onChange={set(filter.name)} />
+                  <Filter key={filter.name} label={filter.label} value={filters[filter.name] ?? ""} choices={choicesFor(filter, options && narrow(options, filters))} onChange={set(filter.name)} />
                 ))}
                 {config.dates && (["from", "to"] as const).map((key) => <DateField key={key} bare optional label={key === "from" ? "From date" : "To date"} placeholder={key === "from" ? "From" : "To"} value={filters[key] ?? ""} onChange={set(key)} />)}
               </ScrollView>
@@ -220,7 +216,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
                 ) : undefined
               }
             >
-              {name === "students" && !writes ? "Students appear here once they are enrolled in a subject you teach" : config.empty}
+              {name === "students" && role === "teacher" ? "Students appear here once they are enrolled in a subject you teach" : config.empty}
             </Empty>
           )
         }
@@ -230,7 +226,7 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
           const note = main!.note?.(item);
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
-              <Row last={last} style={{ minHeight: pictured ? 66 : 62 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
+              <Row last={last} style={{ minHeight: pictured ? 66 : 62 }} onPress={() => (paged.includes(name) && canOpen(role, `/${name}/${item.id}`) ? router.push(`/${name}/${item.id}` as Href) : setOpen(item))}>
                 {pictured && <Avatar person={{ ...(item as RecordRow & { name: string }), from: pictured }} size={42} />}
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={2}>{main!.value(item)}</Text>
@@ -274,30 +270,12 @@ export const Records = ({ name, header }: { name: ResourceName; header: (options
                 }
               : undefined
           }
-          onCard={
-            name === "teachers"
-              ? () => {
-                  setShowing(open);
-                  setOpen(null);
-                }
-              : undefined
-          }
         />
       )}
       {editing === "new" && name === "enrollments" ? (
         <EnrollForm subject={filters.subjectId} onClose={() => setEditing(null)} />
       ) : (
         editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
-      )}
-      {showing && (
-        <CardSheet
-          card={teacherCard(showing)}
-          onClose={() => setShowing(null)}
-          onEdit={() => {
-            setEditing(showing);
-            setShowing(null);
-          }}
-        />
       )}
       {removing && <DeleteRecord config={config} row={removing} onClose={() => setRemoving(null)} />}
     </View>

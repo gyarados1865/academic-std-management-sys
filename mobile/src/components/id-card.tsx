@@ -169,7 +169,7 @@ export const CardSheet = ({ card, onClose, onEdit }: { card: CardInfo; onClose: 
       <IdCard card={card} svg={svg} />
       {missing.length > 0 && (
         <Text size="sm" tone="text2">
-          Edit the {card.of} to add {listed(missing)}
+          {onEdit ? `Edit the ${card.of} to add ${listed(missing)}` : `Still without ${listed(missing)}`}
         </Text>
       )}
       {share.message ? <Notice>{share.message}</Notice> : null}

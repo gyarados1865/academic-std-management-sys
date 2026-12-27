@@ -2,6 +2,7 @@ import { day, plural } from "@shared/format";
 import { headChoices, headWords } from "@shared/heads";
 import type { AdminDepartment, AdminDepartments as Data, Candidate } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -66,8 +67,9 @@ const DepartmentSheet = ({ department, teachers, onClose }: { department: AdminD
   );
 };
 
-/** Who runs which department. Its records stay closed to admins. */
+/** Who runs which department. Each one opens down to its subjects. */
 export default function AdminDepartments() {
+  const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState<AdminDepartment | "new" | null>(null);
   const [removing, setRemoving] = useState<AdminDepartment | null>(null);
@@ -78,7 +80,7 @@ export default function AdminDepartments() {
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching}>
       <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
-        Add each one and choose a teacher as its head. What's inside stays with them, their teachers and students
+        Add each one and choose a teacher as its head. Open one to see its courses, people and results
       </Text>
       {departments.length > 0 && <Button onPress={() => setEditing("new")}>Add department</Button>}
       {departments.length === 0 && (
@@ -118,6 +120,9 @@ export default function AdminDepartments() {
               <StatusDot tone="amber">Needs a head</StatusDot>
             )}
             <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button small variant="secondary" label={`Open ${name}`} onPress={() => router.push(`/departments/${id}`)}>
+                Open
+              </Button>
               <Button small variant={head ? "secondary" : "primary"} label={head ? `Change ${name}` : `Choose the head of ${name}`} onPress={() => setEditing(department)}>
                 {head ? "Change" : "Choose a head"}
               </Button>

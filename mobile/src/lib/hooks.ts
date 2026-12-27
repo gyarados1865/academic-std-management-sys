@@ -1,4 +1,5 @@
 import { type OwnRecord, ownCard } from "@shared/card";
+import { daysAgo, today } from "@shared/format";
 import type { AdminOverview, Analytics, JoinRequest, Options, OwnDepartment, OwnRequest, Page, Portal, Row, StudentHome, TeacherHome } from "@shared/types";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -107,6 +108,9 @@ export const useList = <T = Row>(path: string, query: Query) => {
     total: result.data?.pages[0]?.pagination.total ?? 0,
   };
 };
+
+/** The last twelve months of one subject, teacher, course or department, for the screen about it. */
+export const useFigures = (about: Query) => useAnalytics({ from: daysAgo(364), to: today(), today: today(), ...about });
 
 export const useAnalytics = (query: Query) =>
   useQuery({

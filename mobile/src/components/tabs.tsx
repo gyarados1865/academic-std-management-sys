@@ -1,3 +1,4 @@
+import { portals } from "@shared/portals";
 import { useRouter } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import type { LucideIcon } from "lucide-react-native";
@@ -7,7 +8,7 @@ import { Keyboard, Pressable, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useOwnCard } from "@/lib/hooks";
+import { useOwnCard, useUser } from "@/lib/hooks";
 import { useNotifications } from "@/lib/notifications";
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
@@ -15,6 +16,22 @@ import { Brand } from "./logo";
 import { useGlide } from "./motion";
 import { Text, fonts } from "./text";
 import { IconButton } from "./ui";
+
+/** The logo, and which of the four sides of the product this is. */
+export const BrandAndRole = () => {
+  const colors = useColors();
+  const { label } = portals[useUser().role];
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Brand size={42} />
+      <View accessible accessibilityLabel={`Signed in as ${label}`} style={{ borderRadius: 13, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.card }}>
+        <Text medium size="sm" tone="text2" maxFontSizeMultiplier={1.15}>
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+};
 
 /** On the right of every tab: what is new, and the account. */
 export const HeaderActions = () => {
@@ -122,7 +139,7 @@ export const PortalTabs = ({ tabs }: { tabs: Tab[] }) => {
       }}
     >
       {tabs.map(({ name, title }, index) => (
-        <Tabs.Screen key={name} name={name} options={{ title, ...(index === 0 && { headerTitle: () => <Brand size={42} /> }) }} />
+        <Tabs.Screen key={name} name={name} options={{ title, ...(index === 0 && { headerTitle: () => <BrandAndRole /> }) }} />
       ))}
     </Tabs>
   );

@@ -65,7 +65,7 @@ const Data = ({ department }: { department: OwnDepartment }) => {
     toast("Sample data added");
   });
   return (
-    <Section title="Records" note="Other departments can't see them, and admins only see totals. Teachers reach the subjects you give them. Photos aren't part of the download">
+    <Section title="Records" note="Other departments can't see them. Admins can look, but not change them. Teachers reach the subjects you give them. Photos aren't part of the download">
       {canShare && (
         <Button variant="secondary" busy={download.busy} onPress={() => download.submit()}>
           Download everything

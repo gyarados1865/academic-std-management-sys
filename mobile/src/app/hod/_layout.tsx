@@ -6,8 +6,7 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeaderActions, PortalTabs } from "@/components/tabs";
-import { Brand } from "@/components/logo";
+import { BrandAndRole, HeaderActions, PortalTabs } from "@/components/tabs";
 import { Failed, Loading, Page } from "@/components/ui";
 import { useDepartment } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
@@ -21,7 +20,7 @@ export default function HeadTabs() {
     return (
       <View style={{ flex: 1, paddingTop: top, backgroundColor: colors.page }}>
         <View style={{ height: 60, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 18 }}>
-          <Brand size={42} />
+          <BrandAndRole />
           <HeaderActions />
         </View>
         <Page>{error ? <Failed error={error} retry={refetch} /> : <Loading rows={8} />}</Page>

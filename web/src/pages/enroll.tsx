@@ -131,7 +131,7 @@ const Choose = ({ programmes, home, declinedId }: { programmes: Programme[]; hom
             Ask to be enrolled
           </Button>
           <p className="text-sm text-text-2">
-            {department.head} gets your name and email address. Once accepted, they also see the picture, phone number and address on your card, and give you a roll number.
+            {department.head} gets your name and email address. Once accepted, they give you a roll number, and they and the admins also see the picture, phone number and address on your card.
           </p>
         </form>
       </Card>

@@ -1,14 +1,18 @@
-import { activityLabel, ago, day, number } from "@shared/format";
+import { activityLabel, ago, day, number, plural } from "@shared/format";
 import { headWords } from "@shared/heads";
 import { PORTALS, accountKind, accountStatus, accountStatusLabel, isPortal, portalName, portals } from "@shared/portals";
-import type { AdminDepartments, AdminUser, Portal } from "@shared/types";
+import type { AdminDepartments, AdminUser, AdminUserDetail, Portal } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import Building2 from "lucide-react-native/icons/building-2";
+import UserPlus from "lucide-react-native/icons/user-plus";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, View } from "react-native";
 
 import { AccountStatus, ApprovalButtons, Disapprove, refreshAccounts } from "@/components/approval";
+import { useOpen } from "@/components/about";
 import { Avatar } from "@/components/avatar";
+import { Line } from "@/components/board";
 import { Filter, SearchBox, Select } from "@/components/fields";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
@@ -82,12 +86,63 @@ const HeadSheet = ({ user, onClose, onLeave }: { user: AdminUser; onClose: () =>
   );
 };
 
+/** Where someone studies or teaches, each with a way to the whole record. */
+const Places = ({ user: { role, students, teachers, department, request }, onLeave }: { user: AdminUserDetail; onLeave: () => void }) => {
+  const open = useOpen();
+  if (role === "admin") return null;
+  const to = (page: string) => () => {
+    onLeave();
+    open(page)?.();
+  };
+  return (
+    <View>
+      <Text medium accessibilityRole="header" style={{ marginBottom: 4 }}>
+        {role === "student" ? "Studies" : "Works"}
+      </Text>
+      {!students.length && !teachers.length && !department && !request && (
+        <Text size="sm" tone="muted">
+          No department keeps records about them yet
+        </Text>
+      )}
+      {department && <Line onPress={to(`/admin/departments/${department.id}`)} icon={Building2} title={department.name} note="Head of department" />}
+      {students.map(({ id, name, photoId, registrationNumber, semester, department: { name: place }, _count }) => (
+        <Line
+          key={id}
+          onPress={to(`/students/${id}`)}
+          lead={<Avatar person={{ id, name, photoId }} size={42} />}
+          title={semester ? `${semester.course.code}, ${semester.name}` : "No semester yet"}
+          note={`${place}, ${registrationNumber}`}
+          valueNote={plural(_count.enrollments, "subject")}
+        />
+      ))}
+      {teachers.map(({ id, name, photoId, employeeId, department: { name: place }, subjects }) => (
+        <Line
+          key={id}
+          onPress={to(`/teachers/${id}`)}
+          lead={<Avatar person={{ id, name, photoId, from: "teachers" }} size={42} />}
+          title={subjects.length ? subjects.map((subject) => subject.name).join(", ") : "No subjects yet"}
+          note={`${place}, ${employeeId}`}
+          valueNote={plural(subjects.length, "subject")}
+        />
+      ))}
+      {request && (
+        <Line
+          icon={UserPlus}
+          title={request.semester ? `Asked for ${request.semester.course.name}, ${request.semester.name}` : `Asked to join ${request.department.name}`}
+          note={`${request.department.name}, ${ago(request.createdAt)}`}
+          valueNote={request.status === "PENDING" ? "Waiting" : "Declined"}
+        />
+      )}
+    </View>
+  );
+};
+
 const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const me = useUser();
   const colors = useColors();
   const toast = useToast();
   const [asking, setAsking] = useState<"suspend" | "disapprove" | "delete" | Portal | null>(null);
-  const query = useQuery({ queryKey: ["admin", "user", id], queryFn: () => api<{ data: AdminUser }>(`/admin/users/${id}`).then(({ data }) => data) });
+  const query = useQuery({ queryKey: ["admin", "user", id], queryFn: () => api<{ data: AdminUserDetail }>(`/admin/users/${id}`).then(({ data }) => data) });
   const path = `/admin/users/${id}`;
   const { submit, busy, message } = useSubmit((action: () => Promise<unknown>) => action());
 
@@ -119,7 +174,7 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
         title={`Make ${user.name} ${accountKind[asking]}?`}
         action={`Make ${portalName[asking]}`}
         body={[
-          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can't open anyone's records.",
+          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can open every record of every department, but not change it.",
           user.department && `${user.department.name} will need a new head.`,
         ]
           .filter(Boolean)
@@ -212,7 +267,6 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
               ["Portal", portals[user.role].label],
               ["Joined", day(user.createdAt)],
               ["Last seen", user.lastSeenAt ? ago(user.lastSeenAt) : "Signed out"],
-              ...(user.role === "hod" ? [["Department", user.department?.name ?? "None yet"] as [string, string]] : []),
             ]}
           />
           {user.id !== me.id && (
@@ -227,6 +281,7 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
               }}
             />
           )}
+          <Places user={user} onLeave={onClose} />
           <View>
             <Text medium accessibilityRole="header">
               Recent activity
@@ -258,10 +313,11 @@ export default function Users() {
   const colors = useColors();
   const [search, setSearch] = useState("");
   const router = useRouter();
-  const { status = "" } = useLocalSearchParams<{ status?: string }>();
+  // In the address, so other screens can lead to someone.
+  const { status = "", user: open } = useLocalSearchParams<{ status?: string; user?: string }>();
+  const setOpen = (user: string) => router.setParams({ user });
   const [role, setRole] = useState("");
   const [sort, setSort] = useState("createdAt desc");
-  const [open, setOpen] = useState<string | null>(null);
   const [sortBy, sortOrder] = sort.split(" ");
   const list = useList<AdminUser>("admin/users", { search: useDebounced(search.trim()), role, status, sortBy, sortOrder });
   const { rows, total } = list;
@@ -335,7 +391,7 @@ export default function Users() {
           );
         }}
       />
-      {open && <UserSheet id={open} onClose={() => setOpen(null)} />}
+      {open && <UserSheet id={open} onClose={() => setOpen("")} />}
     </View>
   );
 }

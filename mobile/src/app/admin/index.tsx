@@ -2,13 +2,13 @@ import { ago, number, shortDay } from "@shared/format";
 import { portals } from "@shared/portals";
 import type { AdminActivity } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import ActivityIcon from "lucide-react-native/icons/activity";
 import Building2 from "lucide-react-native/icons/building-2";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
+import ChartLine from "lucide-react-native/icons/chart-line";
 import UserCheck from "lucide-react-native/icons/user-check";
 import UserPlus from "lucide-react-native/icons/user-plus";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AccountStatus, ApprovalButtons } from "@/components/approval";
 import { Avatar } from "@/components/avatar";
@@ -34,11 +34,11 @@ export default function AdminOverview() {
 
   const { people, totals, waiting, newest } = query.data;
   const all = Object.values(people).reduce((sum, count) => sum + count, 0);
-  const kept: [string, number][] = [
-    ["Departments", totals.departments],
-    ["Subjects", totals.classes],
-    ["Attendance marks", totals.attendances],
-    ["Results", totals.results],
+  const kept: [string, number, Href][] = [
+    ["Departments", totals.departments, "/admin/departments"],
+    ["Subjects", totals.classes, "/records/subjects"],
+    ["Attendance marks", totals.attendances, "/records/attendances"],
+    ["Results", totals.results, "/records/results"],
   ];
   return (
     <Page refresh={refresh} refreshing={query.isRefetching}>
@@ -52,9 +52,9 @@ export default function AdminOverview() {
         name="People active each day"
         links={[
           { to: "/admin/users?status=waiting", label: "Approve", icon: UserCheck, count: totals.waiting },
-          { to: "/admin/users?status=", label: "Users", icon: ShieldCheck },
           { to: "/admin/departments", label: "Departments", icon: Building2, count: totals.headless },
-          { to: "/admin/activity", label: "Activity", icon: ActivityIcon },
+          { to: "/analytics", label: "Analytics", icon: ChartLine },
+          { to: "/activity", label: "Activity", icon: ActivityIcon },
         ]}
       />
       <Banner
@@ -106,15 +106,15 @@ export default function AdminOverview() {
           </Tile>
         </Tiles>
         <View style={{ marginTop: 10 }}>
-          {kept.map(([label, count], index) => (
-            <View key={label} style={{ flexDirection: "row", paddingVertical: 11, borderTopWidth: index ? 1 : 0, borderColor: colors.rule }}>
+          {kept.map(([label, count, to], index) => (
+            <Pressable key={label} accessibilityRole="link" onPress={() => router.navigate(to)} style={({ pressed }) => ({ flexDirection: "row", paddingVertical: 11, borderTopWidth: index ? 1 : 0, borderColor: colors.rule, opacity: pressed ? 0.6 : 1 })}>
               <Text tone="text2" style={{ flex: 1 }}>
                 {label}
               </Text>
               <Text medium tnum>
                 {number(count)}
               </Text>
-            </View>
+            </Pressable>
           ))}
         </View>
       </Card>
@@ -133,7 +133,7 @@ export default function AdminOverview() {
       <Card>
         <CardHead title="Newest accounts" to="/admin/users?status=" />
         {newest.map((user) => (
-          <Line key={user.id} lead={<Avatar person={{ ...user, from: "users" }} size={42} />} title={user.name} note={`${portals[user.role].label}, ${ago(user.createdAt)}`} valueNote={<AccountStatus user={user} />} />
+          <Line key={user.id} onPress={() => router.navigate(`/admin/users?status=&user=${user.id}`)} lead={<Avatar person={{ ...user, from: "users" }} size={42} />} title={user.name} note={`${portals[user.role].label}, ${ago(user.createdAt)}`} valueNote={<AccountStatus user={user} />} />
         ))}
       </Card>
     </Page>

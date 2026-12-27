@@ -90,14 +90,21 @@ const App = () => {
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "hod"}>
           <Stack.Screen name="hod" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside && (portal === "hod" || portal === "admin")}>
           <Stack.Screen name="registers" options={{ title: "Attendance" }} />
           <Stack.Screen name="marksheets" options={{ title: "Results" }} />
           <Stack.Screen name="cards" options={{ title: "Cards" }} />
+          <Stack.Screen name="teachers/[id]" options={{ title: "" }} />
+          <Stack.Screen name="courses/[id]" options={{ title: "" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && (portal === "teacher" || portal === "hod")}>
-          <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
           <Stack.Screen name="department" options={{ title: "Department" }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside && portal !== "student"}>
+          <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
           <Stack.Screen name="students/[id]" options={{ title: "" }} />
+          <Stack.Screen name="subjects/[id]" options={{ title: "" }} />
           <Stack.Screen name="records/[name]" options={{ title: "" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "student"}>
@@ -108,6 +115,8 @@ const App = () => {
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "admin"}>
           <Stack.Screen name="admin" options={{ headerShown: false }} />
+          <Stack.Screen name="departments/[id]" options={{ title: "" }} />
+          <Stack.Screen name="activity" options={{ title: "Activity" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={signedIn && waiting}>
           <Stack.Screen name="waiting" options={{ headerShown: false }} />

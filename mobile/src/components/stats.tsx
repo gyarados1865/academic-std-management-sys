@@ -1,15 +1,16 @@
-import { number } from "@shared/format";
+import { number, plural } from "@shared/format";
 import type { Analytics } from "@shared/types";
-import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import { type Href, useRouter } from "expo-router";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
+import { CardHead, Line, Quiet } from "./board";
 import { Drawing } from "./drawing";
 import { Meter, useCount } from "./motion";
 import { Text, fonts } from "./text";
-import { Card, Row } from "./ui";
+import { Button, Card, Row } from "./ui";
 
 /** Counts up to a number. What comes after the decimal point stands back a little. */
 export const BigNumber = ({ value, unit = "", size = "stat", color, quiet }: { value: number | null; unit?: string; size?: "stat" | "hero"; color?: string; quiet?: string }) => {
@@ -56,8 +57,38 @@ export const Change = ({ now, before }: { now: number | null; before: number | n
   );
 };
 
-/** Students whose attendance is under the account's own minimum, worst first. */
-export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: number }) => {
+const SHORT = 5;
+type Someone = Analytics["results"]["top"][number] | Analytics["results"]["failing"]["students"][number];
+
+/** Students in order, each with one figure on the right. */
+export const StudentList = <T extends Someone>({ title, note, total, students, empty, figure }: { title: string; note?: string; total?: number; students: T[]; empty: string; figure: (student: T) => { value: string; note?: string; bad?: boolean } }) => {
+  const router = useRouter();
+  const [all, setAll] = useState(false);
+  return (
+    <Card>
+      <CardHead title={title} note={note}>
+        {total ? (
+          <Text size="sm" tnum tone="muted">
+            {plural(total, "student")}
+          </Text>
+        ) : null}
+      </CardHead>
+      {students.length === 0 && <Quiet>{empty}</Quiet>}
+      {students.slice(0, all ? undefined : SHORT).map((student) => {
+        const { value, note: line, bad } = figure(student);
+        return <Line key={student.id} onPress={() => router.push(`/students/${student.id}`)} lead={<Avatar person={{ id: student.id, name: student.name, photoId: student.photoId }} size={40} />} title={student.name} note={student.registrationNumber} value={value} valueNote={line} bad={bad} />;
+      })}
+      {students.length > SHORT && (
+        <Button variant="secondary" style={{ marginTop: 8 }} onPress={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${students.length}`}
+        </Button>
+      )}
+    </Card>
+  );
+};
+
+/** Students whose attendance is under the minimum of their department, worst first. */
+export const BelowMinimum = ({ data, limit = 20, more = "/analytics" }: { data: Analytics; limit?: number; more?: Href }) => {
   const router = useRouter();
   const colors = useColors();
   const { total, students } = data.attendance.belowMinimum;
@@ -66,7 +97,7 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
     <Card flush>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingTop: 16, paddingBottom: 8 }}>
         <Text medium accessibilityRole="header" style={{ flex: 1, fontSize: 16 }}>
-          Below {data.minimumAttendance}% attendance
+          {data.minimumAttendance === null ? "Below the minimum attendance" : `Below ${data.minimumAttendance}% attendance`}
         </Text>
         {total > 0 && (
           <Text size="sm" tnum tone="muted">
@@ -97,14 +128,14 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
               {student.registrationNumber}
             </Text>
           </View>
-          <Meter value={rate} color={colors.absent} minimum={data.minimumAttendance} delay={index * 40} style={{ width: 56 }} />
+          <Meter value={rate} color={colors.absent} minimum={data.minimumAttendance ?? undefined} delay={index * 40} style={{ width: 56 }} />
           <Text size="sm" tnum style={{ width: 48, textAlign: "right" }}>
             {rate}%
           </Text>
         </Row>
       ))}
       {total > limit && (
-        <Row last onPress={() => router.push("/analytics")}>
+        <Row last onPress={() => router.push(more)}>
           <Text tone="accentText">See all {total}</Text>
         </Row>
       )}

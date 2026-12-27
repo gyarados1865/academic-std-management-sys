@@ -6,11 +6,12 @@ import { useUser } from "@/lib/hooks";
 import { Select } from "./fields";
 import { Button, Card, Empty } from "./ui";
 
-/** A head of department who also teaches finds their own subjects first. */
+/** A head of department who also teaches finds their own subjects first. An admin finds them by department. */
 export const subjectChoices = (options: Options): Choice[] => {
   const mine = options.subjects.filter((subject) => subject.mine);
   const others = options.subjects.filter((subject) => !subject.mine);
   const list = (subjects: Options["subjects"]) => choicesFor({ from: "subjects" }, { ...options, subjects });
+  if (options.departments.length > 1) return options.departments.flatMap(({ id, code }) => list(options.subjects.filter(({ departmentId }) => departmentId === id)).map(([key, label]): Choice => [key, `${code}: ${label}`]));
   return mine.length && others.length ? [...list(mine).map(([id, label]): Choice => [id, `${label} (yours)`]), ...list(others)] : list(options.subjects);
 };
 
@@ -20,10 +21,14 @@ export const SubjectPicker = ({ options, value, onChange }: { options: Options; 
 
 export const NoSubjects = () => {
   const router = useRouter();
-  const isHead = useUser().role === "hod";
+  const { role } = useUser();
   return (
     <Card>
-      {isHead ? (
+      {role === "admin" ? (
+        <Empty drawing="register" title="No subjects yet">
+          Once the heads of department add some, their registers and marksheets open here.
+        </Empty>
+      ) : role === "hod" ? (
         <Empty drawing="register" title="Add a subject first" action={<Button onPress={() => router.push("/records/subjects")}>Go to subjects</Button>}>
           Each subject has its own register and marksheet.
         </Empty>

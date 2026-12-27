@@ -66,7 +66,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
                     Remove photo
                   </button>
                 ) : (
-                  <p className="text-muted">{pictured === "students" ? "You, their teachers and the student can see it" : "You and the teacher can see it"}</p>
+                  <p className="text-muted">{pictured === "students" ? "You, their teachers, the admins and the student can see it" : "You, the admins and the teacher can see it"}</p>
                 )}
               </div>
             </div>
