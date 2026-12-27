@@ -1,6 +1,7 @@
 import { conflict, notFound } from "../lib/errors.js";
 import { enrolled, requestClosed } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
+import { passOnAll } from "./profile.service.js";
 
 const studentFields = { id: true, name: true, registrationNumber: true, photoId: true, email: true };
 
@@ -54,7 +55,7 @@ export const acceptRequest = async (ownerId, id) => {
     const request = await tx.joinRequest.findFirst({
       where: { id, ownerId, status: { not: "ACCEPTED" } },
       include: {
-        user: { select: { name: true, email: true, role: true } },
+        user: { select: { id: true, name: true, email: true, role: true, phone: true, address: true, photoId: true } },
         subject: { select: { semester: { select: { course: { select: { departmentId: true } } } } } },
       },
     });
@@ -82,6 +83,8 @@ export const acceptRequest = async (ownerId, id) => {
         },
       });
     }
+
+    await passOnAll(tx, user, student.id);
 
     await tx.enrollment.upsert({
       where: { ownerId_studentId_subjectId: { ownerId, studentId: student.id, subjectId } },

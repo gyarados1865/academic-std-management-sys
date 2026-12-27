@@ -560,3 +560,39 @@ dialog.closing::backdrop {
     transition-duration: 1ms !important;
   }
 }
+
+/* Identity cards. On paper they are the size of a bank card. */
+.id-card {
+  border-radius: 4.35% / 6.9%;
+}
+.print-sheet {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  width: 180mm;
+}
+@page {
+  margin: 12mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  body:has(> .print-sheet) > :not(.print-sheet) {
+    display: none;
+  }
+  .print-sheet {
+    position: static;
+    display: grid;
+    grid-template-columns: 85.6mm 85.6mm;
+    gap: 8mm;
+  }
+  .print-sheet .id-card {
+    width: 85.6mm;
+    border: 0.2mm solid #c9cacc;
+    border-radius: 3.2mm;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}

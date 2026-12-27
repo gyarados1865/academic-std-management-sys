@@ -22,6 +22,7 @@ export const logo = {
 /** Books, globe and open book with fewer, thicker lines, for sizes where the whole drawing would blur. */
 export const emblem = {
   ring: { r: 770, width: 54 },
+  place: { x: 997, y: 1020, scale: 1.13, fromX: 990, fromY: 1030 },
   transform: "translate(997 1020) scale(1.13) translate(-990 -1030)",
   line: 34,
   covers: [

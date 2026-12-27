@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
-import { ownPhotoPath } from "@shared/people";
+import { ownCard } from "@shared/card";
 import { genders } from "@shared/resources";
 import { allowanceLine, classToWatch, countParts, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
 import { weeklyPoints } from "@shared/trend";
@@ -87,7 +87,7 @@ const Watch = ({ classes }: { classes: StudentClass[] }) => {
 };
 
 export const StudentOverview = withHome(({ home }) => {
-  const { name } = useUser();
+  const user = useUser();
   const { records, classes, days } = home;
   const [record] = records;
   const { counts, total, rate, average, results, current, below } = summaryOf(home);
@@ -97,8 +97,8 @@ export const StudentOverview = withHome(({ home }) => {
   const banner = (
     <Banner
       portal="student"
-      lead={record && <Avatar person={record} src={ownPhotoPath(record)} size={48} />}
-      title={record?.name ?? name}
+      lead={<Avatar person={ownCard(user, records).person} size={48} />}
+      title={record?.name ?? user.name}
       note={
         record ? (
           <>
@@ -390,7 +390,7 @@ const AskDialog = ({ row, onClose }: { row: OpenClass; onClose: () => void }) =>
                     </option>
                   ))}
                 </Select>
-                <p className="text-sm text-text-2">Your name and email address are sent along with these.</p>
+                <p className="text-sm text-text-2">Your name and email address are sent along with these. If the teacher accepts, they also get the picture, phone number and address on your card.</p>
               </>
             ) : (
               <p className="text-text-2">You're already in {row.teacher}'s records, so there is nothing to fill in.</p>

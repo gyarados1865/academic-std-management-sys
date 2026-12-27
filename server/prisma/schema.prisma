@@ -81,6 +81,14 @@ model User {
   /// Students under this percentage are listed as falling behind.
   minimumAttendance Int       @default(75)
 
+  /// What is on their card. The number is a roll number for students and a staff number for teachers.
+  idNumber String?
+  phone    String?
+  address  String?
+  /// Changes with every upload. Empty when there is no photo.
+  photoId  String?
+  photo    UserPhoto?
+
   sessions    Session[]
   accounts    Account[]
   activities  Activity[]
@@ -99,6 +107,13 @@ model User {
   receivedRequests JoinRequest[]  @relation("received")
 
   @@index([createdAt])
+}
+
+/// Kept apart from User, so checking a session never loads the image.
+model UserPhoto {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data   Bytes
 }
 
 model Session {
@@ -225,10 +240,13 @@ model Teacher {
   email         String?
   employeeId    String
   phone         String?
+  address       String?
   designation   String?
   qualification String?
   joiningDate   DateTime? @db.Date
   profileImage  String?
+  /// Changes with every upload. Empty when there is no photo.
+  photoId       String?
   isActive      Boolean   @default(true)
   departmentId  String
   createdAt     DateTime  @default(now())
@@ -236,10 +254,20 @@ model Teacher {
 
   department Department @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
   subjects   Subject[]
+  photo      TeacherPhoto?
 
   @@unique([ownerId, id])
   @@unique([ownerId, employeeId])
   @@index([ownerId, departmentId])
+}
+
+model TeacherPhoto {
+  teacherId String  @id
+  ownerId   String
+  teacher   Teacher @relation(fields: [ownerId, teacherId], references: [ownerId, id], onDelete: Cascade)
+  data      Bytes
+
+  @@unique([ownerId, teacherId])
 }
 
 model Student {

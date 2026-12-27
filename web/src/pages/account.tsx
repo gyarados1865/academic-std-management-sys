@@ -2,13 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { cardWords, ownCard } from "@shared/card";
 import { ago, day, deviceName, number } from "@shared/format";
 import type { Portal } from "@shared/types";
+import { PhotoButton } from "../components/avatar";
+import { IdCard } from "../components/id-card";
 import { Presence } from "../components/motion";
-import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, buttonClass, useToast } from "../components/ui";
+import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, Textarea, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { authClient, must, signOut, useSession } from "../lib/auth";
-import { useOptions, useSubmit, useUser } from "../lib/hooks";
+import { useOptions, useStudentHome, useSubmit, useUser } from "../lib/hooks";
+import { deletePhoto, uploadPhoto } from "../lib/photo";
 import { type Theme, setTheme, useTheme } from "../lib/theme";
 
 const Section = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
@@ -28,6 +32,110 @@ const form = (run: () => unknown) => ({
   },
 });
 
+const Picture = () => {
+  const user = useUser();
+  const { data } = useStudentHome(user.role === "student");
+  const { person } = ownCard(user, data?.records);
+  const { refetch } = useSession();
+  const toast = useToast();
+  // Shown while it is being saved.
+  const [picked, setPicked] = useState<string | null>(null);
+  const { submit, busy, message } = useSubmit(async (dataUrl: string | null) => {
+    setPicked(dataUrl);
+    try {
+      await (dataUrl ? uploadPhoto("account", dataUrl) : deletePhoto("account"));
+      await Promise.all([refetch(), queryClient.invalidateQueries()]);
+      toast(dataUrl ? "Picture saved" : "Picture removed", { saved: Boolean(dataUrl) });
+    } finally {
+      setPicked(null);
+    }
+  });
+
+  return (
+    <div className="mb-6 border-b border-line pb-6">
+      <div className="flex items-center gap-5">
+        <PhotoButton person={person} size={88} src={picked} onPick={(dataUrl) => void submit(dataUrl)} />
+        <div className="min-w-0 text-sm">
+          <p className="font-medium">Profile picture</p>
+          {user.photoId ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void submit(null)}
+              className="mt-0.5 rounded font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline"
+            >
+              Remove picture
+            </button>
+          ) : (
+            <p className="mt-0.5 text-text-2">{person.photoId ? "From your teacher's records. Add your own to replace it" : "Choose a photo from this device"}</p>
+          )}
+        </div>
+      </div>
+      {message && (
+        <div className="mt-4">
+          <Notice>{message}</Notice>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const CardDetails = () => {
+  const user = useUser();
+  const role = user.role as "student" | "teacher";
+  const { data } = useStudentHome(role === "student");
+  const record = data?.records[0];
+  const [idNumber, setNumber] = useState(user.idNumber ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [address, setAddress] = useState(user.address ?? "");
+  const { refetch } = useSession();
+  const toast = useToast();
+  const { submit, busy, message, fields } = useSubmit(async () => {
+    await api("/account/card", { method: "PATCH", body: { phone, address, ...(!record && { idNumber }) } });
+    await Promise.all([refetch(), queryClient.invalidateQueries()]);
+    toast("Card saved", { saved: true });
+  });
+  const words = cardWords[role];
+  const same = (value: string, saved?: string | null) => value.trim() === (saved ?? "");
+
+  return (
+    <Section
+      title={words.title}
+      note={
+        role === "student"
+          ? "Teachers who have you in their records also see your picture, phone number and address"
+          : "Only you can open your card"
+      }
+    >
+      <IdCard card={ownCard({ ...user, idNumber, phone, address }, data?.records)} className="mb-6 ring-1 ring-line" />
+      <form {...form(submit)} className="space-y-5">
+        {record ? (
+          <div>
+            <p className="text-sm text-text-2">{words.field}</p>
+            <p>
+              <span className="tnum">{record.registrationNumber}</span>
+              <span className="text-muted">, kept by {record.keptBy}</span>
+            </p>
+          </div>
+        ) : (
+          <Input label={words.field} value={idNumber} onChange={(event) => setNumber(event.target.value)} error={fields.idNumber} maxLength={40} optional />
+        )}
+        <Input label="Phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} error={fields.phone} autoComplete="tel" maxLength={30} optional />
+        <Textarea label="Address" value={address} onChange={(event) => setAddress(event.target.value)} error={fields.address} autoComplete="street-address" maxLength={300} rows={2} optional />
+        {message && !fields.idNumber && !fields.phone && !fields.address && <Notice>{message}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" busy={busy} disabled={same(phone, user.phone) && same(address, user.address) && (Boolean(record) || same(idNumber, user.idNumber))}>
+            Save card
+          </Button>
+          <Link to={role === "student" ? "/student/card" : "/cards?of=yours"} className={buttonClass("secondary")}>
+            Print or download
+          </Link>
+        </div>
+      </form>
+    </Section>
+  );
+};
+
 const Profile = () => {
   const user = useUser();
   const { refetch } = useSession();
@@ -41,7 +149,8 @@ const Profile = () => {
   });
 
   return (
-    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}`}>
+    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your name, email address and picture`}>
+      <Picture />
       <form {...form(submit)} className="space-y-5">
         <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" minLength={2} maxLength={80} required />
         {message && <Notice>{message}</Notice>}
@@ -411,6 +520,7 @@ export const Account = () => {
       </PageHeader>
       <div className="space-y-3.5">
         <Profile />
+        {role !== "admin" && <CardDetails />}
         <Preferences />
         <Password />
         <Devices />

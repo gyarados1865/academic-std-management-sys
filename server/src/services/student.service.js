@@ -2,7 +2,7 @@ import { conflict, invalid, notFound } from "../lib/errors.js";
 import { requestClosed, requestSent } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
 import { literal } from "./crud.service.js";
-import { getPhoto } from "./photo.service.js";
+import { studentPhotos } from "./photo.service.js";
 
 /**
  * What a student account may see. A record belongs to a student when it holds
@@ -47,6 +47,8 @@ export const getStudentHome = async (user) => {
       name: true,
       registrationNumber: true,
       photoId: true,
+      phone: true,
+      address: true,
       department: { select: { name: true } },
       owner: { select: { name: true, minimumAttendance: true } },
       enrollments: { select: { status: true, subject: { select: subjectFields } } },
@@ -85,11 +87,13 @@ export const getStudentHome = async (user) => {
   });
 
   return {
-    records: students.map(({ id, name, registrationNumber, photoId, department, owner }) => ({
+    records: students.map(({ id, name, registrationNumber, photoId, phone, address, department, owner }) => ({
       id,
       name,
       registrationNumber,
       photoId,
+      phone,
+      address,
       department: department.name,
       keptBy: owner.name,
     })),
@@ -101,7 +105,7 @@ export const getStudentHome = async (user) => {
 export const getOwnPhoto = async (user, studentId) => {
   const student = await prisma.student.findFirst({ where: recordsOf(user, { id: studentId }), select: { ownerId: true } });
   if (!student) throw notFound("Photo");
-  return getPhoto(student.ownerId, studentId);
+  return studentPhotos.get(student.ownerId, studentId);
 };
 
 /** Classes whose teacher takes requests, and where this student stands with each. */

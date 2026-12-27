@@ -1,19 +1,14 @@
 import { beforeAll, beforeEach, expect, it } from "vitest";
 
 import prisma from "../src/lib/prisma.js";
-import { api, resetLimits, seed, signUp } from "./helpers.js";
+import { api, jpeg, resetLimits, seed, signUp, upload } from "./helpers.js";
 
-/** Starts and ends like a JPEG. Nothing on the server looks further inside. */
-const jpeg = (fill, size = 2000) =>
-  Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size, fill), Buffer.from([0xff, 0xd9])]);
-const upload = (photo) => ({ image: photo.toString("base64") });
-
-let alice, bob, admin, student, path;
+let alice, bob, admin, student, teacher, path;
 beforeAll(async () => {
   alice = await signUp({ name: "Alice" });
   bob = await signUp({ name: "Bob" });
   admin = await signUp({ name: "Admin", email: "admin@example.test" });
-  ({ student } = await seed(alice.cookie));
+  ({ student, teacher } = await seed(alice.cookie));
   path = `/students/${student.id}/photo`;
 });
 beforeEach(resetLimits);
@@ -75,4 +70,22 @@ it("can't be set through the ordinary student form", async () => {
 it("goes when its student goes", async () => {
   await api("delete", `/students/${student.id}`, alice.cookie).expect(200);
   expect(await prisma.studentPhoto.count({ where: { ownerId: alice.id } })).toBe(0);
+});
+
+it("works the same for the teachers in a workspace", async () => {
+  const at = `/teachers/${teacher.id}/photo`;
+  const { body } = await api("put", at, alice.cookie, upload(jpeg(6))).expect(200);
+  expect((await api("get", at, alice.cookie)).body.equals(jpeg(6))).toBe(true);
+  expect((await api("get", `/teachers/${teacher.id}`, alice.cookie)).body.data.photoId).toBe(body.data.photoId);
+
+  for (const [{ cookie }, status] of [[bob, 404], [admin, 403]]) {
+    expect((await api("get", at, cookie)).status).toBe(status);
+    expect((await api("put", at, cookie, upload(jpeg(7)))).status).toBe(status);
+    expect((await api("delete", at, cookie)).status).toBe(status);
+  }
+  // A student's id is not a teacher's id.
+  expect((await api("put", `/students/${teacher.id}/photo`, alice.cookie, upload(jpeg(7)))).status).toBe(404);
+
+  await api("delete", at, alice.cookie).expect(200);
+  expect((await api("get", at, alice.cookie)).status).toBe(404);
 });

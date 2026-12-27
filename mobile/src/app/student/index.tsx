@@ -1,5 +1,4 @@
 import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
-import { ownPhotoPath } from "@shared/people";
 import { allowanceLine, classToWatch, countParts, isCurrent, scoreOf, summaryOf } from "@shared/student";
 import { weeklyPoints } from "@shared/trend";
 import type { StudentHome } from "@shared/types";
@@ -38,7 +37,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
   const banner = (
     <Banner
       portal="student"
-      lead={record && <Avatar person={record} path={ownPhotoPath(record)} size={48} />}
+      lead={record && <Avatar person={{ ...record, from: "own" }} size={48} />}
       title={record?.name ?? name}
       note={record ? `${record.registrationNumber}, ${record.department}` : longDay(today())}
     />

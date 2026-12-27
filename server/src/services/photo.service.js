@@ -9,44 +9,53 @@ export const MAX_PHOTO_BYTES = 140 * 1024;
 const isJpeg = (data) =>
   data.length > 100 && data.readUIntBE(0, 3) === 0xffd8ff && data.readUInt16BE(data.length - 2) === 0xffd9;
 
-const requireStudent = async (ownerId, id) => {
-  const student = await prisma.student.findFirst({ where: { id, ownerId }, select: { id: true } });
-  if (!student) throw notFound("Student");
-};
-
-export const getPhoto = async (ownerId, studentId) => {
-  const photo = await prisma.studentPhoto.findFirst({
-    where: { studentId, ownerId },
-    select: { data: true, student: { select: { photoId: true } } },
-  });
-  if (!photo) throw notFound("Photo");
-  return { data: Buffer.from(photo.data), photoId: photo.student.photoId };
-};
-
-/** Every upload gets a new photoId, which is part of the photo's address. Caches can then keep it for good. */
-export const savePhoto = async (ownerId, studentId, image) => {
-  await requireStudent(ownerId, studentId);
-
+/** The picture in a request. Every upload gets a new photoId, which is part of its address, so caches can keep it for good. */
+export const readPhoto = (image) => {
   const data = Buffer.from(image, "base64");
   if (data.length > MAX_PHOTO_BYTES) throw invalid([{ field: "image", message: "The photo is too large" }]);
   if (!isJpeg(data)) throw invalid([{ field: "image", message: "The photo must be a JPEG" }]);
-
-  const photoId = randomUUID();
-  await prisma.$transaction([
-    prisma.studentPhoto.upsert({
-      where: { studentId, ownerId },
-      create: { studentId, ownerId, data },
-      update: { data },
-    }),
-    prisma.student.update({ where: { id: studentId, ownerId }, data: { photoId } }),
-  ]);
-  return { photoId };
+  return { data, photoId: randomUUID() };
 };
 
-export const removePhoto = async (ownerId, studentId) => {
-  await requireStudent(ownerId, studentId);
-  await prisma.$transaction([
-    prisma.studentPhoto.deleteMany({ where: { studentId, ownerId } }),
-    prisma.student.update({ where: { id: studentId, ownerId }, data: { photoId: null } }),
-  ]);
+/** Photos of the people in a workspace. `model` is "student" or "teacher". */
+const photosOf = (model, label) => {
+  const photos = prisma[`${model}Photo`];
+  const people = prisma[model];
+  const key = `${model}Id`;
+
+  const requirePerson = async (ownerId, id) => {
+    if (!(await people.findFirst({ where: { id, ownerId }, select: { id: true } }))) throw notFound(label);
+  };
+
+  return {
+    async get(ownerId, id) {
+      const photo = await photos.findFirst({
+        where: { [key]: id, ownerId },
+        select: { data: true, [model]: { select: { photoId: true } } },
+      });
+      if (!photo) throw notFound("Photo");
+      return { data: Buffer.from(photo.data), photoId: photo[model].photoId };
+    },
+
+    async save(ownerId, id, image) {
+      await requirePerson(ownerId, id);
+      const { data, photoId } = readPhoto(image);
+      await prisma.$transaction([
+        photos.upsert({ where: { [key]: id, ownerId }, create: { [key]: id, ownerId, data }, update: { data } }),
+        people.update({ where: { id, ownerId }, data: { photoId } }),
+      ]);
+      return { photoId };
+    },
+
+    async remove(ownerId, id) {
+      await requirePerson(ownerId, id);
+      await prisma.$transaction([
+        photos.deleteMany({ where: { [key]: id, ownerId } }),
+        people.update({ where: { id, ownerId }, data: { photoId: null } }),
+      ]);
+    },
+  };
 };
+
+export const studentPhotos = photosOf("student", "Student");
+export const teacherPhotos = photosOf("teacher", "Teacher");

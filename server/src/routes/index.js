@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { limitWrites, requireTeacher, requireUser } from "../middleware/session.js";
 import { resources } from "../resources/index.js";
+import accountRoutes from "./account.routes.js";
 import adminRoutes from "./admin.routes.js";
 import { crudRoutes } from "./crud.routes.js";
 import notificationRoutes from "./notification.routes.js";
@@ -16,6 +17,7 @@ router.use(requireUser, limitWrites);
 router.use("/admin", adminRoutes);
 router.use("/student", studentRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/account", accountRoutes);
 
 // Everything from here on works on the caller's own workspace.
 router.use(requireTeacher);

@@ -213,7 +213,7 @@ export const AdminUsers = () => {
       render: (user) => (
         <>
           <button type="button" onClick={() => setOpen(user.id)} className="block w-full rounded text-left">
-            <PersonLine person={{ id: user.id, name: user.name }} size={36}>
+            <PersonLine person={{ ...user, from: "users" }} size={36}>
               <span className="block underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
                 {user.name}
                 {user.id === me.id && <span className="text-muted"> (you)</span>}

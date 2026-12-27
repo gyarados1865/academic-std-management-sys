@@ -98,7 +98,7 @@ export const AdminOverview = () => {
               {newest.map((user) => (
                 <Line
                   key={user.id}
-                  lead={<Avatar person={user} size={42} />}
+                  lead={<Avatar person={{ ...user, from: "users" }} size={42} />}
                   title={user.name}
                   note={`${portals[user.role].label}, ${ago(user.createdAt)}`}
                   valueNote={
@@ -136,7 +136,7 @@ export const AdminOverview = () => {
             {waiting.map((user) => (
               <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-rule py-3.5 last:border-0 last:pb-0">
                 <span className="min-w-0 flex-1 basis-56">
-                  <PersonLine person={user} size={42}>
+                  <PersonLine person={{ ...user, from: "users" }} size={42}>
                     <span className="block truncate">
                       <span className="font-medium">{user.name}</span>
                       <span className="ml-2 text-[13px] text-text-2">{portals[user.role].label}</span>

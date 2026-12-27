@@ -126,6 +126,7 @@ export const resources = {
       { name: "phone", label: "Phone", type: "tel", optional: true },
       { name: "qualification", label: "Qualification", optional: true },
       { name: "joiningDate", label: "Joining date", type: "date", optional: true },
+      { name: "address", label: "Address", type: "textarea", optional: true, wide: true },
       { name: "isActive", label: "Currently teaching", type: "checkbox", initial: true, wide: true },
     ],
     describe: (row) => row.name,

@@ -20,6 +20,8 @@ const AdminUsers = page(() => import("./pages/admin-users"), "AdminUsers");
 const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivity");
 const AdminOverview = page(() => import("./pages/admin-overview"), "AdminOverview");
 const Requests = page(() => import("./pages/requests"), "Requests");
+const Cards = page(() => import("./pages/cards"), "Cards");
+const StudentCard = page(() => import("./pages/cards"), "StudentCard");
 const studentPages = () => import("./pages/student-portal");
 const StudentOverview = page(studentPages, "StudentOverview");
 const StudentAttendance = page(studentPages, "StudentAttendance");
@@ -68,10 +70,12 @@ export const router = createBrowserRouter([
               { path: "/semesters", element: <Records key="semesters" name="semesters" /> },
               { path: "/subjects", element: <Records key="subjects" name="subjects" /> },
               { path: "/requests", element: <Requests /> },
+              { path: "/cards", element: <Cards /> },
               { path: "/student", element: <StudentOverview /> },
               { path: "/student/attendance", element: <StudentAttendance /> },
               { path: "/student/results", element: <StudentResults /> },
               { path: "/student/classes", element: <FindClass /> },
+              { path: "/student/card", element: <StudentCard /> },
               { path: "/account", element: <Account /> },
               { path: "/admin", element: <AdminOverview /> },
               { path: "/admin/users", element: <AdminUsers /> },

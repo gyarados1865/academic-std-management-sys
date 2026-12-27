@@ -91,7 +91,7 @@ export type StudentClass = ClassInfo & {
 };
 export type ClassDay = { id: Id; date: string; status: AttendanceStatus; subjectId: Id; code: string; subject: string };
 export type StudentHome = {
-  records: { id: Id; name: string; registrationNumber: string; photoId: string | null; department: string; keptBy: string }[];
+  records: { id: Id; name: string; registrationNumber: string; photoId: string | null; phone: string | null; address: string | null; department: string; keptBy: string }[];
   classes: StudentClass[];
   /** Newest first. */
   days: ClassDay[];
@@ -120,13 +120,14 @@ export type AdminOverview = {
   waiting: Account[];
   newest: Account[];
 };
-export type Account = Pick<AdminUser, "id" | "name" | "email" | "role" | "approval" | "emailVerified" | "suspendedAt" | "createdAt">;
+export type Account = Pick<AdminUser, "id" | "name" | "email" | "photoId" | "role" | "approval" | "emailVerified" | "suspendedAt" | "createdAt">;
 
 export type AdminUser = {
   id: Id;
   name: string;
   email: string;
   emailVerified: boolean;
+  photoId: string | null;
   role: Portal;
   approval: Approval;
   suspendedAt: string | null;

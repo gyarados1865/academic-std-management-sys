@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 
+import type { Person } from "@shared/people";
 import { type ResourceConfig, type Values, choicesFor, formBody, startingValue } from "@shared/resources";
 import type { Row } from "@shared/types";
 import { api, queryClient } from "../lib/api";
@@ -15,7 +16,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
 
   // Nothing chosen, a new picture to upload, or null to take the current one away.
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  // Once the student is saved, a second try after a failed upload must not add them twice.
+  // Once the person is saved, a second try after a failed upload must not add them twice.
   const [savedId, setSavedId] = useState(row?.id);
 
   const {
@@ -26,14 +27,15 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
   } = useSubmit(async () => {
     const { data } = await api<{ data: Row }>(savedId ? `/${config.path}/${savedId}` : `/${config.path}`, { method: savedId ? "PATCH" : "POST", body: formBody(config, values) });
     setSavedId(data.id);
-    if (photo) await uploadPhoto(data.id, photo);
-    if (photo === null) await deletePhoto(data.id);
+    if (photo) await uploadPhoto(`${config.path}/${data.id}`, photo);
+    if (photo === null) await deletePhoto(`${config.path}/${data.id}`);
     await queryClient.invalidateQueries();
     toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`, { saved: true });
     onClose();
   });
   const shown = config.fields.some(({ name }) => errors[name]);
-  const person = { id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: photo === null ? null : (row?.photoId as string | null | undefined) };
+  const pictured = config.path === "students" || config.path === "teachers" ? config.path : null;
+  const person: Person = { id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: photo === null ? null : row?.photoId, from: pictured ?? undefined };
 
   return (
     <Dialog
@@ -50,7 +52,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
         }}
       >
         <DialogBody>
-          {config.path === "students" && (
+          {pictured && (
             <div className="mb-6 flex items-center gap-5">
               <PhotoButton person={person} size={72} src={photo} onPick={setPhoto} />
               <div className="min-w-0 text-sm">
@@ -64,7 +66,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
                     Remove photo
                   </button>
                 ) : (
-                  <p className="text-muted">Only you and the student can see it</p>
+                  <p className="text-muted">{pictured === "students" ? "Only you and the student can see it" : "Only you can see it"}</p>
                 )}
               </div>
             </div>

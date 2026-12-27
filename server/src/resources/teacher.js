@@ -12,6 +12,7 @@ export default {
     departmentId: id("Department"),
     email: email().allow(null, ""),
     phone: optionalPhone(),
+    address: optionalText("Address", 300),
     designation: optionalText("Designation", 100),
     qualification: optionalText("Qualification", 200),
     joiningDate: day("Joining date").allow(null, ""),

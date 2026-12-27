@@ -89,3 +89,8 @@ export const seed = async (cookie) => {
   const result = await create("/results", cookie, { studentId: student.id, subjectId: subject.id, marks: 85, totalMarks: 100 });
   return { department, teacher, course, semester, subject, student, enrollment, attendance, result };
 };
+
+/** Starts and ends like a JPEG. Nothing on the server looks further inside. */
+export const jpeg = (fill, size = 2000) =>
+  Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size, fill), Buffer.from([0xff, 0xd9])]);
+export const upload = (photo) => ({ image: photo.toString("base64") });

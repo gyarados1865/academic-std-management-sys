@@ -1,20 +1,33 @@
 import type { Id } from "./types";
 
+/** Where the API keeps each kind of picture. */
+const places = {
+  /** People in the teacher's workspace. */
+  students: (id: Id) => `students/${id}/photo`,
+  teachers: (id: Id) => `teachers/${id}/photo`,
+  /** Accounts, for admins. */
+  users: (id: Id) => `admin/users/${id}/photo`,
+  /** A student's own record. */
+  own: (id: Id) => `student/photo/${id}`,
+  /** Whoever is signed in. */
+  self: () => "account/photo",
+};
+
 /** What it takes to show someone's picture. */
-export type Person = { id: Id; name: string; photoId?: string | null };
+export type Person = { id: Id; name: string; photoId?: string | null; from?: keyof typeof places };
 
 /** The side of a stored photo, in pixels. */
 export const PHOTO_SIZE = 384;
 
 /** The photoId changes with every upload, so an old picture is never shown from a cache. */
-export const photoPath = ({ id, photoId }: Person) => (photoId ? `/api/students/${encodeURIComponent(id)}/photo?v=${encodeURIComponent(photoId)}` : null);
+export const photoPath = ({ id, photoId, from = "students" }: Person) => (photoId ? `/api/${places[from](encodeURIComponent(id))}?v=${encodeURIComponent(photoId)}` : null);
 
-/** Students read their own photo from their own address. */
-export const ownPhotoPath = ({ id, photoId }: Person) => (photoId ? `/api/student/photo/${encodeURIComponent(id)}?v=${encodeURIComponent(photoId)}` : null);
-
-/** "Ayesha Malik" → "AM" */
+/** "Ayesha Malik" → "AM", and "Dr. Nadia Aslam" → "NA" */
 export const initials = (name: string) => {
-  const words = name.trim().split(/\s+/);
+  const words = name
+    .trim()
+    .replace(/^(?:(?:dr|prof|engr|mr|mrs|ms|miss|sir)\.?\s+)+(?=\S)/i, "")
+    .split(/\s+/);
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words.at(-1)![0] : "")).toUpperCase();
 };
 

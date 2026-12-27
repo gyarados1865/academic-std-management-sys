@@ -34,6 +34,13 @@ const subjects = [
   ["Circuit Analysis", "EE-201", 3, [2, 5]],
 ];
 
+/** Made-up places and numbers, so the sample cards look like real ones. */
+const areas = ["Gulberg III, Lahore", "Model Town, Lahore", "F-10/2, Islamabad", "Satellite Town, Rawalpindi", "Clifton Block 5, Karachi", "Hayatabad Phase 3, Peshawar"];
+const contact = (index) => ({
+  phone: `0300 555 0${100 + index}`,
+  address: `House ${((index * 7) % 60) + 3}, Street ${((index * 5) % 19) + 1}, ${areas[index % areas.length]}`,
+});
+
 /** The same numbers every time, so the sample always looks the same. */
 const randomFrom = (seed) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -51,9 +58,9 @@ export const buildSampleData = (ownerId, today = new Date()) => {
     row({ name: "Electrical Engineering", code: "EE", description: "Circuits, power and signals" }),
   ];
   const teachers = [
-    row({ name: "Dr. Nadia Aslam", employeeId: "EMP-014", designation: "Associate Professor", qualification: "PhD Computer Science", departmentId: computing.id }),
-    row({ name: "Imran Rafiq", employeeId: "EMP-022", designation: "Lecturer", qualification: "MS Software Engineering", departmentId: computing.id }),
-    row({ name: "Dr. Salman Akhtar", employeeId: "EMP-031", designation: "Assistant Professor", qualification: "PhD Electrical Engineering", departmentId: electrical.id }),
+    row({ name: "Dr. Nadia Aslam", employeeId: "EMP-014", designation: "Associate Professor", qualification: "PhD Computer Science", ...contact(40), departmentId: computing.id }),
+    row({ name: "Imran Rafiq", employeeId: "EMP-022", designation: "Lecturer", qualification: "MS Software Engineering", ...contact(41), departmentId: computing.id }),
+    row({ name: "Dr. Salman Akhtar", employeeId: "EMP-031", designation: "Assistant Professor", qualification: "PhD Electrical Engineering", ...contact(42), departmentId: electrical.id }),
   ];
   const courses = [
     row({ name: "BS Computer Science", code: "BSCS", durationYears: 4, totalSemesters: 8, departmentId: computing.id }),
@@ -78,6 +85,7 @@ export const buildSampleData = (ownerId, today = new Date()) => {
       name,
       gender,
       email: `${name.toLowerCase().replace(" ", ".")}@example.test`,
+      ...contact(index),
       registrationNumber: `FA${year}-${inComputing ? "BCS" : "BEE"}-${String(index + 1).padStart(3, "0")}`,
       departmentId: inComputing ? computing.id : electrical.id,
     });

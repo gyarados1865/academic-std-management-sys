@@ -3,6 +3,7 @@ import Joi from "joi";
 
 import { logActivity } from "../lib/activity.js";
 import { choice, id, text } from "../lib/fields.js";
+import { sendPhoto } from "../lib/photo.js";
 import { throttle } from "../lib/throttle.js";
 import { requireStudent } from "../middleware/session.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
@@ -26,9 +27,7 @@ router.get("/", async (req, res) => {
 });
 
 router.get("/photo/:id", async (req, res) => {
-  const { data, photoId } = await getOwnPhoto(req.user, req.params.id);
-  if (req.query.v === photoId) res.set("Cache-Control", "private, max-age=604800, immutable");
-  res.type("image/jpeg").send(data);
+  sendPhoto(req, res, await getOwnPhoto(req.user, req.params.id));
 });
 
 router.get("/classes", validateQuery(schemas.classes), async (req, res) => {

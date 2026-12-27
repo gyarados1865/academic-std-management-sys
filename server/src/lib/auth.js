@@ -112,6 +112,11 @@ export const auth = betterAuth({
       role: { type: "string", input: false, defaultValue: "teacher" },
       approval: { type: "string", input: false, defaultValue: "PENDING" },
       suspendedAt: { type: "date", input: false, required: false },
+      // The card and the picture have their own routes, which check them.
+      idNumber: { type: "string", input: false, required: false },
+      phone: { type: "string", input: false, required: false },
+      address: { type: "string", input: false, required: false },
+      photoId: { type: "string", input: false, required: false },
       minimumAttendance: {
         type: "number",
         required: false,

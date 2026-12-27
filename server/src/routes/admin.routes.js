@@ -4,6 +4,7 @@ import Joi from "joi";
 import { logActivity } from "../lib/activity.js";
 import { accountDecided, accountRemoved, roleChanged } from "../lib/notify.js";
 import { choice } from "../lib/fields.js";
+import { sendPhoto } from "../lib/photo.js";
 import { requireAdmin } from "../middleware/session.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
 import {
@@ -15,6 +16,7 @@ import {
   signOutUser,
   updateUser,
 } from "../services/admin.service.js";
+import { getUserPhoto } from "../services/profile.service.js";
 
 const role = choice("Role", ["teacher", "student", "admin"]);
 
@@ -51,6 +53,8 @@ router.get("/users", validateQuery(schemas.users), async (req, res) => {
 router.get("/users/:id", async (req, res) => {
   res.json({ success: true, data: await getUser(req.params.id) });
 });
+
+router.get("/users/:id/photo", async (req, res) => sendPhoto(req, res, await getUserPhoto(req.params.id)));
 
 router.patch("/users/:id", validateBody(schemas.update), async (req, res) => {
   const { before, user: data } = await updateUser(req.user, req.params.id, req.body);

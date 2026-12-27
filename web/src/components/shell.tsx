@@ -1,6 +1,5 @@
 import { portals } from "@shared/portals";
-import type { Person } from "@shared/people";
-import { ownPhotoPath } from "@shared/people";
+import { ownCard } from "@shared/card";
 import type { Portal } from "@shared/types";
 import {
   Activity,
@@ -11,6 +10,7 @@ import {
   ChevronDown,
   LibraryBig,
   GraduationCap,
+  IdCard,
   LayoutGrid,
   LogOut,
   Menu as MenuIcon,
@@ -60,6 +60,7 @@ const teacherNav: Group[] = [
       ["/requests", "Requests", UserPlus],
       ["/enrollments", "Enrollments", Users],
       ["/teachers", "Teachers", Presentation],
+      ["/cards", "Cards", IdCard],
     ],
   },
   {
@@ -79,6 +80,7 @@ const studentNav: Group[] = [
       ["/student/attendance", "Attendance", UserCheck],
       ["/student/results", "Results", NotebookPen],
       ["/student/classes", "Find a class", Search],
+      ["/student/card", "Your card", IdCard],
     ],
   },
 ];
@@ -186,11 +188,10 @@ const useLeave = () => {
 
 /** Whoever is signed in: their picture, name and address. */
 const Self = ({ user, size, children }: { user: SessionUser; size: number; children?: ReactNode }) => {
-  const own = useStudentHome(user.role === "student").data?.records.find(({ photoId }) => photoId);
-  const person: Person = { id: user.id, name: user.name };
+  const { data } = useStudentHome(user.role === "student");
   return (
     <>
-      <Avatar person={person} size={size} src={own && ownPhotoPath(own)} />
+      <Avatar person={ownCard(user, data?.records).person} size={size} />
       {children}
     </>
   );

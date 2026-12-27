@@ -2,6 +2,7 @@ import Joi from "joi";
 
 import { createSchema, listSchema, updateSchema } from "../lib/schemas.js";
 import { resources } from "../resources/index.js";
+import { schemas as profile } from "../routes/account.routes.js";
 import { schemas as admin } from "../routes/admin.routes.js";
 import { schemas as notification } from "../routes/notification.routes.js";
 import { schemas as student } from "../routes/student.routes.js";
@@ -253,6 +254,15 @@ const workspacePaths = {
     }),
     delete: operation("Students", "Remove a photo", { id: true, fails: [401, 404] }),
   },
+  "/api/teachers/{id}/photo": {
+    get: operation("Teachers", "A teacher's photo, as a JPEG", { id: true, fails: [401, 404] }),
+    put: operation("Teachers", "Add or replace a photo", {
+      id: true,
+      body: workspace.photo,
+      fails: [400, 401, 404],
+    }),
+    delete: operation("Teachers", "Remove a photo", { id: true, fails: [401, 404] }),
+  },
   "/api/analytics": {
     get: operation("Workspace", "Attendance and results, summarised", { query: workspace.analytics }),
   },
@@ -286,6 +296,14 @@ const studentPaths = {
   "/api/student/requests/{id}": {
     delete: operation("Student portal", "Withdraw a request", { id: true, fails: [401, 403, 404] }),
   },
+  "/api/account/photo": {
+    get: operation("Your account", "Your own picture, as a JPEG", { fails: [401, 404] }),
+    put: operation("Your account", "Add or replace your picture", { body: profile.photo, fails: [400, 401] }),
+    delete: operation("Your account", "Remove your picture", { fails: [401] }),
+  },
+  "/api/account/card": {
+    patch: operation("Your account", "Change the phone number, address and number on your card", { body: profile.card, fails: [400, 401] }),
+  },
   "/api/notifications": {
     get: operation("Notifications", "Your latest notifications, and how many are unread", { fails: [401, 403] }),
     delete: operation("Notifications", "Clear all your notifications", { fails: [401, 403] }),
@@ -311,6 +329,9 @@ const adminPaths = {
       fails: adminFails,
     }),
     delete: operation("Admin", "Delete an account and its workspace", { id: true, fails: adminFails }),
+  },
+  "/api/admin/users/{id}/photo": {
+    get: operation("Admin", "The picture of an account, as a JPEG", { id: true, fails: adminFails }),
   },
   "/api/admin/users/{id}/sign-out": {
     post: operation("Admin", "Sign an account out everywhere", { id: true, fails: adminFails }),

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, IdCard } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
+import { studentCard } from "@shared/card";
 import { day, gradeLabel, sentence } from "@shared/format";
 import { attendanceRate, averageOf } from "@shared/marks";
 import { resources } from "@shared/resources";
@@ -10,6 +11,7 @@ import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
 import { PhotoButton } from "../components/avatar";
 import { BarList } from "../components/charts";
 import { MarkHistory } from "../components/history";
+import { CardDialog } from "../components/id-card";
 import { Presence } from "../components/motion";
 import { RecordForm } from "../components/record-form";
 import { Stat } from "../components/stats";
@@ -30,7 +32,7 @@ type Detail = Row & {
 };
 
 /** Name, photo and status. A photo chosen here is saved straight away. */
-const Profile = ({ student, onEdit }: { student: Detail; onEdit: () => void }) => {
+const Profile = ({ student, onEdit, onCard }: { student: Detail; onEdit: () => void; onCard: () => void }) => {
   const toast = useToast();
   const [saving, setSaving] = useState<string | null>(null);
   useTitle(student.name);
@@ -38,7 +40,7 @@ const Profile = ({ student, onEdit }: { student: Detail; onEdit: () => void }) =
   const save = async (dataUrl: string) => {
     setSaving(dataUrl);
     try {
-      await uploadPhoto(student.id, dataUrl);
+      await uploadPhoto(`students/${student.id}`, dataUrl);
       await queryClient.invalidateQueries();
       toast("Photo saved", { saved: true });
     } catch (error) {
@@ -58,9 +60,15 @@ const Profile = ({ student, onEdit }: { student: Detail; onEdit: () => void }) =
           <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
         </p>
       </div>
-      <Button variant="secondary" onClick={onEdit}>
-        Edit student
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="secondary" onClick={onCard}>
+          <IdCard size={16} strokeWidth={1.6} aria-hidden />
+          Student card
+        </Button>
+        <Button variant="secondary" onClick={onEdit}>
+          Edit student
+        </Button>
+      </div>
     </header>
   );
 };
@@ -69,6 +77,7 @@ export const Student = () => {
   const { id = "" } = useParams();
   const { minimumAttendance } = useUser();
   const [editing, setEditing] = useState(false);
+  const [showing, setShowing] = useState(false);
   const query = useQuery({ queryKey: ["student", id], queryFn: () => api<{ data: Detail }>(`/students/${encodeURIComponent(id)}`).then(({ data }) => data) });
 
   const back = (
@@ -112,7 +121,7 @@ export const Student = () => {
   return (
     <>
       {back}
-      <Profile student={student} onEdit={() => setEditing(true)} />
+      <Profile student={student} onEdit={() => setEditing(true)} onCard={() => setShowing(true)} />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Stat label="Attendance" value={overall} unit="%">
@@ -189,6 +198,7 @@ export const Student = () => {
           </Card>
         </div>
       </div>
+      <Presence>{showing && <CardDialog card={studentCard(student)} onClose={() => setShowing(false)} />}</Presence>
       <Presence>{editing && <RecordForm config={resources.students} row={student} onClose={() => setEditing(false)} />}</Presence>
     </>
   );

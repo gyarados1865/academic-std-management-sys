@@ -13,6 +13,7 @@ const userFields = {
   role: true,
   approval: true,
   suspendedAt: true,
+  photoId: true,
   createdAt: true,
   _count: { select: { students: true, subjects: true, attendances: true, results: true } },
   sessions: { select: { updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 1 },
@@ -114,7 +115,7 @@ export const deleteUser = async (admin, id) => {
   await prisma.user.delete({ where: { id } });
 };
 
-const accountFields = { id: true, name: true, email: true, role: true, approval: true, emailVerified: true, suspendedAt: true, createdAt: true };
+const accountFields = { id: true, name: true, email: true, role: true, approval: true, emailVerified: true, suspendedAt: true, photoId: true, createdAt: true };
 
 /** The front page of the admin portal: how many people, how much is kept, who is new. */
 export const getOverview = async () => {

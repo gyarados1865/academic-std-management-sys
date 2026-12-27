@@ -37,5 +37,6 @@ export const shrink = (picture: ImageBitmap, crop: Crop) => {
   return canvas.toDataURL("image/jpeg", 0.85);
 };
 
-export const uploadPhoto = (studentId: string, dataUrl: string) => api(`/students/${studentId}/photo`, { method: "PUT", body: { image: dataUrl.split(",")[1] } });
-export const deletePhoto = (studentId: string) => api(`/students/${studentId}/photo`, { method: "DELETE" });
+/** `of` is "students/123", "teachers/123", or "account" for your own. */
+export const uploadPhoto = (of: string, dataUrl: string) => api(`/${of}/photo`, { method: "PUT", body: { image: dataUrl.split(",")[1] } });
+export const deletePhoto = (of: string) => api(`/${of}/photo`, { method: "DELETE" });

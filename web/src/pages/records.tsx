@@ -1,11 +1,13 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { IdCard, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { type CardInfo, studentCard, teacherCard } from "@shared/card";
 import { drawingOf } from "@shared/drawings";
 import { type ResourceConfig, type ResourceName, type TableColumn, choicesFor, resources } from "@shared/resources";
 import type { Row } from "@shared/types";
 import { PersonLine } from "../components/avatar";
+import { CardDialog } from "../components/id-card";
 import { Presence } from "../components/motion";
 import { EnrollForm, RecordForm } from "../components/record-form";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
@@ -42,6 +44,8 @@ export const Records = ({ name }: { name: ResourceName }) => {
   const { data: options } = useOptions();
   const [editing, setEditing] = useState<Row | "new" | null>(() => (url.get("add") ? "new" : null));
   const [removing, setRemoving] = useState<Row | null>(null);
+  const [showing, setShowing] = useState<CardInfo | null>(null);
+  const cardFor = name === "students" ? studentCard : name === "teachers" ? teacherCard : null;
 
   const sort = url.get("sort") || config.sort;
   const order = url.get("order") || (url.get("sort") ? "asc" : (config.order ?? "desc"));
@@ -76,7 +80,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
       const person = name === "students" || name === "teachers" ? row : row.student;
       if (!person) return cell(column, row);
       return (
-        <PersonLine person={person as Row & { name: string }} size={36}>
+        <PersonLine person={{ ...(person as Row & { name: string }), from: name === "teachers" ? "teachers" : "students" }} size={36}>
           {cell(column, row, name === "teachers" ? undefined : `/students/${person.id}`)}
         </PersonLine>
       );
@@ -174,6 +178,11 @@ export const Records = ({ name }: { name: ResourceName }) => {
               stale={list.isPlaceholderData}
               actions={(row) => (
                 <>
+                  {cardFor && (
+                    <IconButton label={`Card of ${config.describe(row)}`} onClick={() => setShowing(cardFor(row))}>
+                      <IdCard size={16} strokeWidth={1.5} />
+                    </IconButton>
+                  )}
                   <IconButton label={`Edit ${config.describe(row)}`} onClick={() => setEditing(row)}>
                     <Pencil size={16} strokeWidth={1.5} />
                   </IconButton>
@@ -195,6 +204,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
           editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={closeForm} />
         )}
       </Presence>
+      <Presence>{showing && <CardDialog card={showing} onClose={() => setShowing(null)} />}</Presence>
       <Presence>
         {removing && (
           <Confirm
