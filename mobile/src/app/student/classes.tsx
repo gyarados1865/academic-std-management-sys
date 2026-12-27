@@ -47,7 +47,7 @@ const Ask = ({ row, onClose }: { row: OpenClass; onClose: () => void }) => {
           <Input label="Registration number" value={registrationNumber} onChangeText={setRegistration} error={fields.registrationNumber} hint="As it is on your student card, like FA26-BCS-014" maxLength={40} autoCapitalize="characters" autoCorrect={false} />
           <Select label="Gender" value={gender} choices={genders} onChange={setGender} error={fields.gender} />
           <Text size="sm" tone="text2">
-            Your name and email address are sent along with these.
+            Your name and email address are sent along with these. If the teacher accepts, they also get the picture, phone number and address on your card.
           </Text>
         </>
       ) : (

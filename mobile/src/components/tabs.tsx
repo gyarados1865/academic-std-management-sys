@@ -7,7 +7,7 @@ import { Keyboard, Pressable, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useUser } from "@/lib/hooks";
+import { useOwnCard } from "@/lib/hooks";
 import { useNotifications } from "@/lib/notifications";
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
@@ -20,7 +20,7 @@ import { IconButton } from "./ui";
 export const HeaderActions = () => {
   const colors = useColors();
   const router = useRouter();
-  const { id, name } = useUser();
+  const { person } = useOwnCard();
   const unread = useNotifications().data?.unread ?? 0;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginRight: 14 }}>
@@ -40,7 +40,7 @@ export const HeaderActions = () => {
         )}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={() => router.push("/account")} hitSlop={4} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-        <Avatar person={{ id, name }} size={42} />
+        <Avatar person={person} size={42} />
       </Pressable>
     </View>
   );

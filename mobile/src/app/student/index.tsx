@@ -4,7 +4,7 @@ import { weeklyPoints } from "@shared/trend";
 import type { StudentHome } from "@shared/types";
 import BookOpen from "lucide-react-native/icons/book-open";
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
-import CircleUser from "lucide-react-native/icons/circle-user";
+import IdCard from "lucide-react-native/icons/id-card";
 import NotebookPen from "lucide-react-native/icons/notebook-pen";
 import Search from "lucide-react-native/icons/search";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
@@ -21,11 +21,12 @@ import { Banner } from "@/components/portal";
 import { Text } from "@/components/text";
 import { Tile, Tiles, WideTile } from "@/components/tile";
 import { Card } from "@/components/ui";
-import { useUser } from "@/lib/hooks";
+import { useOwnCard, useUser } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 
 const Overview = ({ home }: { home: StudentHome }) => {
   const { name } = useUser();
+  const { person } = useOwnCard();
   const colors = useColors();
   const { records, classes, days } = home;
   const [record] = records;
@@ -37,7 +38,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
   const banner = (
     <Banner
       portal="student"
-      lead={record && <Avatar person={{ ...record, from: "own" }} size={48} />}
+      lead={<Avatar person={person} size={48} />}
       title={record?.name ?? name}
       note={record ? `${record.registrationNumber}, ${record.department}` : longDay(today())}
     />
@@ -66,7 +67,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
           { to: "/student/attendance", label: "Attendance", icon: UserCheck },
           { to: "/student/results", label: "Results", icon: NotebookPen },
           { to: "/student/classes", label: "Classes", icon: Search },
-          { to: "/account", label: "Account", icon: CircleUser },
+          { to: "/card", label: "Card", icon: IdCard },
         ]}
       />
       <Card>

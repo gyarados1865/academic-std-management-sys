@@ -1,10 +1,11 @@
 import { PHOTO_SIZE } from "@shared/people";
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as Picker from "expo-image-picker";
 import { Platform } from "react-native";
 
 import { api } from "./api";
+import { API_URL, authClient } from "./auth";
 
 /** Android 9 and older need access to every file on the phone to use the camera, which this app never asks for. */
 export const hasCamera = Platform.OS === "ios" || (Platform.OS === "android" && Platform.Version >= 29);
@@ -44,5 +45,27 @@ export const pickPhoto = async (from: "camera" | "library") => {
   }
 };
 
-export const uploadPhoto = (studentId: string, dataUrl: string) => api(`/students/${studentId}/photo`, { method: "PUT", body: { image: dataUrl.split(",")[1] } });
-export const deletePhoto = (studentId: string) => api(`/students/${studentId}/photo`, { method: "DELETE" });
+/** `of` is "students/123", "teachers/123", or "account" for your own. */
+export const uploadPhoto = (of: string, dataUrl: string) => api(`/${of}/photo`, { method: "PUT", body: { image: dataUrl.split(",")[1] } });
+export const deletePhoto = (of: string) => api(`/${of}/photo`, { method: "DELETE" });
+
+/** Someone's saved photo as a data URL, for the places that can't sign in to ask for it. */
+export const loadPhoto = async (path: string): Promise<string> => {
+  if (Platform.OS === "web") {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error("No photo");
+    const reader = new FileReader();
+    reader.readAsDataURL(await response.blob());
+    return new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+    });
+  }
+  const copy = new File(Paths.cache, `photo-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
+  try {
+    await File.downloadFileAsync(`${API_URL}${path}`, copy, { headers: { Cookie: await authClient.getCookie() } });
+    return `data:image/jpeg;base64,${await copy.base64()}`;
+  } finally {
+    forget(copy.uri);
+  }
+};

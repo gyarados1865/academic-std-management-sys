@@ -89,11 +89,13 @@ const App = () => {
           <Stack.Screen name="(teacher)" options={{ headerShown: false }} />
           <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
           <Stack.Screen name="requests" options={{ title: "Requests" }} />
+          <Stack.Screen name="cards" options={{ title: "Cards" }} />
           <Stack.Screen name="students/[id]" options={{ title: "" }} />
           <Stack.Screen name="records/[name]" options={{ title: "" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "student"}>
           <Stack.Screen name="student" options={{ headerShown: false }} />
+          <Stack.Screen name="card" options={{ title: "Your card" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "admin"}>
           <Stack.Screen name="admin" options={{ headerShown: false }} />

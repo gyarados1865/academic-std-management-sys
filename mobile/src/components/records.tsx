@@ -1,9 +1,11 @@
+import { teacherCard } from "@shared/card";
 import { drawingOf } from "@shared/drawings";
 import { type ResourceConfig, type ResourceName, choicesFor, resources } from "@shared/resources";
 import type { Row as RecordRow } from "@shared/types";
 import { useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
+import IdCardIcon from "lucide-react-native/icons/id-card";
 import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
@@ -13,6 +15,7 @@ import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
 import { DateField } from "./date-field";
 import { Filter, SearchBox } from "./fields";
+import { CardSheet } from "./id-card";
 import { EnrollForm, RecordForm } from "./record-form";
 import { Confirm, Sheet } from "./sheet";
 import { Text } from "./text";
@@ -38,7 +41,7 @@ export const DeleteRecord = ({ config, row, onClose, onDeleted }: { config: Reso
   );
 };
 
-const Details = ({ config, row, onClose, onEdit, onDelete }: { config: ResourceConfig; row: RecordRow; onClose: () => void; onEdit: () => void; onDelete: () => void }) => {
+const Details = ({ config, row, onClose, onEdit, onDelete, onCard }: { config: ResourceConfig; row: RecordRow; onClose: () => void; onEdit: () => void; onDelete: () => void; onCard?: () => void }) => {
   const router = useRouter();
   const student = row.student as { id: string } | undefined;
   return (
@@ -59,6 +62,11 @@ const Details = ({ config, row, onClose, onEdit, onDelete }: { config: ResourceC
               }}
             >
               Student
+            </Button>
+          )}
+          {onCard && (
+            <Button variant="secondary" icon={IdCardIcon} onPress={onCard}>
+              Card
             </Button>
           )}
           <Button onPress={onEdit}>Edit</Button>
@@ -92,6 +100,8 @@ export const Records = ({ name, header, adding }: { name: ResourceName; header: 
   const [open, setOpen] = useState<RecordRow | null>(null);
   const [editing, setEditing] = useState<RecordRow | "new" | null>(null);
   const [removing, setRemoving] = useState<RecordRow | null>(null);
+  const [showing, setShowing] = useState<RecordRow | null>(null);
+  const pictured = name === "students" || name === "teachers" ? name : null;
 
   useEffect(() => {
     if (!adding || !options) return;
@@ -209,8 +219,8 @@ export const Records = ({ name, header, adding }: { name: ResourceName; header: 
           const note = main!.note?.(item);
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
-              <Row last={last} style={{ minHeight: name === "students" ? 66 : 62 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
-                {name === "students" && <Avatar person={item as RecordRow & { name: string }} size={42} />}
+              <Row last={last} style={{ minHeight: pictured ? 66 : 62 }} onPress={() => (name === "students" ? router.push(`/students/${item.id}`) : setOpen(item))}>
+                {pictured && <Avatar person={{ ...(item as RecordRow & { name: string }), from: pictured }} size={42} />}
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={2}>{main!.value(item)}</Text>
                   {(note || others.some(({ label }) => label === "Subject")) && (
@@ -245,12 +255,30 @@ export const Records = ({ name, header, adding }: { name: ResourceName; header: 
             setRemoving(open);
             setOpen(null);
           }}
+          onCard={
+            name === "teachers"
+              ? () => {
+                  setShowing(open);
+                  setOpen(null);
+                }
+              : undefined
+          }
         />
       )}
       {editing === "new" && name === "enrollments" ? (
         <EnrollForm subject={filters.subjectId} onClose={() => setEditing(null)} />
       ) : (
         editing && <RecordForm config={config} row={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+      )}
+      {showing && (
+        <CardSheet
+          card={teacherCard(showing)}
+          onClose={() => setShowing(null)}
+          onEdit={() => {
+            setEditing(showing);
+            setShowing(null);
+          }}
+        />
       )}
       {removing && <DeleteRecord config={config} row={removing} onClose={() => setRemoving(null)} />}
     </View>

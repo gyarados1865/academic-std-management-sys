@@ -1,17 +1,18 @@
 import { must } from "@shared/auth";
+import { cardWords, ownCard } from "@shared/card";
 import { ago, day, deviceName, number } from "@shared/format";
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { File, Paths } from "expo-file-system";
 import { Stack } from "expo-router";
-import * as Sharing from "expo-sharing";
 import * as Updates from "expo-updates";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
 import { CodeInput, EmailInput, PasswordInput } from "@/components/auth-form";
+import { PhotoButton } from "@/components/avatar";
 import { DeleteAccount } from "@/components/delete-account";
 import { Input } from "@/components/fields";
+import { IdCard } from "@/components/id-card";
 import { Logo } from "@/components/logo";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
@@ -19,9 +20,76 @@ import { useToast } from "@/components/toast";
 import { Button, HeaderButton, Loading, Notice, Page, Section, Segmented } from "@/components/ui";
 import { api, queryClient } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth";
-import { signOut, useOptions, useSubmit, useUser } from "@/lib/hooks";
+import { signOut, useOptions, useOwnCard, useStudentHome, useSubmit, useUser } from "@/lib/hooks";
+import { deletePhoto, uploadPhoto } from "@/lib/photo";
 import { portalOf } from "@/lib/portal";
+import { canShare, shareFile } from "@/lib/share";
 import { type Theme, useColors, useTheme } from "@/lib/theme";
+
+const Picture = () => {
+  const { photoId } = useUser();
+  const { person } = useOwnCard();
+  const { refetch } = useSession();
+  const toast = useToast();
+  const save = async (picture: string | null) => {
+    await (picture ? uploadPhoto("account", picture) : deletePhoto("account"));
+    await Promise.all([refetch(), queryClient.invalidateQueries()]);
+    toast(picture ? "Picture saved" : "Picture removed", { saved: Boolean(picture) });
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+      <PhotoButton person={person} removable={Boolean(photoId)} note="Shown beside your name and on your card" onChange={save} />
+      <View style={{ flex: 1 }}>
+        <Text medium>Profile picture</Text>
+        <Text size="sm" tone="text2">
+          {photoId ? "Tap it to change or remove it" : person.photoId ? "From your teacher's records. Tap it to add your own" : "Tap it to take or choose one"}
+        </Text>
+      </View>
+    </View>
+  );
+};
+
+const CardDetails = ({ role }: { role: "student" | "teacher" }) => {
+  const user = useUser();
+  const { data } = useStudentHome(role === "student");
+  const record = data?.records[0];
+  const [idNumber, setNumber] = useState(user.idNumber ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [address, setAddress] = useState(user.address ?? "");
+  const { refetch } = useSession();
+  const toast = useToast();
+  const { submit, busy, message, fields } = useSubmit(async () => {
+    await api("/account/card", { method: "PATCH", body: { phone, address, ...(!record && { idNumber }) } });
+    await Promise.all([refetch(), queryClient.invalidateQueries()]);
+    toast("Card saved", { saved: true });
+  });
+  const words = cardWords[role];
+  const same = (value: string, saved?: string | null) => value.trim() === (saved ?? "");
+  return (
+    <Section title={words.title} note={role === "student" ? "Teachers who have you in their records also see your picture, phone number and address" : "Only you can open your card"}>
+      <IdCard card={ownCard({ ...user, idNumber, phone, address }, data?.records)} />
+      {record ? (
+        <View>
+          <Text size="sm" tone="text2">
+            {words.field}
+          </Text>
+          <Text>
+            {record.registrationNumber}
+            <Text tone="muted">, kept by {record.keptBy}</Text>
+          </Text>
+        </View>
+      ) : (
+        <Input label={words.field} optional value={idNumber} onChangeText={setNumber} error={fields.idNumber} maxLength={40} autoCapitalize="characters" autoCorrect={false} />
+      )}
+      <Input label="Phone" optional value={phone} onChangeText={setPhone} error={fields.phone} keyboardType="phone-pad" autoComplete="tel" maxLength={30} />
+      <Input label="Address" optional value={address} onChangeText={setAddress} error={fields.address} autoComplete="street-address" maxLength={300} multiline />
+      {message && !fields.idNumber && !fields.phone && !fields.address ? <Notice>{message}</Notice> : null}
+      <Button busy={busy} disabled={same(phone, user.phone) && same(address, user.address) && (Boolean(record) || same(idNumber, user.idNumber))} onPress={() => submit()}>
+        Save card
+      </Button>
+    </Section>
+  );
+};
 
 const Profile = () => {
   const user = useUser();
@@ -36,7 +104,8 @@ const Profile = () => {
     toast("Name saved", { saved: true });
   });
   return (
-    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}`}>
+    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your name, email address and picture`}>
+      <Picture />
       <Input label="Name" value={name} onChangeText={setName} autoComplete="name" maxLength={80} />
       {message ? <Notice>{message}</Notice> : null}
       <Button busy={busy} disabled={name.trim() === user.name || name.trim().length < 2} onPress={() => submit()}>
@@ -213,19 +282,8 @@ const Devices = () => {
   );
 };
 
-/** Saves the export to a file and lets the person choose where it goes. */
-const shareExport = async () => {
-  const text = JSON.stringify(await api<Record<string, unknown>>("/account/export"), null, 2);
-  const file = new File(Paths.cache, `sms-export-${new Date().toISOString().slice(0, 10)}.json`);
-  if (file.exists) file.delete();
-  file.write(text);
-  try {
-    await Sharing.shareAsync(file.uri, { mimeType: "application/json", UTI: "public.json", dialogTitle: "Save your data" });
-  } finally {
-    // The copy in the app's own storage has done its job.
-    if (file.exists) file.delete();
-  }
-};
+const shareExport = async () =>
+  shareFile(`sms-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await api<Record<string, unknown>>("/account/export"), null, 2), { title: "Save your data", mimeType: "application/json", UTI: "public.json" });
 
 const Data = () => {
   const { data: options } = useOptions();
@@ -239,8 +297,8 @@ const Data = () => {
     toast("Sample data added");
   });
   return (
-    <Section title="Your data" note="Other accounts can't open your workspace. Admins only see totals">
-      {Platform.OS !== "web" && (
+    <Section title="Your data" note="Other teachers can't open your workspace, and admins only see totals. A student sees the records that hold their email address. Photos aren't part of the download">
+      {canShare && (
         <Button variant="secondary" busy={download.busy} onPress={() => download.submit()}>
           Download everything
         </Button>
@@ -310,15 +368,16 @@ const Version = () => {
 };
 
 export default function Account() {
-  const teacher = portalOf(useUser().role) === "teacher";
+  const role = portalOf(useUser().role);
   return (
     <Page>
       <Stack.Screen options={{ headerRight: () => <HeaderButton onPress={() => void signOut()}>Sign out</HeaderButton> }} />
       <Profile />
+      {role !== "admin" && <CardDetails role={role} />}
       <Preferences />
       <Password />
       <Devices />
-      {teacher && <Data />}
+      {role === "teacher" && <Data />}
       <Delete />
       <Version />
     </Page>

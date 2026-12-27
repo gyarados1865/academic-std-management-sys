@@ -242,7 +242,7 @@ export default function Users() {
           return (
             <Slab index={index} last={last} faded={list.isPlaceholderData}>
               <Row last={last || waiting} style={{ minHeight: 66 }} onPress={() => setOpen(item.id)}>
-                <Avatar person={item} size={42} />
+                <Avatar person={{ ...item, from: "users" }} size={42} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1}>
                     {item.name}

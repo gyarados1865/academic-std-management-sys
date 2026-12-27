@@ -77,7 +77,7 @@ export default function AdminOverview() {
         {waiting.map((user, index) => (
           <View key={user.id} style={{ gap: 12, paddingVertical: 14, borderTopWidth: index ? 1 : 0, borderColor: colors.rule }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Avatar person={user} size={42} />
+              <Avatar person={{ ...user, from: "users" }} size={42} />
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1}>
                   <Text medium>{user.name}</Text>
@@ -132,7 +132,7 @@ export default function AdminOverview() {
       <Card>
         <CardHead title="Newest accounts" to="/admin/users?status=" />
         {newest.map((user) => (
-          <Line key={user.id} lead={<Avatar person={user} size={42} />} title={user.name} note={`${portals[user.role].label}, ${ago(user.createdAt)}`} valueNote={<AccountStatus user={user} />} />
+          <Line key={user.id} lead={<Avatar person={{ ...user, from: "users" }} size={42} />} title={user.name} note={`${portals[user.role].label}, ${ago(user.createdAt)}`} valueNote={<AccountStatus user={user} />} />
         ))}
       </Card>
     </Page>

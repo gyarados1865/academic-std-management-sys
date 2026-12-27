@@ -21,8 +21,9 @@ const native = Platform.OS !== "web";
 const useCookie = (wanted: boolean) => useQuery({ queryKey: ["cookie"], queryFn: () => authClient.getCookie(), enabled: native && wanted, staleTime: Infinity }).data;
 
 /** Someone's photo, or their initials. The name is always beside it, so it stays silent for screen readers. */
-export const Avatar = ({ person, size = 36, src, path = photoPath(person) }: { person: Person; size?: number; /** A picture that is not saved yet. */ src?: string | null; /** Where the saved one is. */ path?: string | null }) => {
+export const Avatar = ({ person, size = 36, src }: { person: Person; size?: number; /** A picture that is not saved yet. */ src?: string | null }) => {
   const colors = useColors();
+  const path = photoPath(person);
   const cookie = useCookie(Boolean(path) && src === undefined);
   const photo = src === undefined ? path && (!native || cookie) && `${API_URL}${path}` : src;
   const [broken, setBroken] = useState<string | null>(null);
@@ -48,10 +49,10 @@ export const Avatar = ({ person, size = 36, src, path = photoPath(person) }: { p
   );
 };
 
-type PhotoButtonProps = { person: Person; size?: number; src?: string | null; onChange: (dataUrl: string | null) => unknown };
+type PhotoButtonProps = { person: Person; size?: number; src?: string | null; /** Who can see it. */ note?: string; /** Whether there is one to take away. */ removable?: boolean; onChange: (dataUrl: string | null) => unknown };
 
 /** The photo itself is the button: take one, choose one, or remove it. */
-export const PhotoButton = ({ person, size = 76, src, onChange }: PhotoButtonProps) => {
+export const PhotoButton = ({ person, size = 76, src, note = "Only you and the student can see it", removable, onChange }: PhotoButtonProps) => {
   const colors = useColors();
   const [open, setOpen] = useState(false);
   const has = Boolean(src === undefined ? person.photoId : src);
@@ -63,7 +64,7 @@ export const PhotoButton = ({ person, size = 76, src, onChange }: PhotoButtonPro
   });
   const choices: [string, LucideIcon, "camera" | "library" | null][] = [["Choose a picture", ImageIcon, "library"]];
   if (hasCamera) choices.unshift(["Take a photo", Camera, "camera"]);
-  if (has) choices.push(["Remove photo", Trash, null]);
+  if (removable ?? has) choices.push(["Remove photo", Trash, null]);
 
   return (
     <>
@@ -74,7 +75,7 @@ export const PhotoButton = ({ person, size = 76, src, onChange }: PhotoButtonPro
         </View>
       </Pressable>
       {open && (
-        <Sheet title={has ? "Change photo" : "Add a photo"} note="Only you and the student can see it" onClose={() => setOpen(false)}>
+        <Sheet title={has ? "Change photo" : "Add a photo"} note={note} onClose={() => setOpen(false)}>
           <View style={{ marginHorizontal: -8, opacity: busy ? 0.5 : 1 }}>
             {choices.map(([label, Icon, from]) => (
               <Row key={label} last disabled={busy} onPress={() => submit(from)} style={{ paddingHorizontal: 8, borderRadius: 16 }}>

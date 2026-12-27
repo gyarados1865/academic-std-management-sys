@@ -24,18 +24,20 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
 
   // Nothing chosen, a new picture to upload, or null to take the current one away.
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  // Once the student is saved, a second try after a failed upload must not add them twice.
+  // Once the person is saved, a second try after a failed upload must not add them twice.
   const [savedId, setSavedId] = useState(row?.id);
 
   const { submit, busy, fields: errors, message } = useSubmit(async () => {
     const { data } = await api<{ data: Row }>(savedId ? `/${config.path}/${savedId}` : `/${config.path}`, { method: savedId ? "PATCH" : "POST", body: formBody(config, values) });
     setSavedId(data.id);
-    if (photo) await uploadPhoto(data.id, photo);
-    if (photo === null && row?.photoId) await deletePhoto(data.id);
+    if (photo) await uploadPhoto(`${config.path}/${data.id}`, photo);
+    if (photo === null && row?.photoId) await deletePhoto(`${config.path}/${data.id}`);
     await queryClient.invalidateQueries();
     toast(row ? "Changes saved" : `${config.one.charAt(0).toUpperCase()}${config.one.slice(1)} added`, { saved: true });
     onClose();
   });
+  const pictured = config.path === "students" || config.path === "teachers" ? config.path : null;
+  const seen = pictured === "teachers" ? "Only you can see it" : "Only you and the student can see it";
   const shown = config.fields.some(({ name }) => errors[name]);
   const incomplete = config.fields.some(({ name, optional, type }) => !optional && type !== "checkbox" && !String(values[name]).trim());
 
@@ -68,15 +70,15 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
         </>
       }
     >
-      {config.path === "students" && (
+      {pictured && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
-          <PhotoButton person={{ id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: row?.photoId as string | null | undefined }} size={68} src={photo} onChange={setPhoto} />
+          <PhotoButton person={{ id: row?.id ?? "new", name: String(values.name || row?.name || ""), photoId: row?.photoId, from: pictured }} size={68} src={photo} note={seen} onChange={setPhoto} />
           <View style={{ flex: 1 }}>
             <Text size="sm" tone="text2">
               Photo (optional)
             </Text>
             <Text size="sm" tone="muted">
-              Only you and the student can see it
+              {seen}
             </Text>
           </View>
         </View>

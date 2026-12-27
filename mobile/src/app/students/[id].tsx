@@ -1,9 +1,11 @@
+import { studentCard } from "@shared/card";
 import { day, gradeLabel, sentence } from "@shared/format";
 import { attendanceRate, averageOf } from "@shared/marks";
 import { resources } from "@shared/resources";
 import type { AttendanceStatus, Grade, Id, Row } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import IdCardIcon from "lucide-react-native/icons/id-card";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -11,6 +13,7 @@ import { PhotoButton } from "@/components/avatar";
 import { CardHead, Quiet } from "@/components/board";
 import { BarList } from "@/components/charts";
 import { MarkHistory } from "@/components/history";
+import { CardSheet } from "@/components/id-card";
 import { RecordForm } from "@/components/record-form";
 import { DeleteRecord } from "@/components/records";
 import { Stat, StatGrid } from "@/components/stats";
@@ -39,7 +42,7 @@ export default function Student() {
   const colors = useColors();
   const { minimumAttendance } = useUser();
   const toast = useToast();
-  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"card" | "edit" | "delete" | null>(null);
   const query = useQuery({
     queryKey: ["student", id],
     queryFn: () => api<{ data: Detail }>(`/students/${encodeURIComponent(id)}`).then(({ data }) => data),
@@ -50,7 +53,7 @@ export default function Student() {
   if (!student) return <Page>{query.error ? <Failed error={query.error} retry={query.refetch} /> : <Loading rows={8} />}</Page>;
 
   const savePhoto = async (photo: string | null) => {
-    await (photo ? uploadPhoto(student.id, photo) : deletePhoto(student.id));
+    await (photo ? uploadPhoto(`students/${student.id}`, photo) : deletePhoto(`students/${student.id}`));
     await queryClient.invalidateQueries();
     toast(photo ? "Photo saved" : "Photo removed", { saved: true });
   };
@@ -82,6 +85,9 @@ export default function Student() {
           </View>
         </View>
       </View>
+      <Button variant="secondary" icon={IdCardIcon} onPress={() => setDialog("card")}>
+        Student card
+      </Button>
       <StatGrid>
         <Stat label="Attendance" value={overall} unit="%">
           {overall === null ? null : overall < minimumAttendance ? (
@@ -151,6 +157,7 @@ export default function Student() {
       <Button variant="danger" onPress={() => setDialog("delete")}>
         Delete student
       </Button>
+      {dialog === "card" && <CardSheet card={studentCard(student)} onClose={() => setDialog(null)} onEdit={() => setDialog("edit")} />}
       {dialog === "edit" && <RecordForm config={resources.students} row={student} onClose={() => setDialog(null)} />}
       {dialog === "delete" && <DeleteRecord config={resources.students} row={student} onClose={() => setDialog(null)} onDeleted={() => router.back()} />}
     </Page>

@@ -1,9 +1,11 @@
+import { ownCard } from "@shared/card";
 import type { AdminOverview, Analytics, JoinRequest, Options, Page, Row, StudentHome } from "@shared/types";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import { ApiError, api, queryClient } from "./api";
 import { type SessionUser, authClient } from "./auth";
+import { portalOf } from "./portal";
 
 export const UserContext = createContext<SessionUser | null>(null);
 export const useUser = () => {
@@ -52,8 +54,15 @@ export const useOptions = () =>
   useQuery({ queryKey: ["options"], queryFn: () => api<{ data: Options }>("/options").then(({ data }) => data) });
 
 /** Everything a student can see, in one answer. */
-export const useStudentHome = () =>
-  useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data) });
+export const useStudentHome = (enabled = true) =>
+  useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data), enabled });
+
+/** The card of whoever is signed in, with the picture that goes beside their name. */
+export const useOwnCard = () => {
+  const user = useUser();
+  const { data } = useStudentHome(portalOf(user.role) === "student");
+  return ownCard(user, data?.records);
+};
 
 /** Students asking to join one of the teacher's classes. */
 export const useRequests = () =>
