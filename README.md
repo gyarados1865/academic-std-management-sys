@@ -7,7 +7,7 @@
 
 SMS is a school management system for attendance, results and student records. There is a website, an Android app and a REST API, and all three share the same accounts and data.
 
-Each person gets the portal for their job. Admins add departments and choose a teacher to head each one. Heads of department (HODs) set up courses, semesters and subjects. Teachers mark registers and enter results. Students enroll in a semester and follow their own attendance and marks.
+Each person gets the portal for their job. Admins add departments, choose a teacher to head each one, and can open every record in the school. Heads of department (HODs) set up courses, semesters and subjects. Teachers mark registers and enter results. Students enroll in a semester and follow their own attendance and marks.
 
 **[Open the site](https://academic-std-management-sys.vercel.app)** or read the [API documentation](https://academic-std-management-sys.vercel.app/api/docs/).
 
@@ -26,14 +26,19 @@ Each person gets the portal for their job. Admins add departments and choose a t
   <img src="docs/departments.jpg" width="49%" alt="The departments an admin has added, each with its head, in the dark theme">
 </p>
 <p>
+  <img src="docs/analytics.jpg" width="49%" alt="Analytics for one department: attendance, results and the share of students who passed, with filters above and attendance by week below">
+  <img src="docs/record.jpg" width="49%" alt="One student as an admin sees them: department, course, semester, teachers, attendance and marks in each subject, in the dark theme">
+</p>
+<p>
   <img src="docs/sign-in.jpg" width="49%" alt="The sign-in page, where you choose the student, teacher or HOD portal. Admins use the shield at the top">
   <img src="docs/cards.jpg" width="49%" alt="Student cards with name, roll number, phone and address, in the dark theme">
 </p>
 <p>
-  <img src="docs/app-hod.jpg" width="24%" alt="The HOD portal in the app">
-  <img src="docs/app-attendance.jpg" width="24%" alt="Marking attendance in the app">
-  <img src="docs/app-student.jpg" width="24%" alt="The student portal in the app">
-  <img src="docs/app-cards.jpg" width="24%" alt="Student cards in the app, in the dark theme">
+  <img src="docs/app-hod.jpg" width="19%" alt="The HOD portal in the app">
+  <img src="docs/app-attendance.jpg" width="19%" alt="Marking attendance in the app">
+  <img src="docs/app-student.jpg" width="19%" alt="The student portal in the app">
+  <img src="docs/app-analytics.jpg" width="19%" alt="Analytics for the whole school in the app">
+  <img src="docs/app-record.jpg" width="19%" alt="One student's record in the app, as an admin sees it, in the dark theme">
 </p>
 
 ## What it does
@@ -42,7 +47,9 @@ Each person gets the portal for their job. Admins add departments and choose a t
 
 - Approve or turn down new accounts. Nobody gets in before that.
 - Add departments and choose a teacher as the head of each one. That teacher gets the HOD portal with the same email and password, and goes back to being a teacher when someone else takes over.
-- Suspend, restore or delete accounts, and see how the site is used. Admins see totals only and can't open anyone's records.
+- Open any student, teacher, subject, course or department. Each page links to the others, so from a student you reach their department, course, subjects and teachers.
+- Look but not change: only the head of a department and its teachers can edit its records.
+- Suspend, restore or delete accounts, and see how the site is used.
 
 **Heads of department**
 
@@ -62,9 +69,11 @@ Each person gets the portal for their job. Admins add departments and choose a t
 - Choose a department, course and semester, and ask to be enrolled. The subjects and teachers come with it.
 - See your own attendance and results, and how many classes you can still miss, or have to attend, to stay above the minimum.
 
-**Heads and teachers**
+**Admins, heads and teachers**
 
-- **Analytics.** Attendance over time and by subject, grades, averages, and who is below the minimum. Filter by period, semester and subject. Every chart also has a table view.
+- **Analytics.** Attendance over time and by weekday, grades, best results, who failed a subject and who is below the minimum. Every chart also has a table view.
+- **Compare** courses, subjects and teachers side by side, and for admins whole departments.
+- Admins see the whole school, heads their department, and teachers their own subjects. Filter by period, semester, subject and more.
 
 **Everyone**
 
@@ -165,7 +174,7 @@ Interactive documentation is at [`/api/docs`](https://academic-std-management-sy
 | `GET`, `PATCH` or `DELETE /api/students/:id` | Reads, changes or deletes one |
 | `GET` or `PUT /api/register` | Reads or saves a class's attendance for a day |
 | `GET` or `PUT /api/marksheet` | Reads or saves a subject's marks |
-| `GET /api/analytics` | Totals, trends and students below the minimum |
+| `GET /api/analytics` | Totals, trends, comparisons and students below the minimum |
 | `GET /api/student` | A student's own classes, attendance and results |
 | `POST /api/student/request` | Asks to be enrolled in a semester |
 | `POST /api/teacher/request` | Asks to teach in a department |
@@ -176,6 +185,7 @@ Interactive documentation is at [`/api/docs`](https://academic-std-management-sy
 | `GET /api/notifications` | What is new |
 | `PATCH /api/admin/users/:id` | Approves, turns down, suspends or restores an account |
 | `POST /api/admin/departments` | Adds a department, with a teacher as its head |
+| `GET /api/admin/departments/:id` | One department with its head, courses, subjects and teachers |
 
 Errors are always JSON, with a message written for people:
 
@@ -190,7 +200,7 @@ Errors are always JSON, with a message written for people:
 
 ## Security
 
-- **Separate departments.** Every record belongs to a department, and every query is limited to it. Teachers reach only the subjects they teach, and students only their own records. The database enforces it too: a record can't be linked to one in another department. Tests try to read, change, delete and link across departments, for every kind of record.
+- **Separate departments.** Every record belongs to a department, and every query is limited to it. Teachers reach only the subjects they teach, and students only their own records. Admins can read every department, but the API refuses any change they try to make to its records. The database enforces it too: a record can't be linked to one in another department. Tests try to read, change, delete and link across departments, for every kind of record.
 - **Separate portals.** Each account is a student, a teacher, an HOD or an admin, and the API checks which on every request. Signing up never makes an admin or an HOD: only an admin can make a teacher the head of a department.
 - **Private pictures.** Photos are kept in the database and need a session to open. A student's picture is seen by the student, their teachers, the head of their department and admins.
 - **Sign-in limits.** After 8 wrong passwords or 10 wrong codes in 15 minutes, an address has to wait. At most 5 codes are sent to it in the same time. Each IP address has its own limits as well.
