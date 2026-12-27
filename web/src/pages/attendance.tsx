@@ -13,7 +13,7 @@ import { api, queryClient } from "../lib/api";
 import { useOptions, useSubmit, useUrlState, useUser } from "../lib/hooks";
 
 const Sheet = ({ register }: { register: Register }) => {
-  const { minimumAttendance } = useUser();
+  const canMark = useUser().role === "teacher";
   const toast = useToast();
   const { students, days, date, subject } = register;
 
@@ -41,34 +41,38 @@ const Sheet = ({ register }: { register: Register }) => {
           <h2 className="font-medium">{longDay(date)}</h2>
           <p className="tnum text-[13px] text-muted">
             {marked} of {students.length} marked
+            {!canMark && `, taught by ${subject.teacher?.name ?? "nobody yet"}`}
           </p>
         </div>
         <div className="max-md:hidden">
           <MarkKey />
         </div>
-        {marked < students.length && (
+        {canMark && marked < students.length && (
           <Button variant="secondary" onClick={markRest}>
             {marked ? "Mark the rest present" : "Mark all present"}
           </Button>
         )}
       </div>
-      <RegisterGrid days={days} date={date} students={students} marks={marks} minimum={minimumAttendance} onMark={onMark} />
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5.5 py-3 max-lg:bottom-[calc(72px+env(safe-area-inset-bottom))] max-md:px-4">
-        <p className="mr-auto text-[13px] text-muted max-md:hidden">
-          Click a mark to change it, or press <kbd className="keycap">P</kbd>, <kbd className="keycap">L</kbd> or{" "}
-          <kbd className="keycap">A</kbd>
-        </p>
-        {message && <Notice>{message}</Notice>}
-        <Button disabled={!dirty} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">
-          {busy ? "Saving" : dirty || !marked ? "Save register" : "Saved"}
-        </Button>
-      </div>
+      <RegisterGrid days={days} date={date} students={students} marks={marks} minimum={subject.minimumAttendance} onMark={canMark ? onMark : undefined} />
+      {canMark && (
+        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5.5 py-3 max-lg:bottom-[calc(72px+env(safe-area-inset-bottom))] max-md:px-4">
+          <p className="mr-auto text-[13px] text-muted max-md:hidden">
+            Click a mark to change it, or press <kbd className="keycap">P</kbd>, <kbd className="keycap">L</kbd> or{" "}
+            <kbd className="keycap">A</kbd>
+          </p>
+          {message && <Notice>{message}</Notice>}
+          <Button disabled={!dirty} busy={busy} onClick={() => submit()} className="max-md:h-11! max-md:flex-1">
+            {busy ? "Saving" : dirty || !marked ? "Save register" : "Saved"}
+          </Button>
+        </div>
+      )}
       <Unsaved when={dirty && !busy} what="The marks you changed on this register haven't been saved." />
     </Card>
   );
 };
 
 export const Attendance = () => {
+  const { role } = useUser();
   const url = useUrlState();
   const options = useOptions();
   const subjectId = url.get("subject") || defaultSubject(options.data);
@@ -90,7 +94,7 @@ export const Attendance = () => {
       ) : options.error ? (
         <Failed error={options.error} retry={options.refetch} />
       ) : options.data.subjects.length === 0 ? (
-        <NoSubjects />
+        <NoSubjects role={role} />
       ) : (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,320px)_180px]">

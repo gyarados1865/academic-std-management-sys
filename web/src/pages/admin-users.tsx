@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { activityLabel, ago, day, number } from "@shared/format";
-import { PORTALS, accountStatus, accountStatusLabel, portals } from "@shared/portals";
+import { activityLabel, ago, day } from "@shared/format";
+import { PORTALS, accountKind, accountStatus, accountStatusLabel, isPortal, portalName, portals } from "@shared/portals";
 import type { AdminUser, Portal } from "@shared/types";
 import { AccountStatus, ApprovalButtons, DisapproveDialog, refreshAccounts } from "../components/approval";
 import { PersonLine } from "../components/avatar";
@@ -17,7 +17,7 @@ const statuses = Object.entries(accountStatusLabel);
 const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const me = useUser();
   const toast = useToast();
-  const [asking, setAsking] = useState<"suspend" | "disapprove" | "delete" | "admin" | null>(null);
+  const [asking, setAsking] = useState<"suspend" | "disapprove" | "delete" | Portal | null>(null);
   const query = useQuery({ queryKey: ["admin", "user", id], queryFn: () => api<{ data: AdminUser }>(`/admin/users/${id}`).then(({ data }) => data) });
   const path = `/admin/users/${id}`;
 
@@ -35,19 +35,24 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
       <Confirm
         title={`Suspend ${user.name}?`}
         action="Suspend account"
-        body="They'll be signed out everywhere and can't sign in again until you restore the account. Their records are kept."
+        body={`They'll be signed out everywhere and can't sign in again until you restore the account. ${user.department ? `${user.department.name} stays theirs, but takes no requests in the meantime.` : "Their records are kept."}`}
         onClose={() => setAsking(null)}
         onConfirm={() => change({ suspended: true }, "Account suspended")}
       />
     );
-  if (user && asking === "admin")
+  if (user && isPortal(asking))
     return (
       <Confirm
-        title={`Make ${user.name} an admin?`}
-        action="Make admin"
-        body={`Admins approve, suspend and delete accounts, and see the activity overview. They can't open anyone's records.${user.role === "teacher" ? " Their own workspace is kept, but stays closed while they are an admin." : ""}`}
+        title={`Make ${user.name} ${accountKind[asking]}?`}
+        action={`Make ${portalName[asking]}`}
+        body={[
+          asking === "admin" && "Admins approve, suspend and delete accounts, and choose who runs each department. They can't open anyone's records.",
+          user.department && `${user.department.name} will need a new head.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         onClose={() => setAsking(null)}
-        onConfirm={() => change({ role: "admin" }, `${user.name} is now an admin`)}
+        onConfirm={() => change({ role: asking }, `${user.name} is now ${accountKind[asking]}`)}
       />
     );
   if (user && asking === "delete")
@@ -56,9 +61,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
         title={`Delete ${user.name}'s account?`}
         action="Delete account"
         body={
-          user.role === "student"
-            ? "The account and its class requests will be deleted for good. The attendance and marks their teachers keep stay with the teachers. If you only want to stop them signing in, suspend the account instead."
-            : `The account and its ${number(Object.values(user.records).reduce((sum, count) => sum + count, 0))} records will be deleted for good. If you only want to stop them signing in, suspend the account instead.`
+          `The account will be deleted for good. ${user.department ? `${user.department.name} stays with all its records, and needs a new head.` : "Whatever a department keeps about them stays there."} If you only want to stop them signing in, suspend the account instead.`
         }
         onClose={() => setAsking(null)}
         onConfirm={async () => {
@@ -86,14 +89,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                   ["Portal", portals[user.role].label],
                   ["Joined", day(user.createdAt)],
                   ["Last seen", user.lastSeenAt ? ago(user.lastSeenAt) : "Signed out"],
-                  ...(user.role === "student"
-                    ? []
-                    : [
-                        ["Students", number(user.records.students)],
-                        ["Subjects", number(user.records.subjects)],
-                        ["Attendance marks", number(user.records.attendances)],
-                        ["Results", number(user.records.results)],
-                      ]),
+                  ...(user.role === "hod" ? [["Department", user.department?.name ?? "None yet"]] : []),
                 ].map(([label, value], index) => (
                   <div key={index}>
                     <dt className="text-[13px] text-muted">{label}</dt>
@@ -109,8 +105,8 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                     disabled={busy}
                     onChange={({ target }) => {
                       const role = target.value as Portal;
-                      if (role === "admin") return setAsking("admin");
-                      void submit(() => change({ role }, `${user.name} now uses the ${role} portal`));
+                      if (role === "admin" || user.department) return setAsking(role);
+                      void submit(() => change({ role }, `${user.name} now uses the ${portalName[role]} portal`));
                     }}
                   >
                     {PORTALS.map((portal) => (
@@ -241,7 +237,7 @@ export const AdminUsers = () => {
 
   return (
     <>
-      <PageHeader title="Users" note="Approve, suspend or delete accounts. What's inside a workspace stays private to its owner." />
+      <PageHeader title="Users" note="Approve, suspend or delete accounts. What a department keeps about people stays closed to you" />
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchBox url={url} placeholder="Name or email" />
         <div className="min-w-0 flex-1 basis-36 sm:max-w-52">
@@ -275,7 +271,7 @@ export const AdminUsers = () => {
         ) : list.data!.data.length === 0 ? (
           url.get("status") === "waiting" && !url.get("search") && !url.get("role") ? (
             <Empty drawing="graduate" title="Nobody is waiting">
-              New students and teachers appear here once they have confirmed their email address.
+              New accounts appear here once they have confirmed their email address.
             </Empty>
           ) : (
             <Empty drawing="search" title="No accounts match">

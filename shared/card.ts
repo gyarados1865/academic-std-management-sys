@@ -1,9 +1,9 @@
 import { type Person, photoPath } from "./people";
-import type { Row, StudentHome } from "./types";
+import type { Row } from "./types";
 
 /** What an identity card says. Everything but the name can still be missing. */
 export type CardInfo = {
-  of: "student" | "teacher";
+  of: "student" | "teacher" | "hod";
   name: string;
   number: string | null;
   phone: string | null;
@@ -24,22 +24,26 @@ const card = (of: CardInfo["of"], person: Person, { number, phone, address }: { 
   person,
 });
 
-/** The cards of the people in a workspace. */
+/** The cards of the people in a department. */
 export const studentCard = (row: Row) => card("student", { id: row.id, name: row.name, photoId: row.photoId }, { ...row, number: row.registrationNumber });
 export const teacherCard = (row: Row) => card("teacher", { id: row.id, name: row.name, photoId: row.photoId, from: "teachers" }, { ...row, number: row.employeeId });
 
 type Self = { id: string; name: string; role?: string | null; photoId?: string | null; idNumber?: string | null; phone?: string | null; address?: string | null };
 
+/** What a department keeps about the person who is signed in, as a student or as a teacher. */
+export type OwnRecord = Person & { registrationNumber?: string; employeeId?: string; phone: string | null; address: string | null };
+
 /**
- * Someone's own card. What they wrote themselves comes first, and a teacher's
- * record fills in the rest. Only a teacher can say what a student's number is.
+ * Someone's own card. What they wrote themselves comes first, and their department's
+ * record fills in the rest. Only the department can say what their number is.
  */
-export const ownCard = (user: Self, records: StudentHome["records"] = []): CardInfo => {
+export const ownCard = (user: Self, records: OwnRecord[] = []): CardInfo => {
+  const of = user.role === "student" || user.role === "hod" ? user.role : "teacher";
   const record = records[0];
   const pictured = records.find(({ photoId }) => photoId);
-  const person: Person = user.photoId || !pictured ? { ...pick(user), from: "self" } : { ...pick(pictured), from: "own" };
-  return card(user.role === "student" ? "student" : "teacher", person, {
-    number: record?.registrationNumber ?? user.idNumber,
+  const person: Person = user.photoId || !pictured ? { ...pick(user), from: "self" } : { ...pick(pictured), from: of === "student" ? "own" : "teaching" };
+  return card(of, person, {
+    number: record?.registrationNumber ?? record?.employeeId ?? user.idNumber,
     phone: user.phone || records.find(({ phone }) => phone)?.phone,
     address: user.address || records.find(({ address }) => address)?.address,
   });
@@ -48,7 +52,8 @@ const pick = ({ id, name, photoId }: Person): Person => ({ id, name, photoId });
 
 export const cardWords = {
   student: { title: "Student card", number: "Roll no.", field: "Roll number" },
-  teacher: { title: "Teacher card", number: "Staff no.", field: "Staff number" },
+  teacher: { title: "Teacher card", number: "Employee ID", field: "Employee ID" },
+  hod: { title: "Head of department", number: "Employee ID", field: "Employee ID" },
 };
 
 /** Read out instead of the drawing. */
@@ -78,6 +83,13 @@ export const cardLooks: Record<CardInfo["of"], { stops: string[]; lights: Light[
     lights: [
       { x: 1012, y: 0, rx: 560, ry: 210, color: "#a79dff" },
       { x: 300, y: 214, rx: 520, ry: 130, color: "#6d5df2" },
+    ],
+  },
+  hod: {
+    stops: ["#17715a", "#125d4a", "#0b4636"],
+    lights: [
+      { x: 1012, y: 0, rx: 560, ry: 210, color: "#6fd0a8" },
+      { x: 300, y: 214, rx: 520, ry: 130, color: "#1f8f70" },
     ],
   },
 };

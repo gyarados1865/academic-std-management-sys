@@ -12,11 +12,11 @@ const PAST_DAYS = 11;
 const findSubject = async (scope, subjectId) => {
   const subject = await prisma.subject.findFirst({
     where: { AND: [{ id: subjectId }, subjectsIn(scope)] },
-    select: { id: true, departmentId: true, name: true, code: true, semester: { select: { name: true, course: { select: { code: true } } } }, teacher: { select: { name: true } } },
+    select: { id: true, departmentId: true, name: true, code: true, semester: { select: { name: true, course: { select: { code: true } } } }, teacher: { select: { name: true } }, department: { select: { minimumAttendance: true } } },
   });
   if (!subject) throw notFound("Subject");
-  const { departmentId, ...header } = subject;
-  return { departmentId, header };
+  const { departmentId, department, ...header } = subject;
+  return { departmentId, header: { ...header, minimumAttendance: department.minimumAttendance } };
 };
 
 const taking = (subjectId) => ({ isActive: true, enrollments: { some: { subjectId, status: "ENROLLED" } } });

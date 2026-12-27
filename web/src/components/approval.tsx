@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type AccountStatus as Status, accountStatus, accountStatusLabel } from "@shared/portals";
+import { type AccountStatus as Status, accountStatus, accountStatusLabel, portalName } from "@shared/portals";
 import type { Account, Approval } from "@shared/types";
 import { api, queryClient } from "../lib/api";
 import { useSubmit } from "../lib/hooks";
@@ -28,7 +28,7 @@ export const DisapproveDialog = ({ user, onClose }: { user: Account; onClose: ()
     <Confirm
       title={`Disapprove ${user.name}?`}
       action="Disapprove"
-      body={`They can't use the ${user.role} portal, and get an email about it. Their account and records are kept, and you can still approve it later.`}
+      body={`They can't use the ${portalName[user.role]} portal, and get an email about it. Their account and records are kept, and you can still approve it later.`}
       onClose={onClose}
       onConfirm={async () => {
         await decide(user, "DISAPPROVED");
@@ -45,7 +45,7 @@ export const ApprovalButtons = ({ user }: { user: Account }) => {
   const { submit, busy } = useSubmit(async () => {
     try {
       await decide(user, "APPROVED");
-      toast(`${user.name} can use the ${user.role} portal now`, { saved: true });
+      toast(`${user.name} can use the ${portalName[user.role]} portal now`, { saved: true });
     } catch (error) {
       toast((error as Error).message);
     }

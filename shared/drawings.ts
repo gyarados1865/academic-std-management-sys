@@ -169,7 +169,6 @@ export type DrawingName = keyof typeof drawings;
 export const drawingOf: Record<ResourceName, DrawingName> = {
   students: "graduate",
   teachers: "school",
-  departments: "school",
   courses: "graduate",
   semesters: "calendar",
   subjects: "register",

@@ -50,7 +50,7 @@ export const getOptions = async (scope) => {
     prisma.course.findMany({ where: isHead(scope) ? mine : { semesters: { some: parents } }, select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
     prisma.semester.findMany({
       where: parents,
-      select: { id: true, name: true, number: true, status: true, courseId: true, course: { select: { code: true } } },
+      select: { id: true, name: true, number: true, status: true, openToRequests: true, courseId: true, course: { select: { code: true } } },
       orderBy: [{ course: { name: "asc" } }, { number: "asc" }],
     }),
     prisma.subject.findMany({

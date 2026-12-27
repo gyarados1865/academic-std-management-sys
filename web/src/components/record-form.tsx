@@ -66,7 +66,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
                     Remove photo
                   </button>
                 ) : (
-                  <p className="text-muted">{pictured === "students" ? "Only you and the student can see it" : "Only you can see it"}</p>
+                  <p className="text-muted">{pictured === "students" ? "You, their teachers and the student can see it" : "You and the teacher can see it"}</p>
                 )}
               </div>
             </div>
@@ -132,10 +132,10 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
   const { data: options } = useOptions();
   const toast = useToast();
   const [subjectId, setSubjectId] = useState(subject);
-  const [departmentId, setDepartmentId] = useState("");
+  const [semesterId, setSemesterId] = useState("");
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
-  const students = useList("students", { search: useDebounced(search.trim()), departmentId, isActive: "true", limit: 100, sortBy: "name", sortOrder: "asc" });
+  const students = useList("students", { search: useDebounced(search.trim()), semesterId, isActive: "true", limit: 100, sortBy: "name", sortOrder: "asc" });
 
   const rows = students.data?.data ?? [];
   const total = students.data?.pagination.total ?? 0;
@@ -143,7 +143,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
   const toggleAll = () => setChosen(allChosen ? chosen.filter((id) => !rows.some((row) => row.id === id)) : [...new Set([...chosen, ...rows.map(({ id }) => id)])]);
 
   const { submit, busy, message } = useSubmit(async () => {
-    const { data } = await api<{ data: { count: number } }>("/enrollments/bulk", { method: "POST", body: { subjectId, studentIds: chosen } });
+    const { data } = await api<{ data: { count: number } }>("/department/enroll", { method: "POST", body: { subjectId, studentIds: chosen } });
     await queryClient.invalidateQueries();
     const already = chosen.length - data.count;
     toast(`${data.count} enrolled${already ? `, ${already} already in this subject` : ""}`, { saved: true });
@@ -151,7 +151,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
   });
 
   return (
-    <Dialog wide title="Enroll students" onClose={onClose}>
+    <Dialog wide title="Enroll students" note="For a subject outside their semester, like one they take again" onClose={onClose}>
       <DialogBody>
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <Select label="Subject" value={subjectId} onChange={(event) => setSubjectId(event.target.value)}>
@@ -164,9 +164,9 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
               </option>
             ))}
           </Select>
-          <Select label="Department" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
-            <option value="">All departments</option>
-            {choicesFor({ from: "departments" }, options).map(([value, text]) => (
+          <Select label="Students of" value={semesterId} onChange={(event) => setSemesterId(event.target.value)}>
+            <option value="">All semesters</option>
+            {choicesFor({ from: "semesters" }, options).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
               </option>
@@ -174,7 +174,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
           </Select>
         </div>
         <div className="mt-5">
-          <Input label="Students" type="search" placeholder="Name or registration number" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Input label="Students" type="search" placeholder="Name or roll number" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         <div className="mt-3 h-72 overflow-y-auto rounded-2xl ring-1 ring-line">
           {students.isPending ? (
@@ -182,7 +182,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
               <Loading rows={5} />
             </div>
           ) : rows.length === 0 ? (
-            <p className="py-24 text-center text-sm text-muted">{search || departmentId ? "No students match" : "Add students first"}</p>
+            <p className="py-24 text-center text-sm text-muted">{search || semesterId ? "No students match" : "No students yet"}</p>
           ) : (
             <ul>
               <li className="sticky top-0 border-b border-line bg-raised px-3">

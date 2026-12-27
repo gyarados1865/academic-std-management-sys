@@ -10,7 +10,6 @@ export const authClient = createAuthClient({
       user: {
         role: { type: "string", input: false },
         approval: { type: "string", input: false },
-        minimumAttendance: { type: "number", required: false },
         idNumber: { type: "string", input: false, required: false },
         phone: { type: "string", input: false, required: false },
         address: { type: "string", input: false, required: false },

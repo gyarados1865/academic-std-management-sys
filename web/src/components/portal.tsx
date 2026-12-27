@@ -14,7 +14,8 @@ import { useTitle } from "./ui";
 export const portalPhoto: Record<Portal, { name: PhotoName; position: string; tile: string }> = {
   student: { name: "archway", position: "42% 60%", tile: "50% 55%" },
   teacher: { name: "lecturer", position: "82% 50%", tile: "80% 70%" },
-  admin: { name: "columns", position: "62% 50%", tile: "70% 60%" },
+  hod: { name: "columns", position: "62% 50%", tile: "70% 60%" },
+  admin: { name: "library", position: "50% 60%", tile: "50% 60%" },
 };
 
 /** Choosing a portal by its photograph. Radio buttons underneath, so the arrow keys work. */
@@ -64,7 +65,12 @@ const today: [string, AttendanceStatus][] = [
 const people: [string, number][] = [
   ["Students", 184],
   ["Teachers", 12],
-  ["Admins", 2],
+  ["HODs", 4],
+];
+const teaching: [subject: string, teacher: string][] = [
+  ["Database Systems", "Dr. Nadia Aslam"],
+  ["Operating Systems", "Imran Rafiq"],
+  ["Data Structures", "Dr. Salman Akhtar"],
 ];
 
 const Slip = ({ title, note, children }: { title: string; note: string; children: ReactNode }) => (
@@ -105,6 +111,20 @@ const slips: Record<Portal, () => ReactNode> = {
       </ul>
     </Slip>
   ),
+  hod: () => (
+    <Slip title="Semester 5" note="BSCS">
+      <ul>
+        {teaching.map(([subject, name]) => (
+          <li key={subject} className="flex min-h-13 items-center border-t border-rule">
+            <PersonLine person={{ id: name, name }} size={28}>
+              <span className="block truncate leading-5">{subject}</span>
+              <span className="block truncate text-[13px] leading-4 text-text-2">{name}</span>
+            </PersonLine>
+          </li>
+        ))}
+      </ul>
+    </Slip>
+  ),
   admin: () => (
     <Slip title="Accounts" note={String(people.reduce((sum, [, count]) => sum + count, 0))}>
       <ul className="space-y-2.5">
@@ -122,7 +142,7 @@ const slips: Record<Portal, () => ReactNode> = {
 
 /** The photograph beside a form. Choosing another portal fades from one to the next. */
 export const PortalScene = ({ portal }: { portal: Portal | null }) => {
-  const { name, position } = portal ? portalPhoto[portal] : { name: "library" as const, position: "50% 60%" };
+  const { name, position } = portal ? portalPhoto[portal] : { name: "campus" as const, position: "50% 50%" };
   const [seen, setSeen] = useState([{ name, position }]);
   if (!seen.some((photo) => photo.name === name)) setSeen([...seen, { name, position }]);
 

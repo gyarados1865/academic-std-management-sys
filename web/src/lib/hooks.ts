@@ -2,13 +2,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router";
 
-import type { Analytics, JoinRequest, Options, Page, Portal, Row, StudentHome } from "@shared/types";
+import type { OwnRecord } from "@shared/card";
+import type { Analytics, JoinRequest, Options, OwnDepartment, OwnRequest, Page, Portal, Row, StudentHome, TeacherHome } from "@shared/types";
 import { ApiError, api } from "./api";
 import type { SessionUser } from "./auth";
 
 export const useUser = () => {
   const user = useOutletContext<SessionUser>();
-  return { ...user, role: user.role as Portal, minimumAttendance: user.minimumAttendance ?? 75 };
+  return { ...user, role: user.role as Portal };
 };
 
 /** Runs an action and keeps track of whether it is busy and what went wrong. */
@@ -70,9 +71,26 @@ export const useOptions = () => useQuery({ queryKey: ["options"], queryFn: () =>
 export const useStudentHome = (enabled = true) =>
   useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data), enabled });
 
-/** Students asking to join one of the teacher's classes. */
-export const useRequests = (enabled = true) =>
-  useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/requests").then(({ data }) => data), enabled });
+/** Where a teacher works, and the request that is still waiting. */
+export const useTeacherHome = (enabled = true) =>
+  useQuery({ queryKey: ["teacher-home"], queryFn: () => api<{ data: TeacherHome }>("/teacher").then(({ data }) => data), enabled });
+
+/** What a department keeps about the person who is signed in. */
+export const useOwnRecords = (role: Portal): OwnRecord[] | undefined => {
+  const student = useStudentHome(role === "student").data;
+  const teacher = useTeacherHome(role === "teacher").data;
+  return (student ?? teacher)?.records;
+};
+
+/** A student's request to be enrolled, waiting or declined. */
+export const useOwnRequest = () => useQuery({ queryKey: ["own-request"], queryFn: () => api<{ data: OwnRequest | null }>("/student/request").then(({ data }) => data) });
+
+/** The head's own department, or nothing if it still has to be set up. */
+export const useDepartment = (enabled = true) =>
+  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment | null }>("/department").then(({ data }) => data), enabled });
+
+/** Students and teachers asking to be let into the department. */
+export const useRequests = () => useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/department/requests").then(({ data }) => data) });
 
 type Query = Record<string, string | number | undefined>;
 

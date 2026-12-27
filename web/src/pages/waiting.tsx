@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { accountKind } from "@shared/portals";
 import type { Portal } from "@shared/types";
 import { Brand } from "../components/logo";
 import { Mark } from "../components/marks";
@@ -78,7 +79,7 @@ export const Waiting = ({ user }: { user: SessionUser }) => {
           <p className="mt-2 text-text-2">
             {refused
               ? "An admin looked at your account and did not approve it. If you think this is a mistake, contact your school."
-              : `An admin has to approve your ${user.role} account. We'll email ${user.email} when that's done, and this page opens your portal by itself.`}
+              : `You asked for ${accountKind[user.role as Portal]} account, and an admin has to approve it. We'll email ${user.email} when that's done, and this page opens your portal by itself.`}
           </p>
           <ol className="mt-7">
             {steps.map((step, index) => {

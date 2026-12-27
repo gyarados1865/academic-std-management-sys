@@ -4,9 +4,10 @@ import { Link } from "react-router";
 
 import type { DrawingName } from "@shared/drawings";
 import { gradeFor, gradeLabel, statusLabel } from "@shared/format";
-import { type Marks, STATUSES, attendanceRate } from "@shared/marks";
-import { PORTALS, portals } from "@shared/portals";
-import type { AttendanceStatus, Portal, RegisterStudent } from "@shared/types";
+import { STATUSES, attendanceRate } from "@shared/marks";
+import { PUBLIC_PORTALS, portals } from "@shared/portals";
+import type { AttendanceStatus, Portal } from "@shared/types";
+import { AdminDoor } from "../components/admin-door";
 import { PersonLine } from "../components/avatar";
 import { Drawing } from "../components/drawing";
 import { Brand, Logo } from "../components/logo";
@@ -15,7 +16,6 @@ import { Meter } from "../components/meter";
 import { Reveal } from "../components/motion";
 import { Photo } from "../components/photo";
 import { portalPhoto } from "../components/portal";
-import { MarkKey, RegisterGrid } from "../components/register";
 import { ThemeSwitch } from "../components/theme-switch";
 import { Card, buttonClass } from "../components/ui";
 import { useSession } from "../lib/auth";
@@ -23,53 +23,6 @@ import type { PhotoName } from "../photos";
 
 const letters: Record<string, AttendanceStatus> = { P: "PRESENT", A: "ABSENT", L: "LATE" };
 const recent = (text: string) => [...text].map((letter) => letters[letter]!);
-
-/** The last twelve school days, so the example always looks like this week. */
-const schoolDays = () => {
-  const days: string[] = [];
-  const date = new Date();
-  while (days.length < 12) {
-    if (date.getDay() !== 0 && date.getDay() !== 6) days.unshift(date.toLocaleDateString("en-CA"));
-    date.setDate(date.getDate() - 1);
-  }
-  return days;
-};
-const days = schoolDays();
-const today = days.at(-1)!;
-
-const sample: [string, string, string][] = [
-  ["Ayesha Malik", "PPPPPLPPPPP", "P"],
-  ["Hamza Sheikh", "PPAPPPPPPPP", "P"],
-  ["Zainab Raza", "PPPPPPPPLPP", "P"],
-  ["Usman Tariq", "APPAPPPAPAP", "A"],
-  ["Fatima Noor", "PPPPPPPPPPP", "P"],
-  ["Bilal Ahmed", "PLPPPAPPPPP", "P"],
-  ["Mahnoor Ali", "PPPPPPPPPPP", "L"],
-  ["Saad Qureshi", "PPPAPPPPAPP", "P"],
-];
-const students: RegisterStudent[] = sample.map(([name, past], index) => ({
-  id: String(index),
-  name,
-  registrationNumber: `CS-${String(index + 1).padStart(2, "0")}`,
-  marks: Object.fromEntries([...past].map((letter, day) => [days[day]!, letters[letter]!])),
-  attended: [...past].filter((letter) => letter !== "A").length,
-  classes: past.length,
-}));
-
-const Register = () => {
-  const [marks, setMarks] = useState<Marks>(() => Object.fromEntries(sample.map(([, , now], index) => [index, letters[now]])));
-  return (
-    <figure className="surface overflow-hidden rounded-[28px] max-sm:rounded-3xl">
-      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-5.5 py-4 max-md:px-4">
-        <span className="font-medium">Database Systems</span>
-        <span className="tnum text-muted">CS-301</span>
-        <span className="ml-auto text-[13px] text-muted max-lg:hidden">An example. Click today's column to mark it</span>
-        <MarkKey />
-      </figcaption>
-      <RegisterGrid days={days} date={today} students={students} marks={marks} minimum={75} drawIn onMark={(id, status) => setMarks((all) => ({ ...all, [id]: status }))} />
-    </figure>
-  );
-};
 
 /** Where each student sits in the photograph, in percent, and the mark they start with. */
 const seats: [left: number, top: number, status: AttendanceStatus][] = [
@@ -216,10 +169,10 @@ const Minimum = () => {
 };
 
 const access: [string, ...boolean[]][] = [
-  ["Everyone's names and marks", true, false, false],
-  ["One student's own marks", true, true, false],
-  ["How many records there are", true, false, true],
-  ["Download and clear", true, false, false],
+  ["Courses, semesters and subjects", true, false, false, false],
+  ["Marks of a whole class", true, true, false, false],
+  ["One student's own marks", true, true, true, false],
+  ["How many records there are", true, false, false, true],
 ];
 
 /** Who can see what, as enforced by the API. */
@@ -227,10 +180,12 @@ const Access = () => (
   <table className="w-full text-sm">
     <thead>
       <tr className="border-b border-rule text-[13px] text-muted">
-        <th className="h-10 text-left font-normal">A teacher's workspace</th>
-        <th className="w-18 font-normal max-sm:w-15">Teacher</th>
-        <th className="w-18 font-normal max-sm:w-15">Student</th>
-        <th className="w-18 font-normal max-sm:w-15">Admin</th>
+        <th className="h-10 text-left font-normal">In a department</th>
+        {["HOD", "Teacher", "Student", "Admin"].map((name) => (
+          <th key={name} className="w-18 font-normal max-sm:w-13 max-sm:text-xs">
+            {name}
+          </th>
+        ))}
       </tr>
     </thead>
     <tbody>
@@ -259,9 +214,9 @@ const Portals = () => (
   <Reveal>
     <section className="mx-auto max-w-[1440px] px-3 py-16 max-md:px-4 max-md:py-10">
       <h2 className="px-1 text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">One register, seen from three sides</h2>
-      <p className="mt-3 max-w-[60ch] px-1 text-base leading-6 text-text-2">What a teacher marks, the student sees straight away. New accounts wait for an admin, so nobody walks in unannounced.</p>
+      <p className="mt-3 max-w-[60ch] px-1 text-base leading-6 text-text-2">A head of department sets up the courses and lets students in. Teachers mark, and students see it straight away.</p>
       <ul className="mt-8 grid gap-3.5 sm:grid-cols-3">
-        {PORTALS.map((portal, index) => (
+        {PUBLIC_PORTALS.map((portal, index) => (
           <li key={portal} className="rise" style={{ "--delay": `${index * 90}ms` } as CSSProperties}>
             <Link to={`/sign-in?portal=${portal}`} className="group surface block h-full overflow-hidden rounded-[28px] max-sm:rounded-3xl">
               <Photo name={portalPhoto[portal].name} alt="" position={portalPhoto[portal].position} sizes="(min-width: 640px) 470px, 100vw" className="aspect-3/2 max-sm:aspect-2/1" />
@@ -339,6 +294,7 @@ export const Landing = () => {
           <Link to="/" className="mr-auto rounded-full">
             <Brand />
           </Link>
+          {!session && <AdminDoor className="size-10.5!" />}
           <ThemeSwitch className="size-10.5! bg-control text-text! hover:bg-bar!" />
           <Link to={session ? home : "/sign-in"} className={`${buttonClass("secondary")} h-10.5!`}>
             {session ? "Your portal" : "Sign in"}
@@ -369,9 +325,6 @@ export const Landing = () => {
             </div>
             <ClassPhoto />
           </div>
-          <Reveal className="mt-3.5">
-            <Register />
-          </Reveal>
         </section>
 
         <div className="py-10 max-md:py-4">
@@ -380,7 +333,7 @@ export const Landing = () => {
             drawing="calendar"
             photo={{ name: "classroom", alt: "An empty classroom with a green board" }}
             title="Notice absences early"
-            text="Set your own minimum attendance. Anyone who drops below it is listed with their last twelve classes, so a bad week looks different from a bad term. Move the slider to try it."
+            text="Each department sets its own minimum attendance. Anyone who drops below it is listed with their last twelve classes, so a bad week looks different from a bad term. Move the slider to try it."
           >
             <Minimum />
           </Feature>
@@ -396,7 +349,7 @@ export const Landing = () => {
           <Feature
             drawing="school"
             title="Everyone sees only their part"
-            text="Each teacher has a private workspace. A student sees their own attendance and marks in it, and nobody else's. Admins look after accounts and see totals, not names."
+            text="A department belongs to its head. Teachers reach the subjects they were given, students only their own attendance and marks. Admins approve accounts and see totals, not names."
           >
             <Access />
           </Feature>
@@ -409,7 +362,7 @@ export const Landing = () => {
                   <Logo className="mb-8 w-52 max-md:w-40" />
                   <h2 className="text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">Look around with an example term</h2>
                   <p className="mt-3 mb-7 max-w-[46ch] text-base leading-6 text-pretty text-text-2">
-                    One press fills a new workspace with sample students, registers and results. Clear it when you're ready to add your own.
+                    One press fills a new department with sample teachers, students, registers and results. Clear it when you're ready to add your own.
                   </p>
                   <Link to={way} className={`${buttonClass("primary", true)} self-start`}>
                     {wayLabel}

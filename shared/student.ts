@@ -1,4 +1,4 @@
-import type { AttendanceStatus, ClassDay, StudentClass, StudentHome } from "./types";
+import type { AttendanceStatus, ClassDay, OwnRequest, StudentClass, StudentHome } from "./types";
 
 export type Counts = { present: number; late: number; absent: number };
 
@@ -55,6 +55,12 @@ export const isBelow = ({ attendance, minimumAttendance }: StudentClass) => {
   const rate = rateOf(attendance);
   return rate !== null && rate < minimumAttendance;
 };
+
+/** "CS-301, Dr. Nadia Aslam" */
+export const classLine = ({ code, teacher }: { code: string; teacher: string | null }) => `${code}, ${teacher ?? "no teacher yet"}`;
+
+/** "Semester 5 of BS Computer Science", or the department when a teacher asks. */
+export const requestPlace = ({ semester, department }: Pick<OwnRequest, "semester" | "department">) => (semester ? `${semester.name} of ${semester.course.name}` : department.name);
 
 export const isCurrent = ({ status }: StudentClass) => status === "ENROLLED";
 

@@ -1,41 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { cardWords, ownCard } from "@shared/card";
-import { ago, day, deviceName, number } from "@shared/format";
+import { ago, day, deviceName } from "@shared/format";
 import type { Portal } from "@shared/types";
 import { PhotoButton } from "../components/avatar";
 import { IdCard } from "../components/id-card";
 import { Presence } from "../components/motion";
-import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, Textarea, buttonClass, useToast } from "../components/ui";
+import { Section, form } from "../components/section";
+import { Button, Dialog, DialogActions, DialogBody, Input, Loading, Notice, PageHeader, Segmented, Textarea, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { authClient, must, signOut, useSession } from "../lib/auth";
-import { useOptions, useStudentHome, useSubmit, useUser } from "../lib/hooks";
+import { useOwnRecords, useSubmit, useUser } from "../lib/hooks";
 import { deletePhoto, uploadPhoto } from "../lib/photo";
 import { type Theme, setTheme, useTheme } from "../lib/theme";
 
-const Section = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
-  <Card className="grid gap-x-10 gap-y-5 p-7! lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)] max-sm:p-5!">
-    <div>
-      <h2 className="font-medium">{title}</h2>
-      {note && <p className="mt-1 text-sm text-text-2">{note}</p>}
-    </div>
-    <div className="max-w-120 min-w-0">{children}</div>
-  </Card>
-);
-
-const form = (run: () => unknown) => ({
-  onSubmit: (event: FormEvent) => {
-    event.preventDefault();
-    void run();
-  },
-});
-
 const Picture = () => {
   const user = useUser();
-  const { data } = useStudentHome(user.role === "student");
-  const { person } = ownCard(user, data?.records);
+  const { person } = ownCard(user, useOwnRecords(user.role));
   const { refetch } = useSession();
   const toast = useToast();
   // Shown while it is being saved.
@@ -67,7 +50,7 @@ const Picture = () => {
               Remove picture
             </button>
           ) : (
-            <p className="mt-0.5 text-text-2">{person.photoId ? "From your teacher's records. Add your own to replace it" : "Choose a photo from this device"}</p>
+            <p className="mt-0.5 text-text-2">{person.photoId ? "From your department's records. Add your own to replace it" : "Choose a photo from this device"}</p>
           )}
         </div>
       </div>
@@ -82,9 +65,9 @@ const Picture = () => {
 
 const CardDetails = () => {
   const user = useUser();
-  const role = user.role as "student" | "teacher";
-  const { data } = useStudentHome(role === "student");
-  const record = data?.records[0];
+  const role = user.role as Exclude<Portal, "admin">;
+  const records = useOwnRecords(role);
+  const record = records?.[0];
   const [idNumber, setNumber] = useState(user.idNumber ?? "");
   const [phone, setPhone] = useState(user.phone ?? "");
   const [address, setAddress] = useState(user.address ?? "");
@@ -102,19 +85,19 @@ const CardDetails = () => {
     <Section
       title={words.title}
       note={
-        role === "student"
-          ? "Teachers who have you in their records also see your picture, phone number and address"
-          : "Only you can open your card"
+        role === "hod"
+          ? "Only you can open your card"
+          : `The head of your department also sees your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
       }
     >
-      <IdCard card={ownCard({ ...user, idNumber, phone, address }, data?.records)} className="mb-6 ring-1 ring-line" />
+      <IdCard card={ownCard({ ...user, idNumber, phone, address }, records)} className="mb-6 ring-1 ring-line" />
       <form {...form(submit)} className="space-y-5">
         {record ? (
           <div>
             <p className="text-sm text-text-2">{words.field}</p>
             <p>
-              <span className="tnum">{record.registrationNumber}</span>
-              <span className="text-muted">, kept by {record.keptBy}</span>
+              <span className="tnum">{record.registrationNumber ?? record.employeeId}</span>
+              <span className="text-muted">, given by your department</span>
             </p>
           </div>
         ) : (
@@ -127,7 +110,7 @@ const CardDetails = () => {
           <Button type="submit" busy={busy} disabled={same(phone, user.phone) && same(address, user.address) && (Boolean(record) || same(idNumber, user.idNumber))}>
             Save card
           </Button>
-          <Link to={role === "student" ? "/student/card" : "/cards?of=yours"} className={buttonClass("secondary")}>
+          <Link to={role === "student" ? "/student/card" : "/card"} className={buttonClass("secondary")}>
             Print or download
           </Link>
         </div>
@@ -236,17 +219,7 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
 };
 
 const Preferences = () => {
-  const user = useUser();
-  const { refetch } = useSession();
-  const toast = useToast();
   const theme = useTheme();
-  const [minimum, setMinimum] = useState(String(user.minimumAttendance));
-  const { submit, busy, message } = useSubmit(async () => {
-    await must(authClient.updateUser({ minimumAttendance: Number(minimum) }));
-    await Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: ["analytics"] })]);
-    toast("Minimum attendance saved");
-  });
-
   return (
     <Section title="Preferences">
       <p className="mb-1.5 text-sm text-text-2">Theme</p>
@@ -260,26 +233,6 @@ const Preferences = () => {
           ["dark", "Dark"],
         ]}
       />
-      {user.role === "teacher" && (
-        <form {...form(submit)} className="mt-6 space-y-5 border-t border-line pt-5">
-          <Input
-            label="Minimum attendance, percent"
-            type="number"
-            min={1}
-            max={100}
-            step={1}
-            value={minimum}
-            onChange={(event) => setMinimum(event.target.value)}
-            required
-            className="max-w-32"
-            hint="Students below this are listed on your overview and in analytics"
-          />
-          {message && <Notice>{message}</Notice>}
-          <Button type="submit" busy={busy} disabled={Number(minimum) === user.minimumAttendance}>
-            Save minimum
-          </Button>
-        </form>
-      )}
     </Section>
   );
 };
@@ -381,69 +334,16 @@ const Devices = () => {
   );
 };
 
-const Data = () => {
-  const { data: options } = useOptions();
-  const toast = useToast();
-  const [clearing, setClearing] = useState(false);
-  const empty = options?.departments.length === 0;
-
-  const download = useSubmit(async () => {
-    const records = await api<Record<string, unknown>>("/account/export");
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: "application/json" }));
-    link.download = `sms-export-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  });
-  const sample = useSubmit(async () => {
-    await api("/account/sample-data", { method: "POST" });
-    await queryClient.invalidateQueries();
-    toast("Sample data added");
-  });
-
-  return (
-    <Section title="Your data" note="Other teachers can't open your workspace, and admins only see totals. A student sees the records that hold their email address. Photos aren't part of the download">
-      <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" busy={download.busy} onClick={() => download.submit()}>
-          Download everything
-        </Button>
-        {empty ? (
-          <Button variant="secondary" busy={sample.busy} onClick={() => sample.submit()}>
-            Add sample data
-          </Button>
-        ) : (
-          <Button variant="danger" onClick={() => setClearing(true)}>
-            Clear workspace
-          </Button>
-        )}
-      </div>
-      {(download.message || sample.message) && (
-        <div className="mt-4">
-          <Notice>{download.message || sample.message}</Notice>
-        </div>
-      )}
-      <Presence>
-        {clearing && (
-          <Confirm
-            title="Clear your workspace?"
-            action="Clear workspace"
-            body="Every department, course, student, teacher, attendance mark and result in your workspace will be deleted for good. Your account stays. Download a copy first if you might need it."
-            onClose={() => setClearing(false)}
-            onConfirm={async () => {
-              const { data } = await api<{ data: { count: number } }>("/account/clear", { method: "POST", body: { confirm: "DELETE" } });
-              await queryClient.invalidateQueries();
-              toast(`${number(data.count)} records deleted`);
-            }}
-          />
-        )}
-      </Presence>
-    </Section>
-  );
+/** What stays when an account goes. */
+const after: Record<Portal, string> = {
+  student: "The attendance and marks your department keeps stay with it.",
+  teacher: "The registers and marks of your classes stay with the department.",
+  hod: "Your department and its records stay, and an admin chooses the next head.",
+  admin: "",
 };
 
 const DeleteAccount = () => {
   const { role } = useUser();
-  const keeps = { student: "Your account and class requests, for good", teacher: "Your account and everything in it, for good", admin: "Your account, for good" }[role as Portal];
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const { refetch } = useSession();
@@ -453,7 +353,7 @@ const DeleteAccount = () => {
     await refetch();
   });
   return (
-    <Section title="Delete account" note={keeps}>
+    <Section title="Delete account" note="Your account, for good">
       <Button variant="danger" onClick={() => setOpen(true)}>
         Delete account
       </Button>
@@ -464,9 +364,7 @@ const DeleteAccount = () => {
               <DialogBody>
                 <div className="space-y-5">
                   <p className="text-text-2">
-                    {role === "student"
-                      ? "Your account will be deleted straight away. The attendance and marks your teachers keep stay with them. This can't be undone."
-                      : "Your account and every record in it will be deleted straight away. This can't be undone."}
+                    Your account will be deleted straight away. {after[role]} This can't be undone.
                   </p>
                   <Input
                     label="Password"
@@ -524,7 +422,6 @@ export const Account = () => {
         <Preferences />
         <Password />
         <Devices />
-        {role === "teacher" && <Data />}
         <DeleteAccount />
       </div>
     </div>

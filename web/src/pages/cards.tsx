@@ -7,7 +7,7 @@ import { CardDialog, DownloadButton, IdCard, PrintButton } from "../components/i
 import { Presence } from "../components/motion";
 import { Pages, SearchBox } from "../components/table";
 import { Button, Card, Empty, Failed, Loading, PageHeader, Segmented, Select, buttonClass } from "../components/ui";
-import { useList, useOptions, useStudentHome, useUrlState, useUser } from "../lib/hooks";
+import { useList, useOptions, useOwnRecords, useUrlState, useUser } from "../lib/hooks";
 
 /** Someone's own card, large, with what can be done with it. */
 const Own = ({ card }: { card: CardInfo }) => {
@@ -29,13 +29,14 @@ const Own = ({ card }: { card: CardInfo }) => {
   );
 };
 
-export const StudentCard = () => {
+export const OwnCard = () => {
   const user = useUser();
-  const home = useStudentHome();
+  const records = useOwnRecords(user.role);
+  // Heads keep their own details, so there is nothing to wait for.
   return (
     <>
       <PageHeader title="Your card" />
-      {home.isPending ? <Loading rows={6} /> : home.error ? <Failed error={home.error} retry={home.refetch} /> : <Own card={ownCard(user, home.data.records)} />}
+      {records || user.role === "hod" ? <Own card={ownCard(user, records)} /> : <Loading rows={6} />}
     </>
   );
 };
@@ -48,24 +49,26 @@ const People = ({ of }: { of: keyof typeof kinds }) => {
   const [showing, setShowing] = useState<CardInfo | null>(null);
   const config = resources[of];
   const search = url.get("search");
-  const departmentId = url.get("departmentId");
-  const list = useList(config.path, { page: url.get("page") || 1, limit: 24, search, departmentId, sortBy: "name", sortOrder: "asc" });
+  const semesterId = of === "students" ? url.get("semesterId") : "";
+  const list = useList(config.path, { page: url.get("page") || 1, limit: 24, search, ...(semesterId && { semesterId }), sortBy: "name", sortOrder: "asc" });
   const cards = (list.data?.data ?? []).map(kinds[of]);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox url={url} placeholder={config.search} />
-        <div className="min-w-0 flex-1 basis-36 sm:max-w-60">
-          <Select hideLabel label="Department" value={departmentId} onChange={(event) => url.set({ departmentId: event.target.value })}>
-            <option value="">Department: all</option>
-            {choicesFor({ from: "departments" }, options).map(([value, text]) => (
-              <option key={value} value={value}>
-                {text}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {of === "students" && (
+          <div className="min-w-0 flex-1 basis-36 sm:max-w-60">
+            <Select hideLabel label="Semester" value={semesterId} onChange={(event) => url.set({ semesterId: event.target.value })}>
+              <option value="">Semester: all</option>
+              {choicesFor({ from: "semesters" }, options).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
         <PrintButton cards={cards}>{cards.length === 1 ? "Print this card" : `Print these ${cards.length || ""} cards`.replace("  ", " ")}</PrintButton>
       </div>
 
@@ -75,29 +78,29 @@ const People = ({ of }: { of: keyof typeof kinds }) => {
         <Failed error={list.error} retry={list.refetch} />
       ) : cards.length === 0 ? (
         <Card>
-          {search || departmentId ? (
+          {search || semesterId ? (
             <Empty
               drawing="search"
               title="Nothing matches"
               action={
-                <Button variant="secondary" onClick={() => url.set({ search: "", departmentId: "" })}>
+                <Button variant="secondary" onClick={() => url.set({ search: "", semesterId: "" })}>
                   Clear filters
                 </Button>
               }
             >
-              Try a different search or another department.
+              Try a different search or another semester.
             </Empty>
           ) : (
             <Empty
               drawing="register"
               title={`No ${of} yet`}
               action={
-                <Link to={`/${of}`} className={buttonClass()}>
-                  Go to {of}
+                <Link to={of === "students" ? "/requests" : "/teachers"} className={buttonClass()}>
+                  Go to {of === "students" ? "requests" : "teachers"}
                 </Link>
               }
             >
-              Everyone you add gets a card with their photo, {of === "students" ? "roll number" : "staff number"}, phone number and address.
+              Everyone in the department gets a card with their photo, {of === "students" ? "roll number" : "employee ID"}, phone number and address.
             </Empty>
           )}
         </Card>
@@ -126,28 +129,24 @@ const People = ({ of }: { of: keyof typeof kinds }) => {
   );
 };
 
-type Of = "students" | "teachers" | "yours";
-
-/** The cards of everyone in a teacher's workspace, and their own. */
+/** The cards of everyone in the department. */
 export const Cards = () => {
-  const user = useUser();
   const url = useUrlState();
-  const of = (["teachers", "yours"].includes(url.get("of")) ? url.get("of") : "students") as Of;
+  const of = url.get("of") === "teachers" ? "teachers" : "students";
   return (
     <>
       <PageHeader title="Cards">
-        <Segmented<Of>
+        <Segmented<keyof typeof kinds>
           label="Whose cards"
           value={of}
-          onChange={(next) => url.set({ of: next === "students" ? undefined : next, search: undefined, departmentId: undefined })}
+          onChange={(next) => url.set({ of: next === "students" ? undefined : next, search: undefined, semesterId: undefined })}
           options={[
             ["students", "Students"],
             ["teachers", "Teachers"],
-            ["yours", "Yours"],
           ]}
         />
       </PageHeader>
-      {of === "yours" ? <Own card={ownCard(user)} /> : <People key={of} of={of} />}
+      <People key={of} of={of} />
     </>
   );
 };

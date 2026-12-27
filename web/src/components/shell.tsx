@@ -16,7 +16,7 @@ import {
   Menu as MenuIcon,
   NotebookPen,
   Presentation,
-  Search,
+  School,
   Settings,
   ShieldCheck,
   UserCheck,
@@ -25,11 +25,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 
 import { type SessionUser, signOut, useSession } from "../lib/auth";
-import { useRequests, useStudentHome } from "../lib/hooks";
+import { useDepartment, useOwnRecords } from "../lib/hooks";
 import { canOpen } from "../lib/portal";
 import { Waiting } from "../pages/waiting";
 import { Avatar } from "./avatar";
@@ -39,6 +39,9 @@ import { NotificationBell, useNews } from "./notifications";
 import { Panel, usePopover } from "./popover";
 import { ThemeSwitch } from "./theme-switch";
 import { Failed, IconButton, Loading } from "./ui";
+
+/** Needed once by each head of department, so it loads on its own. */
+const NewDepartment = lazy(() => import("../pages/department").then((module) => ({ default: module.NewDepartment })));
 
 type Item = readonly [to: string, label: string, icon: LucideIcon];
 type Group = { title?: string; items: readonly Item[] };
@@ -52,24 +55,36 @@ const teacherNav: Group[] = [
       ["/results", "Results", NotebookPen],
       ["/students", "Students", GraduationCap],
       ["/analytics", "Analytics", ChartLine],
+      ["/department", "Department", Building2],
     ],
   },
+];
+const headNav: Group[] = [
   {
-    title: "People",
     items: [
+      ["/overview", "Overview", LayoutGrid],
       ["/requests", "Requests", UserPlus],
-      ["/enrollments", "Enrollments", Users],
+      ["/students", "Students", GraduationCap],
       ["/teachers", "Teachers", Presentation],
-      ["/cards", "Cards", IdCard],
+      ["/analytics", "Analytics", ChartLine],
     ],
   },
   {
     title: "Structure",
     items: [
-      ["/departments", "Departments", Building2],
       ["/courses", "Courses", BookOpen],
       ["/semesters", "Semesters", CalendarRange],
       ["/subjects", "Subjects", LibraryBig],
+      ["/department", "Department", Building2],
+    ],
+  },
+  {
+    title: "Records",
+    items: [
+      ["/attendance", "Attendance", UserCheck],
+      ["/results", "Results", NotebookPen],
+      ["/enrollments", "Enrollments", Users],
+      ["/cards", "Cards", IdCard],
     ],
   },
 ];
@@ -79,7 +94,7 @@ const studentNav: Group[] = [
       ["/student", "Overview", LayoutGrid],
       ["/student/attendance", "Attendance", UserCheck],
       ["/student/results", "Results", NotebookPen],
-      ["/student/classes", "Find a class", Search],
+      ["/student/enroll", "Enroll", School],
       ["/student/card", "Your card", IdCard],
     ],
   },
@@ -89,27 +104,39 @@ const adminNav: Group[] = [
     items: [
       ["/admin", "Overview", LayoutGrid],
       ["/admin/users", "Users", ShieldCheck],
+      ["/admin/departments", "Departments", Building2],
       ["/admin/activity", "Activity", Activity],
     ],
   },
 ];
-const nav: Record<Portal, Group[]> = { student: studentNav, teacher: teacherNav, admin: adminNav };
+const nav: Record<Portal, Group[]> = { student: studentNav, teacher: teacherNav, hod: headNav, admin: adminNav };
 
 /** The pages at the bottom of the screen on phones. */
 const quick: Record<Portal, readonly Item[]> = {
   student: studentNav[0]!.items,
   teacher: teacherNav[0]!.items.slice(0, 4),
+  hod: headNav[0]!.items.slice(0, 4),
   admin: adminNav[0]!.items,
 };
 /** The front page of a portal would otherwise count as open on every page under it. */
 const exact = (to: string) => to === portals.student.home || to === portals.admin.home;
 
 /** How many requests are waiting, beside the link that leads to them. */
-const PendingRequests = ({ dot }: { dot?: boolean }) => {
-  const count = useRequests().data?.filter(({ status }) => status === "PENDING").length;
+const PendingRequests = () => {
+  const count = useDepartment().data?._count.joinRequests;
   if (!count) return null;
-  if (dot) return <i className="size-1.5 rounded-full bg-hot" role="img" aria-label={`${count} requests waiting`} />;
   return <span className="tnum ml-auto rounded-full bg-hot px-2 text-[12px] leading-5 font-medium text-white">{count}</span>;
+};
+
+const WaitingDot = () => (useDepartment().data?._count.joinRequests ? <i className="size-2 rounded-full bg-hot" role="img" aria-label="Requests waiting" /> : null);
+
+/** Without a department there is nothing to show a head of department yet, except their own account. */
+const WithDepartment = ({ pathname, children }: { pathname: string; children: ReactNode }) => {
+  const { data, isPending, error, refetch } = useDepartment();
+  if (pathname === "/account" || pathname === "/card") return children;
+  if (isPending) return <Loading />;
+  if (error) return <Failed error={error} retry={refetch} />;
+  return data ? children : <NewDepartment />;
 };
 
 /** Pages one under the other, for the menus. */
@@ -156,13 +183,13 @@ const TopNav = ({ portal }: { portal: Portal }) => {
       {first!.items.map(([to, label]) => (
         <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => topClass(isActive)}>
           {label}
+          {to === "/requests" && <PendingRequests />}
         </NavLink>
       ))}
       {more.length > 0 && (
         <>
           <button ref={button} type="button" data-chosen={current ? "" : undefined} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={topClass(Boolean(current))}>
             {current?.[1] ?? "More"}
-            {current?.[0] !== "/requests" && <PendingRequests dot />}
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
           </button>
           <Presence>
@@ -188,10 +215,10 @@ const useLeave = () => {
 
 /** Whoever is signed in: their picture, name and address. */
 const Self = ({ user, size, children }: { user: SessionUser; size: number; children?: ReactNode }) => {
-  const { data } = useStudentHome(user.role === "student");
+  const records = useOwnRecords(user.role as Portal);
   return (
     <>
-      <Avatar person={ownCard(user, data?.records).person} size={size} />
+      <Avatar person={ownCard(user, records).person} size={size} />
       {children}
     </>
   );
@@ -204,6 +231,15 @@ const NameAndEmail = ({ user: { name, email } }: { user: SessionUser }) => (
 );
 
 const rowClass = "flex h-11 w-full items-center gap-3 rounded-full px-3 text-[15px] transition-colors duration-150 hover:bg-raised";
+
+/** Staff find their own card here. Students have it among their pages, and admins have none. */
+const CardLink = ({ role }: { role: Portal }) =>
+  role === "teacher" || role === "hod" ? (
+    <Link to="/card" className={rowClass}>
+      <IdCard size={18} strokeWidth={1.6} aria-hidden />
+      Your card
+    </Link>
+  ) : null;
 
 /** The menu behind the picture in the corner. */
 const AccountMenu = ({ user }: { user: SessionUser }) => {
@@ -224,6 +260,7 @@ const AccountMenu = ({ user }: { user: SessionUser }) => {
               <Settings size={18} strokeWidth={1.6} aria-hidden />
               Account
             </Link>
+            <CardLink role={user.role as Portal} />
             <button type="button" onClick={leave} className={rowClass}>
               <LogOut size={18} strokeWidth={1.6} aria-hidden />
               Sign out
@@ -248,7 +285,8 @@ const Menu = ({ portal, user }: { portal: Portal; user: SessionUser }) => {
       <nav aria-label="All pages" className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
         <MenuLinks groups={nav[portal]} />
       </nav>
-      <button type="button" onClick={leave} className={`${rowClass} mt-2`}>
+      <CardLink role={portal} />
+      <button type="button" onClick={leave} className={rowClass}>
         <LogOut size={18} strokeWidth={1.6} aria-hidden />
         Sign out
       </button>
@@ -315,6 +353,7 @@ const QuickLinks = ({ portal }: { portal: Portal }) => {
         >
           <Icon size={20} strokeWidth={1.6} aria-hidden />
           <span className="group-not-aria-[current=page]:sr-only">{label}</span>
+          {to === "/requests" && <WaitingDot />}
         </NavLink>
       ))}
     </nav>
@@ -376,7 +415,13 @@ export const Shell = () => {
       <main id="content" tabIndex={-1} className="px-4 pb-30 outline-none lg:px-3 lg:pb-10">
         <div key={pathname} className="rise mx-auto max-w-[1440px]">
           <Suspense fallback={<Loading />}>
-            <Outlet context={session.user} />
+            {portal === "hod" ? (
+              <WithDepartment pathname={pathname}>
+                <Outlet context={session.user} />
+              </WithDepartment>
+            ) : (
+              <Outlet context={session.user} />
+            )}
           </Suspense>
         </div>
       </main>

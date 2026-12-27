@@ -2,13 +2,14 @@ import type { Id } from "./types";
 
 /** Where the API keeps each kind of picture. */
 const places = {
-  /** People in the teacher's workspace. */
+  /** People in a department. */
   students: (id: Id) => `students/${id}/photo`,
   teachers: (id: Id) => `teachers/${id}/photo`,
   /** Accounts, for admins. */
   users: (id: Id) => `admin/users/${id}/photo`,
-  /** A student's own record. */
+  /** Someone's own record, as a student or as a teacher. */
   own: (id: Id) => `student/photo/${id}`,
+  teaching: (id: Id) => `teacher/photo/${id}`,
   /** Whoever is signed in. */
   self: () => "account/photo",
 };

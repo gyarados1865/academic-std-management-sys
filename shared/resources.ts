@@ -1,15 +1,15 @@
 import { day, gradeLabel, percent, sentence, statusLabel } from "./format";
-import type { AttendanceStatus, Options, Row } from "./types";
+import type { AttendanceStatus, Options, Portal, Row } from "./types";
 
 export type Choice = [value: string, label: string];
-type OptionList = keyof Options | "students";
+type OptionList = keyof Options;
 
 export type FormField = {
   name: string;
   label: string;
   type?: "text" | "email" | "tel" | "number" | "date" | "textarea" | "checkbox";
   choices?: Choice[];
-  /** Fill the dropdown from the workspace. */
+  /** Fill the dropdown from the department. */
   from?: OptionList;
   optional?: boolean;
   hint?: string;
@@ -38,7 +38,7 @@ export type ResourceConfig = {
   one: string;
   search: string;
   empty: string;
-  needs?: { list: keyof Options; one: string; to: string };
+  needs?: { list: Exclude<keyof Options, "departments">; one: string; to: string };
   sort: string;
   order?: "asc" | "desc";
   columns: TableColumn[];
@@ -47,7 +47,12 @@ export type ResourceConfig = {
   fields: FormField[];
   describe: (row: Row) => string;
   removes?: string;
+  /** Whose pages offer to change these. Heads of department, unless it says otherwise. */
+  writer?: Portal;
+  /** These come from somewhere else: students from their requests, marks from the register. */
+  addedOn?: { to: string; label: string };
 };
+export const canWrite = ({ writer = "hod" }: ResourceConfig, role: Portal) => writer === role;
 
 const active: Choice[] = [["true", "Active"], ["false", "Inactive"]];
 export const genders: Choice[] = [["FEMALE", "Female"], ["MALE", "Male"], ["OTHER", "Other"]];
@@ -66,29 +71,29 @@ export const resources = {
     path: "students",
     title: "Students",
     one: "student",
-    search: "Name, registration number or email",
-    empty: "Add the people you teach, then enroll them in subjects",
-    needs: { list: "departments", one: "department", to: "/departments" },
+    search: "Name, roll number or email",
+    empty: "Students ask to be enrolled in a semester. Accept them, and they appear here with all its subjects",
+    addedOn: { to: "/requests", label: "Go to requests" },
     sort: "name",
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.email },
-      { label: "Registration", sort: "registrationNumber", value: (row) => row.registrationNumber, tnum: true },
-      { label: "Department", value: (row) => row.department.name, wide: true },
+      { label: "Roll number", sort: "registrationNumber", value: (row) => row.registrationNumber, tnum: true },
+      { label: "Semester", value: (row) => row.semester?.name ?? "–", note: (row) => row.semester?.course.name, wide: true },
       { label: "Subjects", value: (row) => row._count.enrollments, numeric: true, wide: true },
       activeColumn,
     ],
     filters: [
-      { name: "departmentId", label: "Department", from: "departments" },
-      { name: "gender", label: "Gender", choices: genders },
+      { name: "semesterId", label: "Semester", from: "semesters" },
+      { name: "subjectId", label: "Subject", from: "subjects" },
       { name: "isActive", label: "Status", choices: active },
     ],
     fields: [
       { name: "name", label: "Name" },
-      { name: "registrationNumber", label: "Registration number" },
-      { name: "departmentId", label: "Department", from: "departments" },
+      { name: "registrationNumber", label: "Roll number" },
+      { name: "semesterId", label: "Semester", from: "semesters", optional: true, wide: true, hint: "Another semester enrolls them in its subjects. The ones they have been marked in stay as completed" },
       { name: "gender", label: "Gender", choices: genders },
-      { name: "email", label: "Email", type: "email", optional: true, hint: "Signing up with this address shows them their own attendance and marks" },
+      { name: "email", label: "Email", type: "email", optional: true, hint: "The student account with this address sees these records" },
       { name: "phone", label: "Phone", type: "tel", optional: true },
       { name: "dateOfBirth", label: "Date of birth", type: "date", optional: true },
       { name: "address", label: "Address", type: "textarea", optional: true, wide: true },
@@ -102,27 +107,22 @@ export const resources = {
     title: "Teachers",
     one: "teacher",
     search: "Name, employee ID or designation",
-    empty: "Add teachers, then set who teaches each subject",
-    needs: { list: "departments", one: "department", to: "/departments" },
+    empty: "Add your teachers here, or accept them when they ask to join. Then choose who teaches each subject",
     sort: "name",
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.designation ?? row.email },
       { label: "Employee ID", sort: "employeeId", value: (row) => row.employeeId, tnum: true },
-      { label: "Department", value: (row) => row.department.name, wide: true },
+      { label: "Qualification", value: (row) => row.qualification, wide: true },
       { label: "Subjects", value: (row) => row._count.subjects, numeric: true, wide: true },
       activeColumn,
     ],
-    filters: [
-      { name: "departmentId", label: "Department", from: "departments" },
-      { name: "isActive", label: "Status", choices: active },
-    ],
+    filters: [{ name: "isActive", label: "Status", choices: active }],
     fields: [
       { name: "name", label: "Name" },
       { name: "employeeId", label: "Employee ID" },
-      { name: "departmentId", label: "Department", from: "departments" },
+      { name: "email", label: "Email", type: "email", optional: true, wide: true, hint: "The teacher account with this address gets their subjects" },
       { name: "designation", label: "Designation", optional: true },
-      { name: "email", label: "Email", type: "email", optional: true },
       { name: "phone", label: "Phone", type: "tel", optional: true },
       { name: "qualification", label: "Qualification", optional: true },
       { name: "joiningDate", label: "Joining date", type: "date", optional: true },
@@ -132,49 +132,23 @@ export const resources = {
     describe: (row) => row.name,
     removes: "Their subjects stay, without a teacher.",
   },
-  departments: {
-    path: "departments",
-    title: "Departments",
-    one: "department",
-    search: "Name or code",
-    empty: "Departments come first. Courses, students and teachers belong to one",
-    sort: "name",
-    order: "asc",
-    columns: [
-      { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.description },
-      { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
-      { label: "Courses", value: (row) => row._count.courses, numeric: true, wide: true },
-      { label: "Students", value: (row) => row._count.students, numeric: true, wide: true },
-      { label: "Teachers", value: (row) => row._count.teachers, numeric: true, wide: true },
-    ],
-    fields: [
-      { name: "name", label: "Name" },
-      { name: "code", label: "Code", hint: "Short and unique, like CS" },
-      { name: "description", label: "Description", type: "textarea", optional: true, wide: true },
-    ],
-    describe: (row) => row.name,
-  },
   courses: {
     path: "courses",
     title: "Courses",
     one: "course",
     search: "Name or code",
     empty: "A course is a degree or programme, split into semesters",
-    needs: { list: "departments", one: "department", to: "/departments" },
     sort: "name",
     order: "asc",
     columns: [
       { label: "Name", sort: "name", value: (row) => row.name },
       { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
-      { label: "Department", value: (row) => row.department.name, wide: true },
       { label: "Years", value: (row) => row.durationYears, numeric: true, wide: true },
       { label: "Semesters", value: (row) => `${row._count.semesters} of ${row.totalSemesters}`, numeric: true, wide: true },
     ],
-    filters: [{ name: "departmentId", label: "Department", from: "departments" }],
     fields: [
       { name: "name", label: "Name" },
       { name: "code", label: "Code", hint: "Short and unique, like BSCS" },
-      { name: "departmentId", label: "Department", from: "departments", wide: true },
       { name: "durationYears", label: "Years", type: "number", min: 1, max: 10, initial: 4 },
       { name: "totalSemesters", label: "Semesters in total", type: "number", min: 1, max: 20, initial: 8 },
     ],
@@ -185,7 +159,7 @@ export const resources = {
     title: "Semesters",
     one: "semester",
     search: "Semester or course",
-    empty: "Add the semesters of a course, then the subjects taught in each",
+    empty: "Students ask to be enrolled in a semester, and get every subject you add to it",
     needs: { list: "courses", one: "course", to: "/courses" },
     sort: "number",
     order: "asc",
@@ -193,6 +167,8 @@ export const resources = {
       { label: "Semester", sort: "name", value: (row) => row.name, note: (row) => row.course.name },
       { label: "Number", sort: "number", value: (row) => row.number, numeric: true, wide: true },
       { label: "Subjects", value: (row) => row._count.subjects, numeric: true, wide: true },
+      { label: "Students", value: (row) => row._count.students, numeric: true, wide: true },
+      { label: "Requests", value: (row) => (row.status !== "COMPLETED" && row.openToRequests ? "Open" : "Closed"), wide: true },
       { label: "Status", value: (row) => sentence(row.status), tone: (row) => (row.status === "ACTIVE" ? "green" : row.status === "UPCOMING" ? "amber" : "grey") },
     ],
     filters: [
@@ -203,7 +179,8 @@ export const resources = {
       { name: "courseId", label: "Course", from: "courses", wide: true },
       { name: "name", label: "Name", hint: "Like Semester 1 or Fall 2026" },
       { name: "number", label: "Number", type: "number", min: 1, max: 20, initial: 1 },
-      { name: "status", label: "Status", choices: semesterStatuses, initial: "ACTIVE", wide: true },
+      { name: "status", label: "Status", choices: semesterStatuses, initial: "ACTIVE", wide: true, hint: "Completed also completes its subjects for everyone in it" },
+      { name: "openToRequests", label: "Students can ask to be enrolled", type: "checkbox", initial: true, wide: true },
     ],
     describe: (row) => `${row.name}, ${row.course.name}`,
   },
@@ -212,12 +189,12 @@ export const resources = {
     title: "Subjects",
     one: "subject",
     search: "Name or code",
-    empty: "Each subject has its own register and marksheet",
+    empty: "Everyone in a semester takes its subjects. Each one gets a teacher, a register and a marksheet",
     needs: { list: "semesters", one: "semester", to: "/semesters" },
     sort: "code",
     order: "asc",
     columns: [
-      { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.teacher?.name },
+      { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.teacher?.name ?? "No teacher yet" },
       { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
       { label: "Semester", value: (row) => row.semester.name, note: (row) => row.semester.course.code, wide: true },
       { label: "Credit hours", sort: "creditHours", value: (row) => row.creditHours, numeric: true, wide: true },
@@ -231,7 +208,7 @@ export const resources = {
       { name: "name", label: "Name" },
       { name: "code", label: "Code", hint: "Short and unique, like CS-301" },
       { name: "semesterId", label: "Semester", from: "semesters" },
-      { name: "teacherId", label: "Teacher", from: "teachers", optional: true },
+      { name: "teacherId", label: "Teacher", from: "teachers", optional: true, hint: "They mark the register and enter the results" },
       { name: "creditHours", label: "Credit hours", type: "number", min: 1, max: 12, initial: 3 },
       { name: "description", label: "Description", type: "textarea", optional: true, wide: true },
     ],
@@ -243,7 +220,7 @@ export const resources = {
     title: "Enrollments",
     one: "enrollment",
     search: "Student or subject",
-    empty: "Enroll students in a subject to mark their attendance and enter results",
+    empty: "Students are enrolled through their semester. Add one here for a subject they take on its own",
     needs: { list: "subjects", one: "subject", to: "/subjects" },
     sort: "createdAt",
     columns: [
@@ -262,8 +239,9 @@ export const resources = {
     title: "Attendance records",
     one: "attendance record",
     search: "Student or subject",
-    empty: "Records appear here once you mark a register",
-    needs: { list: "subjects", one: "subject", to: "/subjects" },
+    empty: "Records appear here once a register is marked",
+    writer: "teacher",
+    addedOn: { to: "/attendance", label: "Go to the register" },
     sort: "date",
     columns: [
       studentColumn,
@@ -281,8 +259,9 @@ export const resources = {
     title: "Result records",
     one: "result",
     search: "Student or subject",
-    empty: "Records appear here once you enter marks",
-    needs: { list: "subjects", one: "subject", to: "/subjects" },
+    empty: "Records appear here once marks are entered",
+    writer: "teacher",
+    addedOn: { to: "/results", label: "Go to the marksheet" },
     sort: "createdAt",
     columns: [
       studentColumn,
@@ -303,13 +282,13 @@ export const resources = {
 
 export type ResourceName = keyof typeof resources;
 
-/** A dropdown's choices, from the field itself or from the workspace. */
+/** A dropdown's choices, from the field itself or from the department. */
 export const choicesFor = ({ choices, from }: { choices?: Choice[]; from?: string }, options?: Options): Choice[] => {
   if (choices) return choices;
   if (!options || !from) return [];
   if (from === "semesters") return options.semesters.map(({ id, name, course }) => [id, `${course.code}, ${name}`]);
   if (from === "subjects") return options.subjects.map(({ id, name, code }) => [id, `${code} ${name}`]);
-  if (from === "teachers" || from === "departments" || from === "courses") return options[from].map(({ id, name }) => [id, name]);
+  if (from === "teachers" || from === "courses") return options[from].map(({ id, name }) => [id, name]);
   return [];
 };
 

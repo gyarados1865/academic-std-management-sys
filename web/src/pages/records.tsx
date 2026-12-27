@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { type CardInfo, studentCard, teacherCard } from "@shared/card";
 import { drawingOf } from "@shared/drawings";
-import { type ResourceConfig, type ResourceName, type TableColumn, choicesFor, resources } from "@shared/resources";
+import { type ResourceConfig, type ResourceName, type TableColumn, canWrite, choicesFor, resources } from "@shared/resources";
 import type { Row } from "@shared/types";
 import { PersonLine } from "../components/avatar";
 import { CardDialog } from "../components/id-card";
@@ -14,7 +14,7 @@ import { type Column, DataTable, Pages, SearchBox } from "../components/table";
 import { Tabs, attendanceTabs, resultTabs } from "../components/tabs";
 import { Button, Card, Confirm, Empty, Failed, IconButton, Input, Loading, PageHeader, Select, StatusDot, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
-import { useList, useOptions, useUrlState } from "../lib/hooks";
+import { useList, useOptions, useUrlState, useUser } from "../lib/hooks";
 
 const cell = ({ value, note, tone, tnum }: TableColumn, row: Row, link?: string) => {
   const text = value(row);
@@ -39,13 +39,15 @@ const cell = ({ value, note, tone, tnum }: TableColumn, row: Row, link?: string)
 /** Every list in the app: search, filters, sorting, pages, and forms to add and change records. */
 export const Records = ({ name }: { name: ResourceName }) => {
   const config: ResourceConfig = resources[name];
+  const { role } = useUser();
   const url = useUrlState();
   const toast = useToast();
   const { data: options } = useOptions();
-  const [editing, setEditing] = useState<Row | "new" | null>(() => (url.get("add") ? "new" : null));
+  const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [removing, setRemoving] = useState<Row | null>(null);
   const [showing, setShowing] = useState<CardInfo | null>(null);
-  const cardFor = name === "students" ? studentCard : name === "teachers" ? teacherCard : null;
+  const writes = canWrite(config, role);
+  const cardFor = role !== "hod" ? null : name === "students" ? studentCard : name === "teachers" ? teacherCard : null;
 
   const sort = url.get("sort") || config.sort;
   const order = url.get("order") || (url.get("sort") ? "asc" : (config.order ?? "desc"));
@@ -54,16 +56,12 @@ export const Records = ({ name }: { name: ResourceName }) => {
 
   const list = useList(config.path, { page: url.get("page") || 1, limit: 20, search: url.get("search"), sortBy: sort, sortOrder: order, ...filters });
 
-  // Attendance and results are entered a class at a time, on their own pages.
-  const sheet = name === "attendances" ? "/attendance" : name === "results" ? "/results" : null;
+  // Attendance and results share a page with the sheets they are entered on.
+  const sheet = name === "attendances" || name === "results";
   const missing = config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
   const addLabel = name === "enrollments" ? "Enroll students" : `Add ${config.one}`;
-  const closeForm = () => {
-    setEditing(null);
-    // The overview links straight to an empty form. Reloading shouldn't open it again.
-    if (url.get("add")) url.set({ add: undefined });
-  };
-  const add = !sheet && !missing && (
+  const closeForm = () => setEditing(null);
+  const add = writes && !config.addedOn && !missing && (
     <Button onClick={() => setEditing("new")}>
       <Plus size={16} strokeWidth={1.75} aria-hidden />
       {addLabel}
@@ -155,16 +153,16 @@ export const Records = ({ name }: { name: ResourceName }) => {
                   <Link to={missing.to} className={buttonClass()}>
                     Go to {resources[missing.list].title.toLowerCase()}
                   </Link>
-                ) : sheet ? (
-                  <Link to={sheet} className={buttonClass()}>
-                    {name === "attendances" ? "Mark attendance" : "Enter marks"}
+                ) : config.addedOn && writes ? (
+                  <Link to={config.addedOn.to} className={buttonClass()}>
+                    {config.addedOn.label}
                   </Link>
                 ) : (
                   add
                 )
               }
             >
-              {config.empty}
+              {name === "students" && !writes ? "Students appear here once they are enrolled in a subject you teach" : config.empty}
             </Empty>
           )
         ) : (
@@ -176,21 +174,25 @@ export const Records = ({ name }: { name: ResourceName }) => {
               sort={sort}
               order={order}
               stale={list.isPlaceholderData}
-              actions={(row) => (
-                <>
-                  {cardFor && (
-                    <IconButton label={`Card of ${config.describe(row)}`} onClick={() => setShowing(cardFor(row))}>
-                      <IdCard size={16} strokeWidth={1.5} />
-                    </IconButton>
-                  )}
-                  <IconButton label={`Edit ${config.describe(row)}`} onClick={() => setEditing(row)}>
-                    <Pencil size={16} strokeWidth={1.5} />
-                  </IconButton>
-                  <IconButton label={`Delete ${config.describe(row)}`} onClick={() => setRemoving(row)}>
-                    <Trash2 size={16} strokeWidth={1.5} />
-                  </IconButton>
-                </>
-              )}
+              actions={
+                writes
+                  ? (row) => (
+                      <>
+                        {cardFor && (
+                          <IconButton label={`Card of ${config.describe(row)}`} onClick={() => setShowing(cardFor(row))}>
+                            <IdCard size={16} strokeWidth={1.5} />
+                          </IconButton>
+                        )}
+                        <IconButton label={`Edit ${config.describe(row)}`} onClick={() => setEditing(row)}>
+                          <Pencil size={16} strokeWidth={1.5} />
+                        </IconButton>
+                        <IconButton label={`Delete ${config.describe(row)}`} onClick={() => setRemoving(row)}>
+                          <Trash2 size={16} strokeWidth={1.5} />
+                        </IconButton>
+                      </>
+                    )
+                  : undefined
+              }
             />
             <Pages pagination={list.data!.pagination} url={url} />
           </>

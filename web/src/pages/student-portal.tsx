@@ -1,14 +1,12 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { BookOpen, CalendarCheck, CircleUser, NotebookPen, Search, TriangleAlert, UserCheck } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { BookOpen, CalendarCheck, IdCard, NotebookPen, School, TriangleAlert, UserCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
 import { ownCard } from "@shared/card";
-import { genders } from "@shared/resources";
-import { allowanceLine, classToWatch, countParts, isBelow, isCurrent, rateOf, recentOf, scoreOf, summaryOf } from "@shared/student";
+import { allowanceLine, classLine, classToWatch, countParts, isBelow, isCurrent, rateOf, recentOf, requestPlace, scoreOf, summaryOf } from "@shared/student";
 import { weeklyPoints } from "@shared/trend";
-import type { Id, OpenClass, StudentClass, StudentHome } from "@shared/types";
+import type { StudentClass, StudentHome } from "@shared/types";
 import { Avatar } from "../components/avatar";
 import { Board, CardHead, Line } from "../components/board";
 import { Shares } from "../components/charts";
@@ -16,14 +14,11 @@ import { Hero, HeroPill } from "../components/hero";
 import { MarkHistory } from "../components/history";
 import { Mark, Strip } from "../components/marks";
 import { Meter } from "../components/meter";
-import { Presence } from "../components/motion";
 import { Banner } from "../components/portal";
 import { Stat } from "../components/stats";
-import { SearchBox } from "../components/table";
 import { Tile, WideTile } from "../components/tile";
-import { Button, Card, Dialog, DialogActions, DialogBody, Empty, Failed, Input, Loading, Notice, PageHeader, Select, StatusDot, buttonClass, useToast } from "../components/ui";
-import { api, queryClient } from "../lib/api";
-import { useStudentHome, useSubmit, useUrlState, useUser } from "../lib/hooks";
+import { Card, Empty, Failed, Loading, PageHeader, Select, buttonClass } from "../components/ui";
+import { useOwnRequest, useStudentHome, useUrlState, useUser } from "../lib/hooks";
 
 /** Every student page starts from the same data, and has the same three ways of not having any. */
 const withHome = (Page: (props: { home: StudentHome }) => ReactNode) => () => {
@@ -34,19 +29,22 @@ const withHome = (Page: (props: { home: StudentHome }) => ReactNode) => () => {
 };
 
 const NoRecords = () => {
-  const { email } = useUser();
+  const { data: request } = useOwnRequest();
+  const waiting = request?.status === "PENDING";
   return (
     <Card>
       <Empty
-        drawing="register"
-        title="No teacher has you in their records yet"
+        drawing={waiting ? "calendar" : "school"}
+        title={waiting ? "Your request is on its way" : "Choose your semester to begin"}
         action={
-          <Link to="/student/classes" className={buttonClass()}>
-            Find a class
+          <Link to="/student/enroll" className={buttonClass()}>
+            {waiting ? "See your request" : "Choose semester"}
           </Link>
         }
       >
-        Your attendance and marks appear here once a teacher saves <span className="break-all text-text">{email}</span> on your record. You can also ask to join a class yourself.
+        {waiting
+          ? `The head of ${request.department.name} decides about ${requestPlace(request)}. Your subjects and teachers appear here as soon as they accept.`
+          : "Ask to be enrolled in it, and all its subjects and teachers come along. Your attendance and marks then appear here."}
       </Empty>
     </Card>
   );
@@ -61,7 +59,7 @@ const ClassRow = ({ row, home, index }: { row: StudentClass; home: StudentHome; 
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{row.name}</span>
           <span className="block truncate text-[13px] leading-5 text-muted">
-            {row.code}, {row.teacher}
+            {classLine(row)}
           </span>
         </span>
         <span className="@max-lg:hidden">
@@ -102,7 +100,8 @@ export const StudentOverview = withHome(({ home }) => {
       note={
         record ? (
           <>
-            <span className="tnum">{record.registrationNumber}</span>, {record.department}
+            <span className="tnum">{record.registrationNumber}</span>, {record.semester ? `${record.semester.name}, ` : ""}
+            {record.department}
           </>
         ) : (
           longDay(today())
@@ -142,8 +141,8 @@ export const StudentOverview = withHome(({ home }) => {
           links={[
             { to: "/student/attendance", label: "Attendance", icon: UserCheck },
             { to: "/student/results", label: "Results", icon: NotebookPen },
-            { to: "/student/classes", label: "Classes", icon: Search },
-            { to: "/account", label: "Account", icon: CircleUser },
+            { to: "/student/enroll", label: "Enroll", icon: School },
+            { to: "/student/card", label: "Card", icon: IdCard },
           ]}
         />
       }
@@ -163,8 +162,8 @@ export const StudentOverview = withHome(({ home }) => {
               <Tile to="/student/results" tone="violet" icon={NotebookPen} title={average === null ? "Results" : `${average}% average`}>
                 {results ? `${results} ${results === 1 ? "subject" : "subjects"} marked` : "Nothing marked yet"}
               </Tile>
-              <Tile to="/student/classes" tone="peach" icon={BookOpen} title={`${current} ${current === 1 ? "class" : "classes"} now`}>
-                Find another one
+              <Tile to="/student/enroll" tone="peach" icon={BookOpen} title={record.semester?.name ?? "No semester"}>
+                {current} {current === 1 ? "subject" : "subjects"} now
               </Tile>
             </div>
             <div className="mt-3 empty:hidden">
@@ -188,7 +187,7 @@ export const StudentOverview = withHome(({ home }) => {
     >
       {banner}
       <Card className="@container">
-        <CardHead title="Your classes" to="/student/classes" link="Find a class" />
+        <CardHead title="Your classes" note={record.semester ? record.semester.course.name : undefined} />
         {now.length ? (
           <ul>
             {now.map((row, index) => (
@@ -321,7 +320,7 @@ export const StudentResults = withHome(({ home }) => {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{name}</span>
                       <span className="block truncate text-[13px] leading-5 text-muted">
-                        {code}, {teacher}
+                        {classLine({ code, teacher })}
                       </span>
                     </span>
                     <Meter value={scoreOf(result!)} tone={result!.grade === "F" ? "absent" : "accent"} delay={index * 60} className="w-40 max-md:hidden" />
@@ -343,150 +342,3 @@ export const StudentResults = withHome(({ home }) => {
     </>
   );
 });
-
-const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["open-classes"] }), queryClient.invalidateQueries({ queryKey: ["student-home"] })]);
-
-const AskDialog = ({ row, onClose }: { row: OpenClass; onClose: () => void }) => {
-  const toast = useToast();
-  const [registrationNumber, setRegistration] = useState("");
-  const [gender, setGender] = useState("");
-  const { submit, busy, fields, message } = useSubmit(async () => {
-    await api("/student/requests", { method: "POST", body: { subjectId: row.id, ...(row.isNew && { registrationNumber, gender }) } });
-    await refresh();
-    toast("Request sent", { saved: true });
-    onClose();
-  });
-  const known = Object.keys(fields).some((name) => name === "registrationNumber" || name === "gender");
-
-  return (
-    <Dialog title={`Join ${row.name}`} note={`${row.teacher} decides whether to add you`} onClose={onClose}>
-      <form
-        className="contents"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <DialogBody>
-          <div className="space-y-5">
-            {row.isNew ? (
-              <>
-                <Input
-                  label="Registration number"
-                  value={registrationNumber}
-                  onChange={(event) => setRegistration(event.target.value)}
-                  error={fields.registrationNumber}
-                  hint="As it is on your student card, like FA26-BCS-014"
-                  maxLength={40}
-                  required
-                />
-                <Select label="Gender" value={gender} onChange={(event) => setGender(event.target.value)} error={fields.gender} required>
-                  <option value="" disabled>
-                    Choose
-                  </option>
-                  {genders.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-                <p className="text-sm text-text-2">Your name and email address are sent along with these. If the teacher accepts, they also get the picture, phone number and address on your card.</p>
-              </>
-            ) : (
-              <p className="text-text-2">You're already in {row.teacher}'s records, so there is nothing to fill in.</p>
-            )}
-            {message && !known && <Notice>{message}</Notice>}
-          </div>
-        </DialogBody>
-        <DialogActions>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={busy}>
-            Send request
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-};
-
-const OpenClassRow = ({ row, onAsk }: { row: OpenClass; onAsk: () => void }) => {
-  const toast = useToast();
-  const { submit, busy } = useSubmit(async (id: Id) => {
-    await api(`/student/requests/${id}`, { method: "DELETE" });
-    await refresh();
-    toast("Request withdrawn");
-  });
-  return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule px-5 py-3.5 last:border-0 max-sm:px-4">
-      <span className="min-w-0 flex-1 basis-60">
-        <span className="block truncate font-medium">{row.name}</span>
-        <span className="block truncate text-[13px] leading-5 text-muted">
-          {row.code}, {row.course}, {row.semester}
-        </span>
-      </span>
-      <span className="min-w-0 basis-44 truncate text-text-2 max-sm:basis-full">{row.teacher}</span>
-      <span className="flex min-w-40 items-center justify-end gap-2 max-sm:w-full max-sm:justify-start">
-        {row.standing === "ENROLLED" ? (
-          <StatusDot tone="green">You're in this class</StatusDot>
-        ) : row.standing === "PENDING" ? (
-          <>
-            <StatusDot tone="amber">Waiting</StatusDot>
-            <Button variant="quiet" busy={busy} onClick={() => submit(row.requestId!)}>
-              Withdraw
-            </Button>
-          </>
-        ) : row.standing === "DECLINED" ? (
-          <StatusDot tone="red">Declined</StatusDot>
-        ) : (
-          <Button variant="secondary" onClick={onAsk}>
-            Ask to join
-          </Button>
-        )}
-      </span>
-    </li>
-  );
-};
-
-export const FindClass = () => {
-  const url = useUrlState();
-  const search = url.get("search");
-  const [asking, setAsking] = useState<OpenClass | null>(null);
-  const query = useQuery({
-    queryKey: ["open-classes", search],
-    queryFn: () => api<{ data: OpenClass[] }>("/student/classes", { query: { search } }).then(({ data }) => data),
-    placeholderData: keepPreviousData,
-  });
-
-  return (
-    <>
-      <PageHeader title="Find a class" note="Ask to join, and the teacher adds you" />
-      <div className="mb-4 flex">
-        <SearchBox url={url} placeholder="Teacher, class or code" />
-      </div>
-      <Card className="overflow-hidden p-0!">
-        {query.isPending ? (
-          <div className="px-5">
-            <Loading rows={5} />
-          </div>
-        ) : query.error && !query.data ? (
-          <Failed error={query.error} retry={query.refetch} />
-        ) : query.data!.length === 0 ? (
-          <Empty drawing="search" title={search ? "No open class matches" : "No class is open at the moment"}>
-            {search
-              ? "Try the teacher's full name, or the code on your timetable."
-              : "Teachers choose which classes take requests. Ask yours to open the class, or to add your email address to your record."}
-          </Empty>
-        ) : (
-          <ul className={`transition-opacity duration-150 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
-            {query.data!.map((row) => (
-              <OpenClassRow key={row.id} row={row} onAsk={() => setAsking(row)} />
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Presence>{asking && <AskDialog row={asking} onClose={() => setAsking(null)} />}</Presence>
-    </>
-  );
-};

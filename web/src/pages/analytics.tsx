@@ -3,7 +3,7 @@ import { attendanceParts, bucketName, periods, trendPoints } from "@shared/trend
 import { BarList, ChartCard, ColumnChart, LineChart, Shares } from "../components/charts";
 import { BelowMinimum, Change, Stat } from "../components/stats";
 import { Card, Failed, Input, Loading, PageHeader, Select } from "../components/ui";
-import { useAnalytics, useOptions, useUrlState } from "../lib/hooks";
+import { useAnalytics, useOptions, useUrlState, useUser } from "../lib/hooks";
 
 export const Analytics = () => {
   const url = useUrlState();
@@ -11,16 +11,17 @@ export const Analytics = () => {
   const custom = period === "custom";
   const from = custom ? url.get("from") || daysAgo(89) : daysAgo(Number(period) - 1);
   const to = custom ? url.get("to") || today() : today();
-  const departmentId = url.get("department");
+  const { role } = useUser();
+  const semesterId = url.get("semester");
   const subjectId = url.get("subject");
 
   const { data: options } = useOptions();
-  const query = useAnalytics({ from, to, today: today(), departmentId, subjectId });
+  const query = useAnalytics({ from, to, today: today(), semesterId, subjectId });
   const data = query.data;
 
   return (
     <>
-      <PageHeader title="Analytics" note="Attendance and results across your subjects" />
+      <PageHeader title="Analytics" note={role === "hod" ? "Attendance and results across the department" : "Attendance and results across your subjects"} />
       <div className="mb-6 flex flex-wrap items-end gap-3 *:max-sm:basis-full sm:*:w-52">
         <Select label="Period" value={period} onChange={(event) => url.set({ period: event.target.value, from: undefined, to: undefined })}>
           {periods.map(([value, label]) => (
@@ -35,17 +36,17 @@ export const Analytics = () => {
             <Input label="To" type="date" value={to} min={from} onChange={(event) => event.target.value && url.set({ to: event.target.value })} />
           </>
         )}
-        <Select label="Department" value={departmentId} onChange={(event) => url.set({ department: event.target.value })}>
-          <option value="">All departments</option>
-          {options?.departments.map(({ id, name }) => (
+        <Select label="Semester" value={semesterId} onChange={(event) => url.set({ semester: event.target.value, subject: undefined })}>
+          <option value="">All semesters</option>
+          {options?.semesters.map(({ id, name, course }) => (
             <option key={id} value={id}>
-              {name}
+              {course.code}, {name}
             </option>
           ))}
         </Select>
         <Select label="Subject" value={subjectId} onChange={(event) => url.set({ subject: event.target.value })}>
           <option value="">All subjects</option>
-          {options?.subjects.map(({ id, name, code }) => (
+          {options?.subjects.filter((subject) => !semesterId || subject.semesterId === semesterId).map(({ id, name, code }) => (
             <option key={id} value={id}>
               {code} {name}
             </option>

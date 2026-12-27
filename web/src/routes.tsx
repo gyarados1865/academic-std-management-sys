@@ -21,12 +21,14 @@ const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivit
 const AdminOverview = page(() => import("./pages/admin-overview"), "AdminOverview");
 const Requests = page(() => import("./pages/requests"), "Requests");
 const Cards = page(() => import("./pages/cards"), "Cards");
-const StudentCard = page(() => import("./pages/cards"), "StudentCard");
+const OwnCard = page(() => import("./pages/cards"), "OwnCard");
+const Department = page(() => import("./pages/department"), "Department");
+const AdminDepartments = page(() => import("./pages/admin-departments"), "AdminDepartments");
 const studentPages = () => import("./pages/student-portal");
 const StudentOverview = page(studentPages, "StudentOverview");
 const StudentAttendance = page(studentPages, "StudentAttendance");
 const StudentResults = page(studentPages, "StudentResults");
-const FindClass = page(studentPages, "FindClass");
+const Enroll = page(() => import("./pages/enroll"), "Enroll");
 const Records = lazy(() => import("./pages/records").then((module) => ({ default: module.Records })));
 
 /** New pages open at the top, and going back returns to where you were. */
@@ -65,20 +67,22 @@ export const router = createBrowserRouter([
               { path: "/students/:id", element: <Student /> },
               { path: "/teachers", element: <Records key="teachers" name="teachers" /> },
               { path: "/enrollments", element: <Records key="enrollments" name="enrollments" /> },
-              { path: "/departments", element: <Records key="departments" name="departments" /> },
               { path: "/courses", element: <Records key="courses" name="courses" /> },
               { path: "/semesters", element: <Records key="semesters" name="semesters" /> },
               { path: "/subjects", element: <Records key="subjects" name="subjects" /> },
               { path: "/requests", element: <Requests /> },
               { path: "/cards", element: <Cards /> },
+              { path: "/card", element: <OwnCard /> },
+              { path: "/department", element: <Department /> },
               { path: "/student", element: <StudentOverview /> },
               { path: "/student/attendance", element: <StudentAttendance /> },
               { path: "/student/results", element: <StudentResults /> },
-              { path: "/student/classes", element: <FindClass /> },
-              { path: "/student/card", element: <StudentCard /> },
+              { path: "/student/enroll", element: <Enroll /> },
+              { path: "/student/card", element: <OwnCard /> },
               { path: "/account", element: <Account /> },
               { path: "/admin", element: <AdminOverview /> },
               { path: "/admin/users", element: <AdminUsers /> },
+              { path: "/admin/departments", element: <AdminDepartments /> },
               { path: "/admin/activity", element: <AdminActivity /> },
             ],
           },
