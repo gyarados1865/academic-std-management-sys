@@ -7,26 +7,30 @@
 
 SMS is a school management system for attendance, results and student records. There is a website, an Android app and a REST API, and all three share the same accounts and data.
 
-It has three separate portals. Teachers keep registers and marksheets, students see their own attendance and results, and admins decide who gets in.
+Each person gets the portal for their job. Admins add departments and choose a teacher to head each one. Heads of department (HODs) set up courses, semesters and subjects. Teachers mark registers and enter results. Students enroll in a semester and follow their own attendance and marks.
 
 **[Open the site](https://academic-std-management-sys.vercel.app)** or read the [API documentation](https://academic-std-management-sys.vercel.app/api/docs/).
 
 ![The main page, with a photograph of a class where each student can be marked present, late or absent](docs/landing.jpg)
 
 <p>
-  <img src="docs/overview.jpg" width="49%" alt="The teacher portal: attendance by week, students below the minimum, and the classes not marked today">
+  <img src="docs/hod.jpg" width="49%" alt="The HOD portal: attendance by week, requests waiting, and every class in the department with its teacher">
   <img src="docs/attendance.jpg" width="49%" alt="The attendance register, with a column for each class and today's marks highlighted">
 </p>
 <p>
   <img src="docs/student.jpg" width="49%" alt="The student portal: their own attendance, classes, marks and latest results">
-  <img src="docs/admin.jpg" width="49%" alt="The admin portal: an account waiting for approval, and totals for the week">
+  <img src="docs/enroll.jpg" width="49%" alt="Enrolling in a semester, with the subjects and teachers that come with it">
 </p>
 <p>
-  <img src="docs/sign-in.jpg" width="49%" alt="The sign-in page, where you choose the student, teacher or admin portal">
-  <img src="docs/cards.jpg" width="49%" alt="Student cards with photo, name, roll number, phone and address, in the dark theme">
+  <img src="docs/admin.jpg" width="49%" alt="The admin portal: accounts waiting for approval, and totals for the week">
+  <img src="docs/departments.jpg" width="49%" alt="The departments an admin has added, each with its head, in the dark theme">
 </p>
 <p>
-  <img src="docs/app-overview.jpg" width="24%" alt="The teacher portal in the app">
+  <img src="docs/sign-in.jpg" width="49%" alt="The sign-in page, where you choose the student, teacher or HOD portal. Admins use the shield at the top">
+  <img src="docs/cards.jpg" width="49%" alt="Student cards with name, roll number, phone and address, in the dark theme">
+</p>
+<p>
+  <img src="docs/app-hod.jpg" width="24%" alt="The HOD portal in the app">
   <img src="docs/app-attendance.jpg" width="24%" alt="Marking attendance in the app">
   <img src="docs/app-student.jpg" width="24%" alt="The student portal in the app">
   <img src="docs/app-cards.jpg" width="24%" alt="Student cards in the app, in the dark theme">
@@ -34,33 +38,42 @@ It has three separate portals. Teachers keep registers and marksheets, students 
 
 ## What it does
 
+**Admins**
+
+- Approve or turn down new accounts. Nobody gets in before that.
+- Add departments and choose a teacher as the head of each one. That teacher gets the HOD portal with the same email and password, and goes back to being a teacher when someone else takes over.
+- Suspend, restore or delete accounts, and see how the site is used. Admins see totals only and can't open anyone's records.
+
+**Heads of department**
+
+- **Structure.** Add the department's courses, semesters and subjects, and choose who teaches each subject.
+- **Requests.** Let students into a semester and teachers into the department. A student gets every subject of the semester, with its teacher, at once.
+- **Records.** Students, teachers, enrollments, attendance and results, with search, filters, sorting and paging. Download everything as one file.
+- **Teaching.** Look at any register in the department, and mark the subjects you teach yourself.
+
 **Teachers**
 
 - **Attendance.** Mark a whole class on one page, with the last classes beside it. On a keyboard, press P, L or A.
 - **Results.** Type marks down a sheet and see each grade as you go.
-- **Analytics.** Attendance over time and by subject, grades, averages, and who is below your minimum. Filter by period, department and subject. Every chart also has a table view.
-- **Records.** Students, teachers, departments, courses, semesters, subjects and enrollments, with search, filters, sorting and paging. Each teacher has a private workspace and can download everything in it.
-- **Requests.** Students can ask to join a class. Accept and they are added to your records and enrolled.
+- Ask to join a department. Its head then gives you your subjects, and you see those classes only.
 
 **Students**
 
-- See your own attendance and results from every teacher who has your email address in their records.
-- See how many classes you can still miss, or have to attend, to stay above the minimum.
-- Find a teacher's class and ask to join it.
+- Choose a department, course and semester, and ask to be enrolled. The subjects and teachers come with it.
+- See your own attendance and results, and how many classes you can still miss, or have to attend, to stay above the minimum.
 
-**Admins**
+**Heads and teachers**
 
-- Approve or turn down new student and teacher accounts. Nobody gets in before that.
-- Suspend, restore or delete accounts, and see how the site is used. Admins see totals only and can't open anyone's records.
+- **Analytics.** Attendance over time and by subject, grades, averages, and who is below the minimum. Filter by period, semester and subject. Every chart also has a table view.
 
 **Everyone**
 
 - **Cards.** Student and teacher cards with a picture, full name, roll number or employee ID, phone number and address. Print them at the size of a bank card, eight to a page, download them as pictures, or share them from the app.
 - **Profile picture.** Add one from your computer, your phone's gallery or its camera.
-- **Notifications.** Approvals, class requests, attendance and new results, on the website and in the app.
+- **Notifications.** Approvals, requests, attendance and new results, on the website and in the app.
 - **Your account.** Sign in with a password or an emailed code, reset your password, change your email address, sign out other devices, or delete everything.
 
-The website and the app have light and dark themes. A new teacher account can load an example term to look around.
+The website and the app have light and dark themes. The head of an empty department can fill it with an example term to look around.
 
 ## How it's built
 
@@ -85,7 +98,12 @@ npm run install:all
 npm run dev
 ```
 
-Open http://localhost:5173 and sign up as `admin@example.test` first: that address becomes the admin, who approves the other accounts you make. No real emails are sent locally, so the 6-digit codes appear in the terminal.
+Open http://localhost:5173. No real emails are sent locally, so the 6-digit codes appear in the terminal. To see every portal:
+
+1. Sign up as `admin@example.test`. That address becomes the admin.
+2. Sign up a teacher and a student with any other addresses, then approve both as the admin, under **Users**.
+3. Still as the admin, open **Departments**, add one and choose the teacher as its head.
+4. Sign in as that teacher. The HOD portal opens, and **Add sample data** fills the department.
 
 Run the tests with `npm test`. They use a real PostgreSQL database that is created for the run and thrown away afterwards.
 
@@ -123,7 +141,7 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:5000
 
 `vercel.json` sets the region. Keep it the same as the database's. `.vercelignore` keeps `.env` files out of the upload.
 
-**Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, then run `npm run db:import -- --owner teacher@example.com` in `server/`. It copies the old records into the workspace of that teacher and leaves the old database as it was. That account has no password yet, so sign in with an emailed code.
+**Coming from the first version of this project?** Set `LEGACY_DATABASE_URL`, then run `npm run db:import` in `server/`. It copies the old departments with everything in them and leaves the old database as it was. They arrive without a head, so sign in as an admin and choose a teacher for each one.
 
 ### Build the app
 
@@ -142,19 +160,22 @@ Interactive documentation is at [`/api/docs`](https://academic-std-management-sy
 
 | Request | Does |
 |---|---|
-| `GET /api/students?search=ali&departmentId=…&sortBy=name&sortOrder=asc&page=2` | Lists, with search, filters, sorting and paging |
+| `GET /api/students?search=ali&semesterId=…&sortBy=name&sortOrder=asc&page=2` | Lists, with search, filters, sorting and paging |
 | `POST /api/students` | Adds one |
 | `GET`, `PATCH` or `DELETE /api/students/:id` | Reads, changes or deletes one |
 | `GET` or `PUT /api/register` | Reads or saves a class's attendance for a day |
 | `GET` or `PUT /api/marksheet` | Reads or saves a subject's marks |
 | `GET /api/analytics` | Totals, trends and students below the minimum |
 | `GET /api/student` | A student's own classes, attendance and results |
-| `POST /api/student/requests` | Asks to join a class |
-| `GET /api/requests` | The students asking to join a teacher's classes |
+| `POST /api/student/request` | Asks to be enrolled in a semester |
+| `POST /api/teacher/request` | Asks to teach in a department |
+| `GET /api/department/requests` | The students and teachers asking to be let in |
+| `POST /api/department/requests/:id/accept` | Lets one in |
 | `PATCH /api/account/card` | Changes the phone number, address and number on your card |
 | `PUT /api/account/photo` | Saves your profile picture |
 | `GET /api/notifications` | What is new |
 | `PATCH /api/admin/users/:id` | Approves, turns down, suspends or restores an account |
+| `POST /api/admin/departments` | Adds a department, with a teacher as its head |
 
 Errors are always JSON, with a message written for people:
 
@@ -169,9 +190,9 @@ Errors are always JSON, with a message written for people:
 
 ## Security
 
-- **Separate workspaces.** Every record belongs to an account, and every query is limited to its owner. The database enforces it too: a record can't be linked to one in another workspace. Tests try to read, change, delete and link across accounts, for every kind of record.
-- **Separate portals.** Each account is a student, a teacher or an admin, and the API checks which on every request. Signing up never makes an admin.
-- **Private pictures.** Photos are kept in the database and need a session to open. A student's picture is seen by the student, admins and the teachers who have them in their records.
+- **Separate departments.** Every record belongs to a department, and every query is limited to it. Teachers reach only the subjects they teach, and students only their own records. The database enforces it too: a record can't be linked to one in another department. Tests try to read, change, delete and link across departments, for every kind of record.
+- **Separate portals.** Each account is a student, a teacher, an HOD or an admin, and the API checks which on every request. Signing up never makes an admin or an HOD: only an admin can make a teacher the head of a department.
+- **Private pictures.** Photos are kept in the database and need a session to open. A student's picture is seen by the student, their teachers, the head of their department and admins.
 - **Sign-in limits.** After 8 wrong passwords or 10 wrong codes in 15 minutes, an address has to wait. At most 5 codes are sent to it in the same time. Each IP address has its own limits as well.
 - **Codes** expire after 10 minutes and are stored hashed. Forms answer the same way whether or not an address has an account.
 - **Browser protection.** A strict content security policy, HTTPS only, no framing, and requests from other sites are refused.
