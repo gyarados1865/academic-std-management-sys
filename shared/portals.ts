@@ -23,7 +23,7 @@ export const portals: Record<Portal, { label: string; home: string; does: string
   admin: {
     label: "Admin",
     home: "/admin",
-    does: "Look after accounts and departments",
+    does: "Look after accounts and departments, and see every record",
     signUpNote: "",
   },
 };

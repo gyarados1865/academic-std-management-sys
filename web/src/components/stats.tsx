@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { number } from "@shared/format";
+import { number, plural } from "@shared/format";
 import type { Analytics } from "@shared/types";
 import { PersonLine } from "./avatar";
 import { Drawing } from "./drawing";
@@ -55,13 +55,53 @@ export const Change = ({ now, before }: { now: number | null; before: number | n
   );
 };
 
-/** Students whose attendance is under the account's own minimum, worst first. */
-export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: number }) => {
+type Someone = { id: string; name: string; registrationNumber: string; photoId: string | null };
+
+/** Students in order, each with one figure on the right. */
+export const StudentList = <T extends Someone>({ title, note, total, students, empty, figure }: { title: string; note?: string; total?: number; students: T[]; empty: string; figure: (student: T) => { value: string; note?: string; bad?: boolean } }) => (
+  <Card className="flex flex-col">
+    <div className="mb-3 flex min-h-9 items-center gap-3">
+      <div className="mr-auto min-w-0">
+        <h2 className="font-medium">{title}</h2>
+        {note && <p className="text-[13px] text-muted">{note}</p>}
+      </div>
+      {Boolean(total) && <span className="tnum text-[13px] whitespace-nowrap text-muted">{plural(total!, "student")}</span>}
+    </div>
+    {students.length === 0 ? (
+      <p className="flex flex-1 items-center justify-center py-12 text-center text-sm text-muted">{empty}</p>
+    ) : (
+      <ul className="-mx-2 max-h-86 overflow-y-auto">
+        {students.map((student) => {
+          const { value, note: line, bad } = figure(student);
+          return (
+            <li key={student.id}>
+              <Link to={`/students/${student.id}`} className="flex min-h-14 items-center gap-4 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-raised">
+                <span className="min-w-0 flex-1">
+                  <PersonLine person={{ id: student.id, name: student.name, photoId: student.photoId }} size={36}>
+                    <span className="block truncate">{student.name}</span>
+                    <span className="block truncate text-[12px] leading-4 text-muted">{student.registrationNumber}</span>
+                  </PersonLine>
+                </span>
+                <span className="tnum shrink-0 text-right">
+                  <span className={`block ${bad ? "text-danger-text" : ""}`}>{value}</span>
+                  {line && <span className="block text-[12px] leading-4 text-muted">{line}</span>}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </Card>
+);
+
+/** Students whose attendance is under the minimum of their department, worst first. */
+export const BelowMinimum = ({ data, limit = 20, more = "/analytics" }: { data: Analytics; limit?: number; more?: string }) => {
   const { total, students } = data.attendance.belowMinimum;
   return (
     <Card className="@container flex flex-col">
       <div className="mb-3 flex min-h-9 items-center gap-3">
-        <h2 className="mr-auto font-medium">Below {data.minimumAttendance}% attendance</h2>
+        <h2 className="mr-auto font-medium">{data.minimumAttendance === null ? "Below the minimum attendance" : `Below ${data.minimumAttendance}% attendance`}</h2>
         {total > 0 && (
           <span className="tnum text-[13px] text-muted">
             {total} {total === 1 ? "student" : "students"}
@@ -87,7 +127,7 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
                 <span className="@max-md:hidden">
                   <Strip recent={recent} />
                 </span>
-                <Meter value={rate} tone="absent" minimum={data.minimumAttendance} delay={index * 40} className="w-24 @max-lg:w-14" />
+                <Meter value={rate} tone="absent" minimum={data.minimumAttendance ?? undefined} delay={index * 40} className="w-24 @max-lg:w-14" />
                 <span className="tnum w-12 text-right">{rate}%</span>
               </Link>
             </li>
@@ -95,7 +135,7 @@ export const BelowMinimum = ({ data, limit = 20 }: { data: Analytics; limit?: nu
         </ul>
       )}
       {total > limit && (
-        <Link to="/analytics" className="mt-3 self-start rounded text-sm font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline">
+        <Link to={more} className="mt-3 self-start rounded text-sm font-medium text-accent-text decoration-accent-text/40 underline-offset-4 hover:underline">
           See all {total}
         </Link>
       )}

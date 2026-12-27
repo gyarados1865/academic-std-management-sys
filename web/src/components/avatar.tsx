@@ -2,9 +2,10 @@ import { Camera } from "lucide-react";
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { type Person, PHOTO_SIZE, initials, photoPath, tintOf } from "@shared/people";
-import { type Crop, openPicture, paint, shrink, within } from "../lib/photo";
+import { queryClient } from "../lib/api";
+import { type Crop, openPicture, paint, shrink, uploadPhoto, within } from "../lib/photo";
 import { Presence } from "./motion";
-import { Button, Dialog, DialogActions, DialogBody, IconButton, Notice } from "./ui";
+import { Button, Dialog, DialogActions, DialogBody, IconButton, Notice, useToast } from "./ui";
 
 /** Someone's photo, or their initials. The name is always beside it, so it stays silent for screen readers. */
 export const Avatar = ({ person, size = 32, src }: { person: Person; size?: number; src?: string | null }) => {
@@ -31,6 +32,25 @@ export const PersonLine = ({ person, size = 32, children }: { person: Person; si
     <span className="min-w-0">{children}</span>
   </span>
 );
+
+/** Saves a photo as soon as it is chosen, and shows it while that takes. */
+export const usePhotoSaver = (record: string) => {
+  const toast = useToast();
+  const [saving, setSaving] = useState<string | null>(null);
+  const save = async (dataUrl: string) => {
+    setSaving(dataUrl);
+    try {
+      await uploadPhoto(record, dataUrl);
+      await queryClient.invalidateQueries();
+      toast("Photo saved", { saved: true });
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  };
+  return { saving, save };
+};
 
 const CropDialog = ({ picture, onDone, onClose }: { picture: ImageBitmap; onDone: (dataUrl: string) => void; onClose: () => void }) => {
   const canvas = useRef<HTMLCanvasElement>(null);

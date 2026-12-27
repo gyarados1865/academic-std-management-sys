@@ -1,10 +1,12 @@
 import { AppError, conflict, notFound } from "../lib/errors.js";
 import prisma from "../lib/prisma.js";
+import { semesterFields, taking } from "../lib/records.js";
 import { literal } from "./crud.service.js";
+import { listRequests } from "./joining.service.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Account details and totals only. Admins never see the records of a department. */
+/** What an admin sees of an account. */
 const userFields = {
   id: true,
   name: true,
@@ -76,6 +78,21 @@ export const getUser = async (id) => {
   });
   if (!user) throw notFound("User");
   return present(user);
+};
+
+const place = { department: { select: { id: true, name: true, code: true } }, photoId: true, isActive: true };
+
+/** Where someone studies or teaches. Departments keep their own records, so there can be more than one. */
+export const getUserWithRecords = async (id) => {
+  const user = await getUser(id);
+  const where = { email: user.email.toLowerCase() };
+  const orderBy = { createdAt: "asc" };
+  const [students, teachers, request] = await Promise.all([
+    prisma.student.findMany({ where, orderBy, select: { id: true, name: true, registrationNumber: true, semester: semesterFields, ...place, _count: taking } }),
+    prisma.teacher.findMany({ where, orderBy, select: { id: true, name: true, employeeId: true, designation: true, ...place, subjects: { orderBy: { code: "asc" }, select: { id: true, code: true, name: true } } } }),
+    prisma.joinRequest.findUnique({ where: { userId: id }, select: { status: true, createdAt: true, department: place.department, semester: semesterFields } }),
+  ]);
+  return { ...user, students, teachers, request };
 };
 
 /** Admins cannot lock themselves out, which also means one admin always remains. */
@@ -170,6 +187,43 @@ export const listDepartments = async () => {
     departments: departments.map(presentDepartment),
     teachers: teachers.map((teacher) => ({ ...teacher, departmentIds: (places.get(teacher.email) ?? []).map(({ departmentId }) => departmentId) })),
   };
+};
+
+/** One department from top to bottom: its head, its teachers, and its courses down to who teaches what. */
+export const getDepartment = async (id) => {
+  const { description, minimumAttendance, courses, teachers, ...department } = await prisma.department
+    .findUniqueOrThrow({
+      where: { id },
+      select: {
+        ...departmentFields,
+        description: true,
+        minimumAttendance: true,
+        teachers: { orderBy: { name: "asc" }, select: { id: true, name: true, email: true, employeeId: true, designation: true, photoId: true, isActive: true, _count: { select: { subjects: true } } } },
+        courses: {
+          orderBy: { name: "asc" },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            semesters: {
+              orderBy: { number: "asc" },
+              select: {
+                id: true,
+                name: true,
+                number: true,
+                status: true,
+                _count: { select: { students: { where: { isActive: true } } } },
+                subjects: { orderBy: { code: "asc" }, select: { id: true, name: true, code: true, creditHours: true, teacher: { select: { id: true, name: true } }, _count: taking } },
+              },
+            },
+          },
+        },
+      },
+    })
+    .catch((error) => {
+      throw error.code === "P2025" ? notFound("Department") : error;
+    });
+  return { ...presentDepartment(department), description, minimumAttendance, teachers, courses, requests: await listRequests({ departmentId: id }) };
 };
 
 const findDepartment = async (id) => {

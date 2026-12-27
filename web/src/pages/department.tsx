@@ -72,7 +72,7 @@ const Data = ({ department }: { department: OwnDepartment }) => {
   });
 
   return (
-    <Section title="Records" note="Other departments can't see them, and admins only see totals. Teachers reach the subjects you give them. Photos aren't part of the download">
+    <Section title="Records" note="Other departments can't see them. Admins can look, but not change them. Teachers reach the subjects you give them. Photos aren't part of the download">
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" busy={download.busy} onClick={() => download.submit()}>
           Download everything

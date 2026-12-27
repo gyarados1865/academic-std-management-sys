@@ -2,7 +2,7 @@ import Joi from "joi";
 
 import { choice, id } from "../lib/fields.js";
 import { enrolled } from "../lib/notify.js";
-import { recordInclude, recordSearch } from "../lib/records.js";
+import { recordFilterWhere, recordFilters, recordInclude, recordSearch } from "../lib/records.js";
 import { recordsIn } from "../lib/scope.js";
 
 const status = choice("Status", ["ENROLLED", "DROPPED", "COMPLETED"]);
@@ -22,7 +22,8 @@ export default {
   search: recordSearch,
   sort: ["createdAt", "student", "subject"],
   sortPaths: { student: "student.name", subject: "subject.code" },
-  filters: { studentId: id("Student"), subjectId: id("Subject"), status },
+  filters: { ...recordFilters, status },
+  filterWhere: recordFilterWhere,
   include: () => recordInclude,
 
   afterSave: ({ studentId, subjectId, status: now }, before) => (!before && now === "ENROLLED" ? enrolled({ subjectId, studentIds: [studentId] }) : undefined),

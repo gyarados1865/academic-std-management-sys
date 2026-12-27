@@ -15,9 +15,9 @@ const inside = (path: string, page: string) => path === page || path.startsWith(
 const shared = ["/overview", "/attendance", "/results", "/students", "/analytics", "/department", "/card"];
 const pages: Record<Portal, string[]> = {
   student: ["/student"],
-  teacher: shared,
+  teacher: [...shared, "/subjects"],
   hod: [...shared, "/requests", "/teachers", "/courses", "/semesters", "/subjects", "/enrollments", "/cards"],
-  admin: ["/admin"],
+  admin: ["/admin", "/analytics", "/students", "/teachers", "/courses", "/semesters", "/subjects", "/enrollments", "/attendance", "/results", "/cards"],
 };
 
 /** Whether a page belongs to this account's portal. The API has the last word on what is in it. */

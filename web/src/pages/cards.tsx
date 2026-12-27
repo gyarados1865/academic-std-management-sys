@@ -43,6 +43,7 @@ export const OwnCard = () => {
 const kinds = { students: studentCard, teachers: teacherCard };
 
 const People = ({ of }: { of: keyof typeof kinds }) => {
+  const { role } = useUser();
   const url = useUrlState();
   const { data: options } = useOptions();
   const [showing, setShowing] = useState<CardInfo | null>(null);
@@ -94,9 +95,11 @@ const People = ({ of }: { of: keyof typeof kinds }) => {
               drawing="register"
               title={`No ${of} yet`}
               action={
-                <Link to={of === "students" ? "/requests" : "/teachers"} className={buttonClass()}>
-                  Go to {of === "students" ? "requests" : "teachers"}
-                </Link>
+                role === "hod" && (
+                  <Link to={of === "students" ? "/requests" : "/teachers"} className={buttonClass()}>
+                    Go to {of === "students" ? "requests" : "teachers"}
+                  </Link>
+                )
               }
             >
               Everyone in the department gets a card with their photo, {of === "students" ? "roll number" : "employee ID"}, phone number and address.

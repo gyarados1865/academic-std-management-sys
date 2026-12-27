@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import { Building2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { activityLabel, ago, day } from "@shared/format";
+import { activityLabel, ago, day, plural } from "@shared/format";
 import { headWords } from "@shared/heads";
 import { PORTALS, accountKind, accountStatus, accountStatusLabel, isPortal, portalName, portals } from "@shared/portals";
-import type { AdminDepartments, AdminUser, Portal } from "@shared/types";
+import type { AdminDepartments, AdminUser, AdminUserDetail, Portal } from "@shared/types";
 import { AccountStatus, ApprovalButtons, DisapproveDialog, refreshAccounts } from "../components/approval";
-import { PersonLine } from "../components/avatar";
+import { Avatar, PersonLine } from "../components/avatar";
+import { Line } from "../components/board";
 import { Presence } from "../components/motion";
 import { form } from "../components/section";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
@@ -76,11 +78,54 @@ const HeadDialog = ({ user, onClose }: { user: AdminUser; onClose: () => void })
   );
 };
 
+/** Where someone studies or teaches, each with a way to the whole record. */
+const Places = ({ user: { role, students, teachers, department, request } }: { user: AdminUserDetail }) => {
+  if (role === "admin") return null;
+  const nothing = !students.length && !teachers.length && !department && !request;
+  return (
+    <>
+      <h3 className="mt-6 mb-1 font-medium">{role === "student" ? "Studies" : "Works"}</h3>
+      {nothing && <p className="text-sm text-muted">No department keeps records about them yet</p>}
+      <ul>
+        {department && <Line to={`/admin/departments/${department.id}`} icon={Building2} title={department.name} note="Head of department" />}
+        {students.map(({ id, name, photoId, registrationNumber, semester, department: { name: place }, _count }) => (
+          <Line
+            key={id}
+            to={`/students/${id}`}
+            lead={<Avatar person={{ id, name, photoId }} size={42} />}
+            title={semester ? `${semester.course.name}, ${semester.name}` : "No semester yet"}
+            note={`${place}, ${registrationNumber}`}
+            valueNote={plural(_count.enrollments, "subject")}
+          />
+        ))}
+        {teachers.map(({ id, name, photoId, employeeId, designation, department: { name: place }, subjects }) => (
+          <Line
+            key={id}
+            to={`/teachers/${id}`}
+            lead={<Avatar person={{ id, name, photoId, from: "teachers" }} size={42} />}
+            title={subjects.length ? subjects.map((subject) => subject.name).join(", ") : "No subjects yet"}
+            note={`${designation ?? "Teacher"}, ${place}, ${employeeId}`}
+            valueNote={plural(subjects.length, "subject")}
+          />
+        ))}
+        {request && (
+          <Line
+            icon={UserPlus}
+            title={request.semester ? `Asked for ${request.semester.course.name}, ${request.semester.name}` : `Asked to join ${request.department.name}`}
+            note={`${request.department.name}, ${ago(request.createdAt)}`}
+            valueNote={request.status === "PENDING" ? "Waiting" : "Declined"}
+          />
+        )}
+      </ul>
+    </>
+  );
+};
+
 const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const me = useUser();
   const toast = useToast();
   const [asking, setAsking] = useState<"suspend" | "disapprove" | "delete" | Portal | null>(null);
-  const query = useQuery({ queryKey: ["admin", "user", id], queryFn: () => api<{ data: AdminUser }>(`/admin/users/${id}`).then(({ data }) => data) });
+  const query = useQuery({ queryKey: ["admin", "user", id], queryFn: () => api<{ data: AdminUserDetail }>(`/admin/users/${id}`).then(({ data }) => data) });
   const path = `/admin/users/${id}`;
 
   const change = async (body: object, message: string) => {
@@ -111,7 +156,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
         title={`Make ${user.name} ${accountKind[asking]}?`}
         action={`Make ${portalName[asking]}`}
         body={[
-          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can't open anyone's records.",
+          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can open every record of every department, but not change it.",
           user.department && `${user.department.name} will need a new head.`,
         ]
           .filter(Boolean)
@@ -154,7 +199,6 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                   ["Portal", portals[user.role].label],
                   ["Joined", day(user.createdAt)],
                   ["Last seen", user.lastSeenAt ? ago(user.lastSeenAt) : "Signed out"],
-                  ...(user.role === "hod" ? [["Department", user.department?.name ?? "None yet"]] : []),
                 ].map(([label, value], index) => (
                   <div key={index}>
                     <dt className="text-[13px] text-muted">{label}</dt>
@@ -183,6 +227,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                   </Select>
                 </div>
               )}
+              <Places user={user} />
               <h3 className="mt-6 mb-1 font-medium">Recent activity</h3>
               {user.activities?.length ? (
                 <ul>
@@ -256,7 +301,9 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
 export const AdminUsers = () => {
   const me = useUser();
   const url = useUrlState();
-  const [open, setOpen] = useState<string | null>(null);
+  // In the address, so other pages can lead to someone, and coming back from their record opens them again.
+  const open = url.get("user");
+  const setOpen = (id: string | null) => url.set({ user: id ?? undefined, page: url.get("page") || undefined });
   const sort = url.get("sort") || "createdAt";
   const order = url.get("order") || "desc";
   const list = useList<AdminUser>("admin/users", {
@@ -304,7 +351,7 @@ export const AdminUsers = () => {
 
   return (
     <>
-      <PageHeader title="Users" note="Approve, suspend or delete accounts. What a department keeps about people stays closed to you" />
+      <PageHeader title="Users" note="Approve, suspend or delete accounts. Open someone to see where they study or teach" />
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchBox url={url} placeholder="Name or email" />
         <div className="min-w-0 flex-1 basis-36 sm:max-w-52">

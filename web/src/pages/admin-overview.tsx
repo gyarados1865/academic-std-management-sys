@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Building2, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import { Activity, Building2, ChartLine, UserCheck, UserPlus } from "lucide-react";
 import { Link } from "react-router";
 
 import { ago, number, shortDay } from "@shared/format";
@@ -24,11 +24,11 @@ export const AdminOverview = () => {
 
   const { people, totals, waiting, newest } = query.data;
   const all = Object.values(people).reduce((sum, count) => sum + count, 0);
-  const kept: [string, number][] = [
-    ["Departments", totals.departments],
-    ["Subjects", totals.classes],
-    ["Attendance marks", totals.attendances],
-    ["Results", totals.results],
+  const kept: [string, number, string][] = [
+    ["Departments", totals.departments, "/admin/departments"],
+    ["Subjects", totals.classes, "/subjects"],
+    ["Attendance marks", totals.attendances, "/attendance/records"],
+    ["Results", totals.results, "/results/records"],
   ];
 
   return (
@@ -53,8 +53,8 @@ export const AdminOverview = () => {
           name="People active each day"
           links={[
             { to: "/admin/users?status=waiting", label: "Approve", icon: UserCheck, count: totals.waiting },
-            { to: "/admin/users", label: "Users", icon: ShieldCheck },
             { to: "/admin/departments", label: "Departments", icon: Building2, count: totals.headless },
+            { to: "/analytics", label: "Analytics", icon: ChartLine },
             { to: "/admin/activity", label: "Activity", icon: Activity },
           ]}
         />
@@ -86,9 +86,13 @@ export const AdminOverview = () => {
               </Tile>
             </div>
             <dl className="mt-4">
-              {kept.map(([label, count]) => (
+              {kept.map(([label, count, to]) => (
                 <div key={label} className="flex border-b border-rule py-2.5 last:border-0 last:pb-0">
-                  <dt className="mr-auto text-text-2">{label}</dt>
+                  <dt className="mr-auto text-text-2">
+                    <Link to={to} className="rounded underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:text-text hover:decoration-muted">
+                      {label}
+                    </Link>
+                  </dt>
                   <dd className="tnum font-medium">{number(count)}</dd>
                 </div>
               ))}
@@ -100,6 +104,7 @@ export const AdminOverview = () => {
               {newest.map((user) => (
                 <Line
                   key={user.id}
+                  to={`/admin/users?user=${user.id}`}
                   lead={<Avatar person={{ ...user, from: "users" }} size={42} />}
                   title={user.name}
                   note={`${portals[user.role].label}, ${ago(user.createdAt)}`}

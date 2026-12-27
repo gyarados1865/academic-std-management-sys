@@ -94,7 +94,7 @@ const many = {
   },
 };
 
-const people = { hod: "heads of department", teacher: "teachers, for the subjects they teach" };
+const people = { hod: "heads of department", teacher: "teachers, for the subjects they teach", admin: "admins, for the whole school" };
 const allowed = (roles) => `For ${roles.map((role) => people[role]).join(", and ")}.`;
 
 const resourcePaths = ([path, resource]) => {
@@ -258,7 +258,7 @@ const classPaths = {
     put: operation("Results", "Enter marks for a whole class you teach", { body: classes.marksheet, fails: classFails }),
   },
   "/api/analytics": {
-    get: operation("Summaries", "Attendance and results, of the department or of your own classes", { query: classes.analytics, fails: [400, 401, 403] }),
+    get: operation("Summaries", "Attendance and results, of the whole school, the department or your own classes", { query: classes.analytics, fails: [400, 401, 403] }),
   },
   "/api/options": { get: operation("Summaries", "Short lists for dropdowns", { fails: [401, 403] }) },
   "/api/students/{id}/photo": photoPaths("Students", "student"),
@@ -322,7 +322,7 @@ const adminPaths = {
     get: operation("Admin", "List accounts", { query: admin.users, fails: [400, 401, 403] }),
   },
   "/api/admin/users/{id}": {
-    get: operation("Admin", "Get an account", { id: true, fails: adminFails }),
+    get: operation("Admin", "Get an account, and where it studies or teaches", { id: true, fails: adminFails }),
     patch: operation("Admin", "Approve, disapprove, suspend, restore or change a role", {
       id: true,
       body: admin.update,
@@ -341,6 +341,7 @@ const adminPaths = {
     post: operation("Admin", "Add a department, and choose a teacher as its head", { body: admin.createDepartment, fails: [400, 401, 403, 409] }),
   },
   "/api/admin/departments/{id}": {
+    get: operation("Admin", "One department: its head, teachers, requests, and courses down to who teaches what", { id: true, fails: adminFails }),
     patch: operation("Admin", "Rename a department, or make another teacher its head", { id: true, body: admin.updateDepartment, fails: [...adminFails, 409] }),
     delete: operation("Admin", "Delete a department that keeps no records", { id: true, fails: [...adminFails, 409] }),
   },
@@ -360,7 +361,7 @@ export const openapi = {
     description:
       "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +
       "Records belong to a department. Its head looks after all of them, and a teacher reaches the subjects they were given. " +
-      "Student accounts only see the records that hold their own confirmed email address. Admins look after accounts and see no records.",
+      "Student accounts only see the records that hold their own confirmed email address. Admins look after accounts and departments. They can open every record, and change none.",
     license: { name: "MIT", url: "https://opensource.org/licenses/MIT" },
   },
   servers: [{ url: "/" }],

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { day, plural } from "@shared/format";
 import { headChoices, headWords } from "@shared/heads";
@@ -78,7 +79,7 @@ const DepartmentDialog = ({ department, teachers, onClose }: { department: Admin
   );
 };
 
-/** Who runs which department. Its records stay closed to admins. */
+/** Who runs which department. Each one opens down to its subjects. */
 export const AdminDepartments = () => {
   const toast = useToast();
   const [editing, setEditing] = useState<AdminDepartment | "new" | null>(null);
@@ -90,7 +91,7 @@ export const AdminDepartments = () => {
 
   return (
     <>
-      <PageHeader title="Departments" note="Add each one and choose a teacher as its head. What's inside stays with them, their teachers and students">
+      <PageHeader title="Departments" note="Add each one and choose a teacher as its head. Open one to see its courses, people and results">
         {departments.length > 0 && <Button onClick={() => setEditing("new")}>Add department</Button>}
       </PageHeader>
       <Card className="overflow-hidden p-0!">
@@ -106,7 +107,9 @@ export const AdminDepartments = () => {
               return (
                 <li key={id} className="grid items-center gap-x-6 gap-y-3 border-b border-rule px-5.5 py-4 last:border-0 max-sm:px-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_224px]">
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{name}</span>
+                    <Link to={`/admin/departments/${id}`} className="block truncate rounded font-medium underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:decoration-muted">
+                      {name}
+                    </Link>
                     <span className="block text-[13px] leading-5 text-muted">
                       {code}, since {day(createdAt)}
                     </span>

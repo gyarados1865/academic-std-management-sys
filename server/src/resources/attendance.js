@@ -1,8 +1,8 @@
 import Joi from "joi";
 
-import { choice, day, id } from "../lib/fields.js";
+import { choice } from "../lib/fields.js";
 import { attendanceSaved } from "../lib/notify.js";
-import { recordInclude, recordSearch } from "../lib/records.js";
+import { recordFilterWhere, recordFilters, recordInclude, recordSearch } from "../lib/records.js";
 import { recordsIn } from "../lib/scope.js";
 
 const status = choice("Status", ["PRESENT", "ABSENT", "LATE"]);
@@ -20,8 +20,9 @@ export default {
   search: recordSearch,
   sort: ["createdAt", "date", "student", "subject"],
   sortPaths: { student: "student.name", subject: "subject.code" },
-  filters: { studentId: id("Student"), subjectId: id("Subject"), status },
+  filters: { ...recordFilters, status },
   dateRange: "date",
+  filterWhere: recordFilterWhere,
   include: () => recordInclude,
 
   afterSave: ({ studentId, subjectId, date, status: now }) => attendanceSaved({ subjectId, date, marks: [{ studentId, status: now }] }),

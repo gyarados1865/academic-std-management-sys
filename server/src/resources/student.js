@@ -2,12 +2,11 @@ import Joi from "joi";
 
 import { choice, day, email, id, optionalPhone, optionalText, optionalUrl, text } from "../lib/fields.js";
 import { semesterJoined } from "../lib/notify.js";
-import { isHead, recordsIn, studentsIn, subjectsIn } from "../lib/scope.js";
+import { semesterFields, subjectFields, withAccount } from "../lib/records.js";
+import { recordsIn, seesWhole, studentsIn, subjectsIn } from "../lib/scope.js";
 import { moveStudent } from "../services/enrollment.service.js";
 
 const gender = choice("Gender", ["MALE", "FEMALE", "OTHER"]);
-
-const semester = { select: { id: true, name: true, number: true, status: true, course: { select: { id: true, name: true, code: true } } } };
 
 export default {
   model: "student",
@@ -30,27 +29,30 @@ export default {
   noCreate: "Students join by asking to be enrolled in a semester.",
   search: ["name", "registrationNumber", "email"],
   sort: ["createdAt", "name", "registrationNumber"],
-  filters: { semesterId: id("Semester"), subjectId: id("Subject"), gender, isActive: Joi.boolean() },
+  filters: { courseId: id("Course"), semesterId: id("Semester"), subjectId: id("Subject"), teacherId: id("Teacher"), gender, isActive: Joi.boolean() },
   filterWhere: {
+    courseId: (courseId) => ({ semester: { courseId } }),
+    teacherId: (teacherId, scope) => ({ enrollments: { some: { status: { not: "DROPPED" }, subject: { AND: [{ teacherId }, subjectsIn(scope)] } } } }),
     subjectId: (subjectId, scope) => ({ enrollments: { some: { subjectId, status: { not: "DROPPED" }, subject: subjectsIn(scope) } } }),
   },
 
   /** A teacher sees who is in their classes, without a home address or a birthday. */
-  omit: (scope) => (isHead(scope) ? {} : { address: true, dateOfBirth: true }),
+  omit: (scope) => (seesWhole(scope) ? {} : { address: true, dateOfBirth: true }),
   include: (scope) => ({
-    semester,
+    semester: semesterFields,
     _count: { select: { enrollments: { where: { status: "ENROLLED", ...recordsIn(scope) } } } },
   }),
   detail: (scope) => {
     const where = recordsIn(scope);
     return {
-      department: { select: { name: true, minimumAttendance: true } },
-      semester,
-      enrollments: { where, include: { subject: true }, orderBy: { subject: { code: "asc" } } },
+      semester: semesterFields,
+      enrollments: { where, include: { subject: subjectFields }, orderBy: { subject: { code: "asc" } } },
       attendances: { where, orderBy: { date: "desc" }, take: 400 },
-      results: { where, include: { subject: true }, orderBy: { subject: { code: "asc" } } },
+      results: { where, include: { subject: subjectFields }, orderBy: { subject: { code: "asc" } } },
     };
   },
+
+  about: withAccount,
 
   follow: (tx, student, before) =>
     student.semesterId !== before.semesterId || (student.isActive && !before.isActive) ? moveStudent(tx, student, before.semesterId) : undefined,

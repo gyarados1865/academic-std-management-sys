@@ -44,6 +44,7 @@ export const attendanceParts = ({ total, late, absent }: Analytics["attendance"]
     { label: "Absent", value: absent, tone: "absent" },
   ] satisfies { label: string; value: number; tone: "present" | "late" | "absent" }[];
 
+export const periodsNote = { day: "Day by day", week: "Week by week, last 12 months", month: "Month by month, last 12 months" } as const;
 export const bucketName = { day: "day", week: "week", month: "month" } as const;
 
 export const periods: Choice[] = [

@@ -80,7 +80,7 @@ const Weeks = ({ data }: { data: Analytics }) => {
   return (
     <ChartCard
       title="Attendance by week"
-      note={`The dashed line is the ${data.minimumAttendance}% minimum`}
+      note={data.minimumAttendance === null ? "Late still counts as attended" : `The dashed line is the ${data.minimumAttendance}% minimum`}
       empty="The first register starts the chart"
       columns={[{ label: "Week of" }, { label: "Marks", numeric: true }, { label: "Attendance", numeric: true }]}
       rows={data.attendance.trend.map(({ total, rate }, index) => [points[index]!.label, number(total), `${rate}%`])}
@@ -181,7 +181,7 @@ const Classes = ({ data, note, taught }: { data: Analytics; note: string; taught
               note={`${taught ? (row.teacher ?? "No teacher yet") : row.code}, ${isMarked(row) ? "marked today" : row.marked ? `${row.marked} of ${row.students} marked` : "not marked today"}`}
               value={rate === undefined ? "–" : `${rate}%`}
               valueNote={plural(row.students, "student")}
-              bad={rate !== undefined && rate < data.minimumAttendance}
+              bad={rate !== undefined && rate < (data.minimumAttendance ?? 0)}
             />
           );
         })}

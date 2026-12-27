@@ -206,6 +206,21 @@ describe("a term with sample data", () => {
     expect(all.attendance.belowMinimum.students.every(({ rate }) => rate < 75)).toBe(true);
     expect(all.attendance.belowMinimum.students[0].recent.length).toBeLessThanOrEqual(12);
 
+    // Every way of grouping the same marks comes to the same total.
+    for (const kind of ["subjects", "courses", "teachers"]) {
+      expect([kind, all.compare[kind].reduce((total, { marks }) => total + marks, 0)]).toEqual([kind, all.attendance.total]);
+      expect([kind, all.compare[kind].reduce((total, { results }) => total + results, 0)]).toEqual([kind, all.results.total]);
+    }
+    expect(all.compare).not.toHaveProperty("departments");
+    expect(all.compare.subjects.find(({ code }) => code === "CS-303")).toMatchObject({ students: 14, subjects: 1, marks: parts[options.subjects.findIndex(({ code }) => code === "CS-303")].attendance.total });
+    expect(all.attendance.weekdays.reduce((total, { total: count }) => total + count, 0)).toBe(all.attendance.total);
+    expect(all.attendance.trend.reduce((total, { absent }) => total + absent, 0)).toBe(all.attendance.absent);
+    expect(all.attendance.bands.map(({ from }) => from)).toEqual([90, 75, 60, 0]);
+    expect(all.attendance.bands.filter(({ from }) => from < 75).reduce((total, { students }) => total + students, 0)).toBe(all.attendance.belowMinimum.total);
+    expect(all.results.top.map(({ average }) => average)).toEqual(all.results.top.map(({ average }) => average).sort((a, b) => b - a));
+    expect(all.results.failing.students.every(({ failed }) => failed > 0)).toBe(true);
+    expect(all.results.failing.total > 0).toBe(all.results.grades.find(({ grade }) => grade === "F").count > 0);
+
     const semesters = await Promise.all(options.semesters.map(({ id }) => analytics(`&semesterId=${id}`)));
     expect(sum((part) => part.attendance.total, semesters)).toBe(all.attendance.total);
 

@@ -218,10 +218,10 @@ export const LineChart = ({ points, reference, unit = "", zero, name }: { points
 const FLAG_ROOM = 34;
 
 /**
- * One column for each week. Pressing one, or moving with the arrow keys, selects it.
+ * One column for each week or day. Pressing one, or moving with the arrow keys, selects it.
  * The dashed line is the minimum the columns should reach.
  */
-export const Columns = ({ points, selected, onSelect, minimum, name }: { points: Point[]; selected: number; onSelect: (index: number) => void; minimum: number; name: string }) => {
+export const Columns = ({ points, selected, onSelect, minimum, name }: { points: Point[]; selected: number; onSelect: (index: number) => void; minimum?: number | null; name: string }) => {
   const [ref, width] = useWidth();
   const group = useRef<HTMLDivElement>(null);
   const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(width / 58))));
@@ -277,7 +277,7 @@ export const Columns = ({ points, selected, onSelect, minimum, name }: { points:
               </span>
             </button>
           ))}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-text/60" style={{ top: `${100 - minimum}%` }} />
+          {minimum != null && <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-text/60" style={{ top: `${100 - minimum}%` }} />}
         </div>
         {width > 0 && (
           <span

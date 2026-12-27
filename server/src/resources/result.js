@@ -1,10 +1,10 @@
 import Joi from "joi";
 
 import { invalid } from "../lib/errors.js";
-import { choice, id, optionalText } from "../lib/fields.js";
+import { choice, optionalText } from "../lib/fields.js";
 import { GRADES, gradeFor } from "../lib/grades.js";
 import { resultsSaved } from "../lib/notify.js";
-import { recordInclude, recordSearch } from "../lib/records.js";
+import { recordFilterWhere, recordFilters, recordInclude, recordSearch } from "../lib/records.js";
 import { recordsIn } from "../lib/scope.js";
 
 const grade = choice("Grade", GRADES);
@@ -35,7 +35,8 @@ export default {
   search: recordSearch,
   sort: ["createdAt", "marks", "grade", "student", "subject"],
   sortPaths: { student: "student.name", subject: "subject.code" },
-  filters: { studentId: id("Student"), subjectId: id("Subject"), grade },
+  filters: { ...recordFilters, grade },
+  filterWhere: recordFilterWhere,
   include: () => recordInclude,
 
   check(result) {

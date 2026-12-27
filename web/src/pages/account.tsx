@@ -86,8 +86,8 @@ const CardDetails = () => {
       title={words.title}
       note={
         role === "hod"
-          ? "Only you can open your card"
-          : `The head of your department also sees your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
+          ? "You and the admins can open your card"
+          : `The head of your department and the admins also see your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
       }
     >
       <IdCard card={ownCard({ ...user, idNumber, phone, address }, records)} className="mb-6 ring-1 ring-line" />
@@ -132,7 +132,7 @@ const Profile = () => {
   });
 
   return (
-    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your name, email address and picture`}>
+    <Section title="Profile" note={`Member since ${day(new Date(user.createdAt).toISOString())}. Admins see your account and what your department keeps about you`}>
       <Picture />
       <form {...form(submit)} className="space-y-5">
         <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" minLength={2} maxLength={80} required />

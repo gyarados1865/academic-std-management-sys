@@ -75,7 +75,7 @@ describe("a profile picture", () => {
     expect((await api("get", "/account/photo", teacher.cookie)).status).toBe(404);
     const listed = (await api("get", `/admin/users/${other.id}`, admin.cookie)).body.data;
     expect(listed.photoId).toBe(body.data.photoId);
-    // Admins look after accounts, not addresses.
+    // An account is not the place for an address. The record in the department is.
     expect(listed).not.toHaveProperty("address");
     expect(listed).not.toHaveProperty("phone");
 

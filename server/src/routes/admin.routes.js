@@ -12,8 +12,9 @@ import {
   deleteDepartment,
   deleteUser,
   getActivity,
+  getDepartment,
   getOverview,
-  getUser,
+  getUserWithRecords,
   listDepartments,
   listUsers,
   signOutUser,
@@ -64,7 +65,7 @@ router.get("/users", validateQuery(schemas.users), async (req, res) => {
 });
 
 router.get("/users/:id", async (req, res) => {
-  res.json({ success: true, data: await getUser(req.params.id) });
+  res.json({ success: true, data: await getUserWithRecords(req.params.id) });
 });
 
 router.get("/users/:id/photo", async (req, res) => sendPhoto(req, res, await getUserPhoto(req.params.id)));
@@ -102,6 +103,10 @@ router.delete("/users/:id", async (req, res) => {
 
 router.get("/departments", async (req, res) => {
   res.json({ success: true, data: await listDepartments() });
+});
+
+router.get("/departments/:id", async (req, res) => {
+  res.json({ success: true, data: await getDepartment(req.params.id) });
 });
 
 router.post("/departments", validateBody(schemas.createDepartment), async (req, res) => {

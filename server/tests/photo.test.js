@@ -53,10 +53,10 @@ it("refuses anything but a small JPEG", async () => {
   expect(await prisma.studentPhoto.count({ where: { departmentId } })).toBe(0);
 });
 
-it("belongs to one department, and not even an admin can reach it", async () => {
+it("belongs to one department, and an admin can look at it but not change it", async () => {
   const { body } = await api("put", path, alice.cookie, upload(jpeg(3)));
-  for (const [{ cookie }, status] of [[bob, 404], [admin, 403]]) {
-    expect((await api("get", `${path}?v=${body.data.photoId}`, cookie)).status).toBe(status);
+  for (const [{ cookie }, seen, status] of [[bob, 404, 404], [admin, 200, 403]]) {
+    expect((await api("get", `${path}?v=${body.data.photoId}`, cookie)).status).toBe(seen);
     expect((await api("put", path, cookie, upload(jpeg(4)))).status).toBe(status);
     expect((await api("delete", path, cookie)).status).toBe(status);
   }
@@ -85,8 +85,8 @@ it("works the same for the teachers of a department", async () => {
   expect((await api("get", at, alice.cookie)).body.equals(jpeg(6))).toBe(true);
   expect((await api("get", `/teachers/${teacher.id}`, alice.cookie)).body.data.photoId).toBe(body.data.photoId);
 
-  for (const [{ cookie }, status] of [[bob, 404], [admin, 403], [nadia, 403]]) {
-    expect((await api("get", at, cookie)).status).toBe(status);
+  for (const [{ cookie }, seen, status] of [[bob, 404, 404], [admin, 200, 403], [nadia, 403, 403]]) {
+    expect((await api("get", at, cookie)).status).toBe(seen);
     expect((await api("put", at, cookie, upload(jpeg(7)))).status).toBe(status);
     expect((await api("delete", at, cookie)).status).toBe(status);
   }

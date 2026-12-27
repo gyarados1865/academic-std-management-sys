@@ -88,6 +88,7 @@ export const resources = {
     filters: [
       { name: "semesterId", label: "Semester", from: "semesters" },
       { name: "subjectId", label: "Subject", from: "subjects" },
+      { name: "teacherId", label: "Teacher", from: "teachers" },
       { name: "isActive", label: "Status", choices: active },
     ],
     fields: [
@@ -284,13 +285,50 @@ export const resources = {
 
 export type ResourceName = keyof typeof resources;
 
+type Narrowing = Partial<Record<"departmentId" | "courseId" | "semesterId" | "teacherId", string>>;
+
+/** The choices that are left once a department, a course, a semester or a teacher is chosen. */
+export const narrow = (options: Options, { departmentId, courseId, semesterId, teacherId }: Narrowing): Options => {
+  const here = (row: { departmentId: string }) => !departmentId || row.departmentId === departmentId;
+  const semesters = options.semesters.filter((row) => here(row) && (!courseId || row.courseId === courseId));
+  const kept = new Set(semesters.map(({ id }) => id));
+  return {
+    ...options,
+    courses: options.courses.filter(here),
+    semesters,
+    subjects: options.subjects.filter((row) => kept.has(row.semesterId) && (!semesterId || row.semesterId === semesterId) && (!teacherId || row.teacherId === teacherId)),
+    teachers: options.teachers.filter(here),
+  };
+};
+/** What a new choice makes meaningless, from the widest to the narrowest. */
+const widest = ["departmentId", "courseId", "semesterId", "subjectId"];
+export const clearedBy = (name: string) => [...(widest.includes(name) ? widest.slice(widest.indexOf(name) + 1) : []), ...(name === "departmentId" ? ["teacherId"] : [])];
+
+const inDepartment = { name: "departmentId", label: "Department", from: "departments" } as const;
+const departmentColumn: TableColumn = { label: "Department", value: (row) => row.department?.code, wide: true };
+
+/** Admins look at every department at once, so their lists say which one a record is in, and can be narrowed to it. */
+export const configFor = (name: ResourceName, role: Portal): ResourceConfig => {
+  const config: ResourceConfig = resources[name];
+  if (role !== "admin") return config;
+  const [first, second, ...rest] = config.columns;
+  return { ...config, columns: [first!, second!, departmentColumn, ...rest], filters: [inDepartment, ...(config.filters ?? [])], empty: "The heads of department look after these. They appear here as soon as there are any" };
+};
+
+/** The page that shows all there is about a record. */
+export const pageOf = (name: ResourceName, row: Row): string => {
+  if (name === "semesters") return `/courses/${row.courseId}`;
+  if (name === "enrollments" || name === "attendances" || name === "results") return `/students/${row.student.id}`;
+  return `/${name}/${row.id}`;
+};
+
 /** A dropdown's choices, from the field itself or from the department. */
 export const choicesFor = ({ choices, from }: { choices?: Choice[]; from?: string }, options?: Options): Choice[] => {
   if (choices) return choices;
   if (!options || !from) return [];
   if (from === "semesters") return options.semesters.map(({ id, name, course }) => [id, `${course.code}, ${name}`]);
   if (from === "subjects") return options.subjects.map(({ id, name, code }) => [id, `${code} ${name}`]);
-  if (from === "teachers" || from === "courses") return options[from].map(({ id, name }) => [id, name]);
+  if (from === "teachers" || from === "courses" || from === "departments") return options[from].map(({ id, name }) => [id, name]);
   return [];
 };
 

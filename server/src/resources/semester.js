@@ -2,6 +2,7 @@ import Joi from "joi";
 
 import { choice, id, text, whole } from "../lib/fields.js";
 import { invalid } from "../lib/errors.js";
+import { subjectFields, taking } from "../lib/records.js";
 import { departmentOnly } from "../lib/scope.js";
 import { semesterChanged } from "../services/enrollment.service.js";
 
@@ -24,7 +25,11 @@ export default {
   sort: ["name", "number", "createdAt"],
   filters: { courseId: id("Course"), status },
   include: () => ({ course: true, _count: { select: { subjects: true, students: { where: { isActive: true } } } } }),
-  detail: () => ({ course: true, subjects: { orderBy: { code: "asc" } } }),
+  detail: () => ({
+    course: true,
+    subjects: { orderBy: { code: "asc" }, include: { teacher: subjectFields.select.teacher, _count: taking } },
+    _count: { select: { students: { where: { isActive: true } } } },
+  }),
 
   async check(semester, { departmentId }, prisma) {
     const course = await prisma.course.findFirst({ where: { id: semester.courseId, departmentId } });

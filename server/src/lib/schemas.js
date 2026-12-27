@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { day } from "./fields.js";
+import { day, id } from "./fields.js";
 
 export const createSchema = ({ body, required }) =>
   body.fork(required, (field) => field.required());
@@ -11,6 +11,9 @@ export const updateSchema = ({ body, fixed = [] }) =>
     .fork(fixed, (field) => field.strip())
     .min(1)
     .messages({ "object.min": "Send at least one field to update" });
+
+/** Every record belongs to a department, so every list can be narrowed to one. */
+const inDepartment = { departmentId: id("Department") };
 
 export const listSchema = ({ sort, filters = {}, dateRange }) =>
   Joi.object({
@@ -23,7 +26,7 @@ export const listSchema = ({ sort, filters = {}, dateRange }) =>
     sortOrder: Joi.string().valid("asc", "desc").default("desc"),
     // "?status=" means "no filter", which is what an empty dropdown sends.
     ...Object.fromEntries(
-      Object.entries(filters).map(([key, schema]) => [key, schema.empty("").optional()])
+      Object.entries({ ...inDepartment, ...filters }).map(([key, schema]) => [key, schema.empty("").optional()])
     ),
     ...(dateRange && {
       from: day("From").empty(""),

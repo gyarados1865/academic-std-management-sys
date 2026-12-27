@@ -9,7 +9,7 @@ import { Button, Confirm, StatusDot, type Tone, useToast } from "./ui";
 
 const tones: Record<Status, Tone> = { suspended: "red", disapproved: "red", unconfirmed: "grey", waiting: "amber", active: "green" };
 
-export const AccountStatus = ({ user }: { user: Account }) => {
+export const AccountStatus = ({ user }: { user: Parameters<typeof accountStatus>[0] }) => {
   const status = accountStatus(user);
   return <StatusDot tone={tones[status]}>{accountStatusLabel[status]}</StatusDot>;
 };

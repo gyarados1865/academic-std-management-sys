@@ -19,8 +19,8 @@ const findSubject = async (scope, subjectId) => {
   return { departmentId, teacher, header: { ...header, teacher: teacher && { name: teacher.name }, minimumAttendance: department.minimumAttendance } };
 };
 
-/** Whether someone can mark what they are looking at. A head of department can, in the subjects they teach. */
-const teaches = (user, teacher) => Boolean(teacher?.isActive) && teacher.email === user.email.toLowerCase();
+/** Whether someone can mark what they are looking at. A head of department can, in the subjects they teach. Admins only look. */
+const teaches = (user, teacher) => user.role !== "admin" && Boolean(teacher?.isActive) && teacher.email === user.email.toLowerCase();
 
 const taking = (subjectId) => ({ isActive: true, enrollments: { some: { subjectId, status: "ENROLLED" } } });
 

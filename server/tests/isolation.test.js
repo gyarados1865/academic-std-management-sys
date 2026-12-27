@@ -227,17 +227,125 @@ describe("every portal is closed to the others", () => {
     expect(await statuses(routes, alice.student)).toEqual(all(routes, 403));
   });
 
-  it("to an admin, who has no records to look at", async () => {
+  it("to an admin, for everything but looking", async () => {
     const before = await snapshot();
-    const routes = [...sharedRoutes, ...staffRoutes, ...teacherRoutes, ...studentRoutes];
+    const looks = ([method, path]) => method === "get" && !path.startsWith("/department");
+    const routes = [...sharedRoutes.filter((route) => !looks(route)), ...staffRoutes, ...teacherRoutes, ...studentRoutes];
     expect(await statuses(routes, admin)).toEqual(all(routes, 403));
-    for (const path of paths) expect(await statusOf("get", `/${path}/${hers[recordKeys[path]].id}`, admin)).toBe(403);
+    for (const path of paths) {
+      const at = `/${path}/${hers[recordKeys[path]].id}`;
+      for (const method of ["put", "patch"]) expect([path, await statusOf(method, at, admin, change[path])]).toEqual([path, 403]);
+      expect([path, await statusOf("delete", at, admin)]).toEqual([path, 403]);
+    }
+    const mark = { subjectId: hers.subject.id, date: "2026-09-01", marks: [{ studentId: hers.student.id, status: "ABSENT" }] };
+    expect(await statusOf("put", "/register", admin, mark)).toBe(403);
+    expect(await statusOf("put", "/marksheet", admin, { subjectId: hers.subject.id, totalMarks: 10, marks: [{ studentId: hers.student.id, marks: 1 }] })).toBe(403);
+    expect(await statusOf("put", `/students/${hers.student.id}/photo`, admin, upload(jpeg(1)))).toBe(403);
     expect(await snapshot()).toEqual(before);
   });
 
   it("to a teacher and a head of department", async () => {
     expect(await statuses([...studentRoutes, ...adminRoutes], alice.teacher)).toEqual(all([...studentRoutes, ...adminRoutes], 403));
     expect(await statuses([...studentRoutes, ...teacherRoutes, ...adminRoutes], alice.head)).toEqual(all([...studentRoutes, ...teacherRoutes, ...adminRoutes], 403));
+  });
+});
+
+describe("an admin", () => {
+  const get = async (path) => (await api("get", path, admin.cookie).expect(200)).body;
+
+  it.each(paths)("opens every department's %s, and can narrow them to one", async (path) => {
+    const key = recordKeys[path];
+    const list = await get(`/${path}?limit=100`);
+    const byId = new Map(list.data.map((row) => [row.id, row]));
+    expect(byId.get(hers[key].id).department).toMatchObject({ id: alice.department.id, name: alice.department.name });
+    expect(byId.get(his[key].id).department).toMatchObject({ id: bob.department.id });
+
+    const narrowed = await get(`/${path}?limit=100&departmentId=${bob.department.id}`);
+    expect(new Set(narrowed.data.map((row) => row.department.id))).toEqual(new Set([bob.department.id]));
+
+    expect((await get(`/${path}/${hers[key].id}`)).data).toMatchObject({ id: hers[key].id, department: { id: alice.department.id } });
+    expect(await statusOf("get", `/${path}/nothing`, admin)).toBe(404);
+  });
+
+  it("sees a student with their department, course, semester, subjects, teachers and marks", async () => {
+    const { data } = await get(`/students/${hers.student.id}`);
+    expect(data).toMatchObject({
+      department: { name: alice.department.name, minimumAttendance: 75 },
+      semester: { id: hers.semester.id, course: { id: hers.course.id, name: hers.course.name } },
+      account: { id: alice.student.id, role: "student" },
+    });
+    expect(data.enrollments).toHaveLength(1);
+    expect(data.enrollments[0].subject).toMatchObject({ id: hers.subject.id, teacher: { id: hers.teacher.id, name: hers.teacher.name }, semester: { course: { id: hers.course.id } } });
+    expect(data).toHaveProperty("address");
+    expect(data.attendances).toHaveLength(1);
+    expect(data.results).toMatchObject([{ marks: 85 }]);
+  });
+
+  it("follows a teacher, a course and a department down to the subjects", async () => {
+    const teacher = (await get(`/teachers/${hers.teacher.id}`)).data;
+    expect(teacher).toMatchObject({ account: { id: alice.teacher.id, role: "teacher" }, subjects: [{ id: hers.subject.id, semester: { course: { id: hers.course.id } }, _count: { enrollments: 1 } }] });
+    const course = (await get(`/courses/${hers.course.id}`)).data;
+    expect(course.semesters).toMatchObject([{ id: hers.semester.id, subjects: [{ id: hers.subject.id, teacher: { id: hers.teacher.id } }] }]);
+    const department = (await get(`/admin/departments/${alice.department.id}`)).data;
+    expect(department).toMatchObject({ head: { id: alice.head.id }, totals: { students: 1 } });
+    expect(department.courses.flatMap(({ semesters }) => semesters.flatMap(({ subjects }) => subjects.map(({ id }) => id)))).toContain(hers.subject.id);
+    expect(JSON.stringify(department)).not.toContain(his.subject.id);
+    expect(await statusOf("get", "/admin/departments/nothing", admin)).toBe(404);
+  });
+
+  it("gets from an account to its records", async () => {
+    expect((await get(`/admin/users/${alice.student.id}`)).data).toMatchObject({ students: [{ id: hers.student.id, department: { id: alice.department.id }, semester: { id: hers.semester.id } }], teachers: [] });
+    expect((await get(`/admin/users/${alice.teacher.id}`)).data).toMatchObject({ students: [], teachers: [{ id: hers.teacher.id, subjects: [{ id: hers.subject.id }] }] });
+  });
+
+  it("looks at registers and marksheets without a pen", async () => {
+    expect((await get(`/register?subjectId=${hers.subject.id}&date=2026-09-01`)).data).toMatchObject({ canMark: false, students: [{ id: hers.student.id }] });
+    expect((await get(`/marksheet?subjectId=${hers.subject.id}`)).data).toMatchObject({ canMark: false, students: [{ result: { marks: 85 } }] });
+  });
+
+  it("chooses from every department, and compares them", async () => {
+    const options = (await get("/options")).data;
+    for (const key of ["courses", "semesters", "subjects", "teachers"]) expect(new Set(options[key].map((row) => row.departmentId))).toEqual(new Set(options.departments.map(({ id }) => id)));
+    const range = "/analytics?from=2026-08-01&to=2026-12-31";
+    const whole = (await get(range)).data;
+    expect(whole.compare.departments.map(({ id }) => id).sort()).toEqual([alice.department.id, bob.department.id].sort());
+    const one = (await get(`${range}&departmentId=${alice.department.id}`)).data;
+    expect(one.compare.departments.map(({ id }) => id)).toEqual([alice.department.id]);
+    expect(one.counts.students).toBe(1);
+    expect(JSON.stringify(one)).not.toContain(his.student.id);
+  });
+});
+
+describe("filters never open another department", () => {
+  it("in lists", async () => {
+    const asked = [`departmentId=${alice.department.id}`, `courseId=${hers.course.id}`, `teacherId=${hers.teacher.id}`, `semesterId=${hers.semester.id}`];
+    for (const path of ["students", "subjects", "enrollments", "attendances", "results"]) {
+      for (const who of [bob.head, ...(readable("teacher").includes(path) ? [bob.teacher] : [])]) {
+        for (const filter of asked) {
+          const { body } = await api("get", `/${path}?${filter}`, who.cookie).expect(200);
+          expect([path, filter, body.data]).toEqual([path, filter, []]);
+        }
+      }
+    }
+  });
+
+  it("in analytics", async () => {
+    for (const filter of [`departmentId=${alice.department.id}`, `courseId=${hers.course.id}`, `teacherId=${hers.teacher.id}`]) {
+      for (const who of [bob.head, bob.teacher]) {
+        const { data } = (await api("get", `/analytics?from=2026-08-01&to=2026-12-31&${filter}`, who.cookie).expect(200)).body;
+        expect(data.counts.students).toBe(0);
+        expect(data.attendance.total).toBe(0);
+        expect(data.results.total).toBe(0);
+        expect(Object.values(data.compare).flat()).toEqual([]);
+      }
+    }
+  });
+
+  it("and only an admin can compare departments, or a teacher's own classes with another's", async () => {
+    const compare = async ({ cookie }) => Object.keys((await api("get", "/analytics?from=2026-08-01&to=2026-12-31", cookie).expect(200)).body.data.compare);
+    expect(await compare(alice.teacher)).toEqual(["subjects", "courses"]);
+    expect(await compare(alice.head)).toEqual(["subjects", "courses", "teachers"]);
+    expect(await compare(admin)).toEqual(["subjects", "courses", "teachers", "departments"]);
   });
 });
 
@@ -320,7 +428,7 @@ describe("summaries only count what the caller may see", () => {
   });
 });
 
-it("shows admins accounts and totals, never names from inside a department", async () => {
+it("keeps the admin's front pages to accounts and totals, and never sends a password or a token", async () => {
   const pages = await Promise.all(["/admin/users", `/admin/users/${alice.head.id}`, "/admin/activity", "/admin/overview", "/admin/departments"].map((path) => api("get", path, admin.cookie).expect(200)));
   const text = JSON.stringify(pages.map(({ body }) => body));
   expect(text).toContain(alice.head.email);

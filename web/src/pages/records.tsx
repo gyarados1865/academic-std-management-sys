@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { type CardInfo, studentCard, teacherCard } from "@shared/card";
 import { drawingOf } from "@shared/drawings";
-import { type ResourceConfig, type ResourceName, type TableColumn, canWrite, choicesFor, resources } from "@shared/resources";
+import { type ResourceConfig, type ResourceName, type TableColumn, canWrite, choicesFor, clearedBy, configFor, narrow, pageOf, resources } from "@shared/resources";
 import type { Row } from "@shared/types";
 import { PersonLine } from "../components/avatar";
 import { CardDialog } from "../components/id-card";
@@ -15,6 +15,7 @@ import { Tabs, attendanceTabs, resultTabs } from "../components/tabs";
 import { Button, Card, Confirm, Empty, Failed, IconButton, Input, Loading, PageHeader, Select, StatusDot, buttonClass, useToast } from "../components/ui";
 import { api, queryClient } from "../lib/api";
 import { useList, useOptions, useUrlState, useUser } from "../lib/hooks";
+import { canOpen } from "../lib/portal";
 
 const cell = ({ value, note, tone, tnum }: TableColumn, row: Row, link?: string) => {
   const text = value(row);
@@ -38,8 +39,8 @@ const cell = ({ value, note, tone, tnum }: TableColumn, row: Row, link?: string)
 
 /** Every list in the app: search, filters, sorting, pages, and forms to add and change records. */
 export const Records = ({ name }: { name: ResourceName }) => {
-  const config: ResourceConfig = resources[name];
   const { role } = useUser();
+  const config: ResourceConfig = configFor(name, role);
   const url = useUrlState();
   const toast = useToast();
   const { data: options } = useOptions();
@@ -47,7 +48,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
   const [removing, setRemoving] = useState<Row | null>(null);
   const [showing, setShowing] = useState<CardInfo | null>(null);
   const writes = canWrite(config, role);
-  const cardFor = role !== "hod" ? null : name === "students" ? studentCard : name === "teachers" ? teacherCard : null;
+  const cardFor = role === "teacher" ? null : name === "students" ? studentCard : name === "teachers" ? teacherCard : null;
 
   const sort = url.get("sort") || config.sort;
   const order = url.get("order") || (url.get("sort") ? "asc" : (config.order ?? "desc"));
@@ -58,7 +59,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
 
   // Attendance and results share a page with the sheets they are entered on.
   const sheet = name === "attendances" || name === "results";
-  const missing = config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
+  const missing = writes && config.needs && options && options[config.needs.list].length === 0 ? config.needs : null;
   const addLabel = name === "enrollments" ? "Enroll students" : `Add ${config.one}`;
   const closeForm = () => setEditing(null);
   const add = writes && !config.addedOn && !missing && (
@@ -75,11 +76,13 @@ export const Records = ({ name }: { name: ResourceName }) => {
     wide: column.wide,
     render: (row) => {
       if (index > 0) return cell(column, row);
+      const page = pageOf(name, row);
+      const link = canOpen(role, page) ? page : undefined;
       const person = name === "students" || name === "teachers" ? row : row.student;
-      if (!person) return cell(column, row);
+      if (!person) return cell(column, row, link);
       return (
         <PersonLine person={{ ...(person as Row & { name: string }), from: name === "teachers" ? "teachers" : "students" }} size={36}>
-          {cell(column, row, name === "teachers" ? undefined : `/students/${person.id}`)}
+          {cell(column, row, link)}
         </PersonLine>
       );
     },
@@ -98,9 +101,9 @@ export const Records = ({ name }: { name: ResourceName }) => {
           <SearchBox url={url} placeholder={config.search} />
           {config.filters?.map((filter) => (
             <div key={filter.name} className="min-w-0 flex-1 basis-36 sm:max-w-52">
-              <Select hideLabel label={filter.label} value={url.get(filter.name)} onChange={(event) => url.set({ [filter.name]: event.target.value })}>
+              <Select hideLabel label={filter.label} value={url.get(filter.name)} onChange={(event) => url.set({ [filter.name]: event.target.value, ...Object.fromEntries(clearedBy(filter.name).map((key) => [key, undefined])) })}>
                 <option value="">{filter.label}: all</option>
-                {choicesFor(filter, options).map(([value, text]) => (
+                {choicesFor(filter, options && narrow(options, filters)).map(([value, text]) => (
                   <option key={value} value={value}>
                     {text}
                   </option>
@@ -162,7 +165,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
                 )
               }
             >
-              {name === "students" && !writes ? "Students appear here once they are enrolled in a subject you teach" : config.empty}
+              {name === "students" && role === "teacher" ? "Students appear here once they are enrolled in a subject you teach" : config.empty}
             </Empty>
           )
         ) : (
@@ -175,7 +178,7 @@ export const Records = ({ name }: { name: ResourceName }) => {
               order={order}
               stale={list.isPlaceholderData}
               actions={
-                writes
+                writes || cardFor
                   ? (row) => (
                       <>
                         {cardFor && (
@@ -183,12 +186,16 @@ export const Records = ({ name }: { name: ResourceName }) => {
                             <IdCard size={16} strokeWidth={1.5} />
                           </IconButton>
                         )}
-                        <IconButton label={`Edit ${config.describe(row)}`} onClick={() => setEditing(row)}>
-                          <Pencil size={16} strokeWidth={1.5} />
-                        </IconButton>
-                        <IconButton label={`Delete ${config.describe(row)}`} onClick={() => setRemoving(row)}>
-                          <Trash2 size={16} strokeWidth={1.5} />
-                        </IconButton>
+                        {writes && (
+                          <>
+                            <IconButton label={`Edit ${config.describe(row)}`} onClick={() => setEditing(row)}>
+                              <Pencil size={16} strokeWidth={1.5} />
+                            </IconButton>
+                            <IconButton label={`Delete ${config.describe(row)}`} onClick={() => setRemoving(row)}>
+                              <Trash2 size={16} strokeWidth={1.5} />
+                            </IconButton>
+                          </>
+                        )}
                       </>
                     )
                   : undefined

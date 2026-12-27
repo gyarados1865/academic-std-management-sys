@@ -31,8 +31,11 @@ export const schemas = {
     from: day("From").required(),
     to: day("To").required(),
     today: day("Today"),
+    departmentId: optionalId("Department"),
+    courseId: optionalId("Course"),
     semesterId: optionalId("Semester"),
     subjectId: optionalId("Subject"),
+    teacherId: optionalId("Teacher"),
   }).custom((value, helpers) =>
     value.from > value.to || value.to - value.from > 5 * 366 * 24 * 60 * 60 * 1000
       ? helpers.message("Choose a start date before the end date, at most five years apart")
@@ -59,8 +62,9 @@ export const schemas = {
 
 const router = Router();
 
-/** Heads can look at any class in their department. Only the one who teaches it marks it. */
-const staff = [requireRole("hod", "teacher"), loadScope];
+/** Heads can look at any class in their department, admins at any class. Only the one who teaches it marks it. */
+const staff = [requireRole("hod", "teacher", "admin"), loadScope];
+const leaders = [requireRole("hod", "admin"), loadScope];
 const head = [requireRole("hod"), loadScope];
 const marking = [requireRole("hod", "teacher"), loadTeaching];
 
@@ -92,9 +96,9 @@ router.put("/marksheet", marking, validateBody(schemas.marksheet), async (req, r
   res.json({ success: true, message: "Marks saved." });
 });
 
-// A teacher sees the faces in their own classes. Everything else about photos is the head's.
+// A teacher sees the faces in their own classes. Only the head changes a photo.
 router.get("/students/:id/photo", staff, async (req, res) => sendPhoto(req, res, await studentPhotos.get(studentsIn(req.scope), req.params.id)));
-router.get("/teachers/:id/photo", head, async (req, res) => sendPhoto(req, res, await teacherPhotos.get(departmentOnly(req.scope), req.params.id)));
+router.get("/teachers/:id/photo", leaders, async (req, res) => sendPhoto(req, res, await teacherPhotos.get(departmentOnly(req.scope), req.params.id)));
 
 for (const [path, model, photos] of [["students", "student", studentPhotos], ["teachers", "teacher", teacherPhotos]]) {
   router.put(`/${path}/:id/photo`, head, validateBody(schemas.photo), async (req, res) => {

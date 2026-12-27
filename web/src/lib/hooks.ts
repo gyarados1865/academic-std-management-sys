@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router";
 
 import type { OwnRecord } from "@shared/card";
+import { daysAgo, today } from "@shared/format";
 import type { Analytics, JoinRequest, Options, OwnDepartment, OwnRequest, Page, Portal, Row, StudentHome, TeacherHome } from "@shared/types";
 import { ApiError, api } from "./api";
 import type { SessionUser } from "./auth";
@@ -100,6 +101,9 @@ export const useList = <T = Row>(path: string, query: Query) =>
     queryFn: () => api<Page<T>>(`/${path}`, { query }),
     placeholderData: keepPreviousData,
   });
+
+/** The last twelve months of one subject, teacher, course or department, for the page about it. */
+export const useFigures = (about: Query) => useAnalytics({ from: daysAgo(364), to: today(), today: today(), ...about });
 
 export const useAnalytics = (query: Query) =>
   useQuery({

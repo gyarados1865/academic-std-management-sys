@@ -102,6 +102,26 @@ const adminNav: Group[] = [
       ["/admin", "Overview", LayoutGrid],
       ["/admin/users", "Users", ShieldCheck],
       ["/admin/departments", "Departments", Building2],
+      ["/students", "Students", GraduationCap],
+      ["/teachers", "Teachers", Presentation],
+      ["/analytics", "Analytics", ChartLine],
+    ],
+  },
+  {
+    title: "Structure",
+    items: [
+      ["/courses", "Courses", BookOpen],
+      ["/semesters", "Semesters", CalendarRange],
+      ["/subjects", "Subjects", LibraryBig],
+      ["/enrollments", "Enrollments", Users],
+    ],
+  },
+  {
+    title: "Records",
+    items: [
+      ["/attendance", "Attendance", UserCheck],
+      ["/results", "Results", NotebookPen],
+      ["/cards", "Cards", IdCard],
       ["/admin/activity", "Activity", Activity],
     ],
   },
@@ -113,7 +133,7 @@ const quick: Record<Portal, readonly Item[]> = {
   student: studentNav[0]!.items,
   teacher: teacherNav[0]!.items.slice(0, 4),
   hod: headNav[0]!.items.slice(0, 4),
-  admin: adminNav[0]!.items,
+  admin: adminNav[0]!.items.slice(0, 4),
 };
 /** The front page of a portal would otherwise count as open on every page under it. */
 const exact = (to: string) => to === portals.student.home || to === portals.admin.home;
@@ -164,7 +184,7 @@ const TopNav = ({ portal }: { portal: Portal }) => {
   const { box, mark } = useGlide<HTMLElement>(pathname);
   const { open, toggle, close, button, id } = usePopover<HTMLButtonElement>();
   const [first, ...more] = nav[portal];
-  const current = more.flatMap(({ items }) => items).find(([to]) => pathname === to);
+  const current = more.flatMap(({ items }) => items).find(([to]) => pathname === to || pathname.startsWith(`${to}/`));
   return (
     <nav ref={box} aria-label="Main" className="relative mx-auto flex rounded-full bg-raised p-1 max-lg:hidden">
       <span ref={mark} className="glide rounded-full bg-pill" aria-hidden />
@@ -211,6 +231,13 @@ const Self = ({ user, size, children }: { user: SessionUser; size: number; child
     </>
   );
 };
+/** Which of the four sides of the product this is, always in view. */
+export const RoleTag = ({ role, className = "" }: { role: Portal; className?: string }) => (
+  <span className={`rounded-full bg-raised px-2.5 text-[13px] leading-6 font-medium text-text-2 ${className}`}>
+    <span className="sr-only">Signed in as </span>
+    {portals[role].label}
+  </span>
+);
 const NameAndEmail = ({ user: { name, email } }: { user: SessionUser }) => (
   <span className="min-w-0 leading-5">
     <span className="block truncate font-medium">{name}</span>
@@ -229,14 +256,19 @@ const CardLink = ({ role }: { role: Portal }) =>
     </Link>
   ) : null;
 
-/** The menu behind the picture in the corner. */
+/** The menu behind the picture in the corner, which also says who is signed in and as what. */
 const AccountMenu = ({ user }: { user: SessionUser }) => {
   const { open, toggle, close, button, id } = usePopover<HTMLButtonElement>();
   const leave = useLeave();
   return (
     <div className="relative max-lg:hidden">
-      <button ref={button} type="button" aria-label="Your account" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className="block rounded-full transition-opacity duration-150 hover:opacity-85">
-        <Self user={user} size={42} />
+      <button ref={button} type="button" aria-label={`Your account, ${user.name}, signed in as ${portals[user.role as Portal].label}`} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className="flex items-center gap-2.5 rounded-full bg-control pr-4 text-left transition-colors duration-150 hover:bg-bar">
+        <Self user={user} size={42}>
+          <span className="leading-[17px]">
+            <span className="block max-w-36 truncate text-sm font-medium max-xl:hidden">{user.name}</span>
+            <span className="block text-[13px] text-text-2 max-xl:text-sm max-xl:font-medium max-xl:text-text">{portals[user.role as Portal].label}</span>
+          </span>
+        </Self>
       </button>
       <Presence>
         {open && (
@@ -380,9 +412,10 @@ export const Shell = () => {
       </a>
       <header className="sticky top-0 z-30 bg-canvas px-4 lg:px-3 lg:pt-3 lg:pb-3.5">
         <div className="mx-auto flex h-17 max-w-[1440px] items-center gap-2 lg:surface lg:h-18 lg:rounded-[28px] lg:pr-3.5 lg:pl-4">
-          <Link to={portals[portal].home} aria-label="SMS, overview" className="rounded-full max-lg:mr-auto">
+          <Link to={portals[portal].home} aria-label="SMS, overview" className="rounded-full">
             <Brand />
           </Link>
+          <RoleTag role={portal} className="mr-auto lg:hidden" />
           <TopNav key={portal} portal={portal} />
           <ThemeSwitch className={round} />
           <NotificationBell className={round} />

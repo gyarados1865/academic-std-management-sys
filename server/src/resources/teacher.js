@@ -1,6 +1,7 @@
 import Joi from "joi";
 
 import { day, email, optionalPhone, optionalText, optionalUrl, text } from "../lib/fields.js";
+import { semesterFields, taking, withAccount } from "../lib/records.js";
 import { departmentOnly } from "../lib/scope.js";
 
 export default {
@@ -25,7 +26,8 @@ export default {
   sort: ["createdAt", "name", "employeeId"],
   filters: { isActive: Joi.boolean() },
   include: () => ({ _count: { select: { subjects: true } } }),
-  detail: () => ({ subjects: { orderBy: { code: "asc" } } }),
+  detail: () => ({ subjects: { orderBy: { code: "asc" }, include: { semester: semesterFields, _count: taking } } }),
+  about: withAccount,
 
   /** Their subjects stay, without a teacher. */
   beforeRemove: (tx, { id, departmentId }) =>

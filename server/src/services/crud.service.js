@@ -1,5 +1,6 @@
 import { notFound } from "../lib/errors.js";
 import prisma from "../lib/prisma.js";
+import { isSchool } from "../lib/scope.js";
 
 /** In a search, % and _ are ordinary characters. */
 export const literal = (text) => text.replace(/[\\%_]/g, "\\$&");
@@ -9,6 +10,7 @@ const nest = (path, value) => path.split(".").reduceRight((inner, key) => ({ [ke
 
 const whereFor = ({ within, search = [], filters = {}, filterWhere = {}, dateRange }, scope, query) => {
   const all = [within(scope)];
+  if (query.departmentId) all.push({ departmentId: query.departmentId });
 
   for (const key of Object.keys(filters)) {
     if (query[key] !== undefined) all.push(filterWhere[key]?.(query[key], scope) ?? { [key]: query[key] });
@@ -25,6 +27,12 @@ const whereFor = ({ within, search = [], filters = {}, filterWhere = {}, dateRan
 
   return { AND: all };
 };
+
+const departmentFields = { id: true, name: true, code: true };
+/** In a list from the whole school, each record says which department it is in. */
+const labelled = (scope, shape) => (isSchool(scope) ? { ...shape, department: { select: departmentFields } } : shape);
+/** On its own page it always does. */
+const inFull = (shape) => ({ ...shape, department: { select: { ...departmentFields, minimumAttendance: true, head: { select: { name: true } } } } });
 
 /**
  * Every function takes the scope first and puts it in the query itself. A record
@@ -58,7 +66,7 @@ export const crudService = (resource) => {
       const [data, total] = await Promise.all([
         table.findMany({
           where,
-          include: include(scope),
+          include: labelled(scope, include(scope)),
           omit: omit(scope),
           // The id breaks ties, so a record never shows up on two pages.
           orderBy: [nest(resource.sortPaths?.[sortBy] ?? sortBy, sortOrder), { id: "asc" }],
@@ -74,7 +82,10 @@ export const crudService = (resource) => {
       };
     },
 
-    get: (scope, id) => findOrThrow(scope, id, { include: detail(scope), omit: omit(scope) }),
+    async get(scope, id) {
+      const record = await findOrThrow(scope, id, { include: inFull(detail(scope)), omit: omit(scope) });
+      return { ...record, ...(await resource.about?.(record, scope)) };
+    },
 
     async create(scope, body) {
       await resource.check?.(body, scope, prisma);

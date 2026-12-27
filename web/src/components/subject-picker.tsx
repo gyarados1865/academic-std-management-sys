@@ -10,8 +10,8 @@ const choices = (subjects: Options["subjects"]) =>
     </option>
   ));
 
-/** A head of department who also teaches finds their own subjects first. */
-export const SubjectPicker = ({ options: { subjects }, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => {
+/** A head of department who also teaches finds their own subjects first. An admin finds them by department. */
+export const SubjectPicker = ({ options: { subjects, departments }, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => {
   const mine = subjects.filter((subject) => subject.mine);
   const others = subjects.filter((subject) => !subject.mine);
   return (
@@ -21,6 +21,12 @@ export const SubjectPicker = ({ options: { subjects }, value, onChange }: { opti
           <optgroup label="You teach">{choices(mine)}</optgroup>
           <optgroup label="Others teach">{choices(others)}</optgroup>
         </>
+      ) : departments.length > 1 ? (
+        departments.map(({ id, name }) => (
+          <optgroup key={id} label={name}>
+            {choices(subjects.filter(({ departmentId }) => departmentId === id))}
+          </optgroup>
+        ))
       ) : (
         choices(subjects)
       )}
@@ -41,6 +47,10 @@ export const NoSubjects = ({ role }: { role: Portal }) => (
         }
       >
         Each subject has its own register and marksheet.
+      </Empty>
+    ) : role === "admin" ? (
+      <Empty drawing="register" title="No subjects yet">
+        Once the heads of department add some, their registers and marksheets open here.
       </Empty>
     ) : (
       <Empty drawing="register" title="You don't have a subject yet">

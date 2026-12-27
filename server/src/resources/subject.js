@@ -23,7 +23,8 @@ export default {
   required: ["name", "code", "creditHours", "semesterId"],
   search: ["name", "code"],
   sort: ["name", "code", "creditHours", "createdAt"],
-  filters: { semesterId: id("Semester"), teacherId: id("Teacher") },
+  filters: { courseId: id("Course"), semesterId: id("Semester"), teacherId: id("Teacher") },
+  filterWhere: { courseId: (courseId) => ({ semester: { courseId } }) },
   include: () => ({
     semester: { include: { course: true } },
     teacher: { select: { id: true, name: true } },

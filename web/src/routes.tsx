@@ -15,6 +15,10 @@ const Attendance = page(() => import("./pages/attendance"), "Attendance");
 const Results = page(() => import("./pages/results"), "Results");
 const Analytics = page(() => import("./pages/analytics"), "Analytics");
 const Student = page(() => import("./pages/student"), "Student");
+const Teacher = page(() => import("./pages/teacher"), "Teacher");
+const Subject = page(() => import("./pages/subject"), "Subject");
+const Course = page(() => import("./pages/course"), "Course");
+const AdminDepartment = page(() => import("./pages/admin-department"), "AdminDepartment");
 const Account = page(() => import("./pages/account"), "Account");
 const AdminUsers = page(() => import("./pages/admin-users"), "AdminUsers");
 const AdminActivity = page(() => import("./pages/admin-activity"), "AdminActivity");
@@ -66,10 +70,13 @@ export const router = createBrowserRouter([
               { path: "/students", element: <Records key="students" name="students" /> },
               { path: "/students/:id", element: <Student /> },
               { path: "/teachers", element: <Records key="teachers" name="teachers" /> },
+              { path: "/teachers/:id", element: <Teacher /> },
               { path: "/enrollments", element: <Records key="enrollments" name="enrollments" /> },
               { path: "/courses", element: <Records key="courses" name="courses" /> },
+              { path: "/courses/:id", element: <Course /> },
               { path: "/semesters", element: <Records key="semesters" name="semesters" /> },
               { path: "/subjects", element: <Records key="subjects" name="subjects" /> },
+              { path: "/subjects/:id", element: <Subject /> },
               { path: "/requests", element: <Requests /> },
               { path: "/cards", element: <Cards /> },
               { path: "/card", element: <OwnCard /> },
@@ -83,6 +90,7 @@ export const router = createBrowserRouter([
               { path: "/admin", element: <AdminOverview /> },
               { path: "/admin/users", element: <AdminUsers /> },
               { path: "/admin/departments", element: <AdminDepartments /> },
+              { path: "/admin/departments/:id", element: <AdminDepartment /> },
               { path: "/admin/activity", element: <AdminActivity /> },
             ],
           },

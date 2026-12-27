@@ -1,7 +1,7 @@
 import { conflict } from "../lib/errors.js";
 import prisma from "../lib/prisma.js";
 import { buildSampleData } from "../lib/sampleData.js";
-import { isHead, recordsIn, subjectsIn } from "../lib/scope.js";
+import { departmentOnly, recordsIn, seesWhole, subjectsIn } from "../lib/scope.js";
 
 /** Children first, so nothing is deleted while another row still points at it. */
 const TABLES = [
@@ -30,20 +30,21 @@ export const getOwnDepartment = ({ departmentId }) =>
 export const updateDepartment = ({ departmentId }, body) =>
   prisma.department.update({ where: { id: departmentId }, data: body, select: departmentFields });
 
-/** Short lists for the dropdowns. A teacher only gets the subjects they teach, and what those are part of. */
+/** Short lists for the dropdowns, of the department or of the whole school. A teacher only gets the subjects they teach, and what those are part of. */
 export const getOptions = async (scope, user) => {
   const mine = subjectsIn(scope);
-  const parents = isHead(scope) ? mine : { subjects: { some: mine } };
+  const whole = seesWhole(scope);
+  const parents = whole ? mine : { subjects: { some: mine } };
   const [departments, courses, semesters, subjects, teachers] = await Promise.all([
     prisma.department.findMany({
-      where: isHead(scope) ? { id: scope.departmentId } : { teachers: { some: { id: { in: scope.teacherIds } } } },
+      where: whole ? { ...(scope.departmentId && { id: scope.departmentId }) } : { teachers: { some: { id: { in: scope.teacherIds } } } },
       select: departmentFields,
-      orderBy: { createdAt: "asc" },
+      orderBy: whole ? { name: "asc" } : { createdAt: "asc" },
     }),
-    prisma.course.findMany({ where: isHead(scope) ? mine : { semesters: { some: parents } }, select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
+    prisma.course.findMany({ where: whole ? mine : { semesters: { some: parents } }, select: { id: true, name: true, code: true, departmentId: true }, orderBy: { name: "asc" } }),
     prisma.semester.findMany({
       where: parents,
-      select: { id: true, name: true, number: true, status: true, openToRequests: true, courseId: true, course: { select: { code: true } } },
+      select: { id: true, name: true, number: true, status: true, openToRequests: true, courseId: true, departmentId: true, course: { select: { code: true } } },
       orderBy: [{ course: { name: "asc" } }, { number: "asc" }],
     }),
     prisma.subject.findMany({
@@ -54,12 +55,13 @@ export const getOptions = async (scope, user) => {
         code: true,
         semesterId: true,
         teacherId: true,
+        departmentId: true,
         teacher: { select: { email: true, isActive: true } },
         _count: { select: { enrollments: { where: { status: "ENROLLED", ...recordsIn(scope) } } } },
       },
       orderBy: { code: "asc" },
     }),
-    isHead(scope) ? prisma.teacher.findMany({ where: { ...mine, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+    whole ? prisma.teacher.findMany({ where: { ...departmentOnly(scope), isActive: true }, select: { id: true, name: true, departmentId: true }, orderBy: { name: "asc" } }) : [],
   ]);
   const email = user.email.toLowerCase();
   return {

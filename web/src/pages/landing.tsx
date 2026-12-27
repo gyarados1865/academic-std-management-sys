@@ -5,10 +5,10 @@ import { Link } from "react-router";
 import type { DrawingName } from "@shared/drawings";
 import { gradeFor, gradeLabel, statusLabel } from "@shared/format";
 import { STATUSES, attendanceRate } from "@shared/marks";
-import { PUBLIC_PORTALS, portals } from "@shared/portals";
+import { PUBLIC_PORTALS, portalName, portals } from "@shared/portals";
 import type { AttendanceStatus, Portal } from "@shared/types";
 import { AdminDoor } from "../components/admin-door";
-import { PersonLine } from "../components/avatar";
+import { Avatar, PersonLine } from "../components/avatar";
 import { Drawing } from "../components/drawing";
 import { Brand, Logo } from "../components/logo";
 import { Mark, Strip } from "../components/marks";
@@ -169,10 +169,10 @@ const Minimum = () => {
 };
 
 const access: [string, ...boolean[]][] = [
-  ["Courses, semesters and subjects", true, false, false, false],
-  ["Marks of a whole class", true, true, false, false],
-  ["One student's own marks", true, true, true, false],
-  ["How many records there are", true, false, false, true],
+  ["Courses, semesters and subjects", true, false, false, true],
+  ["Marks of a whole class", true, true, false, true],
+  ["One student's own marks", true, true, true, true],
+  ["Changing any of it", true, true, false, false],
 ];
 
 /** Who can see what, as enforced by the API. */
@@ -284,8 +284,9 @@ export const Landing = () => {
     document.title = "SMS: student management for attendance and results";
   }, []);
 
-  const home = session ? portals[session.user.role as Portal].home : "";
-  const [way, wayLabel] = session ? [home, "Open your portal"] : ["/sign-up", "Create account"];
+  const role = (session?.user.role ?? "student") as Portal;
+  const home = portals[role].home;
+  const [way, wayLabel] = session ? [home, `Open your ${portalName[role]} portal`] : ["/sign-up", "Create account"];
 
   return (
     <>
@@ -296,9 +297,23 @@ export const Landing = () => {
           </Link>
           {!session && <AdminDoor className="size-10.5!" />}
           <ThemeSwitch className="size-10.5! bg-control text-text! hover:bg-bar!" />
-          <Link to={session ? home : "/sign-in"} className={`${buttonClass("secondary")} h-10.5!`}>
-            {session ? "Your portal" : "Sign in"}
-          </Link>
+          {session ? (
+            <Link
+              to={home}
+              aria-label={`Your portal, ${session.user.name}, signed in as ${portals[role].label}`}
+              className="flex h-10.5 items-center gap-2.5 rounded-full bg-control pr-4 transition-colors duration-150 hover:bg-bar"
+            >
+              <Avatar person={{ id: session.user.id, name: session.user.name, photoId: session.user.photoId, from: "self" }} size={42} />
+              <span className="leading-[17px]">
+                <span className="block max-w-36 truncate text-sm font-medium max-sm:hidden">{session.user.name}</span>
+                <span className="block text-[13px] text-text-2">{portals[role].label}</span>
+              </span>
+            </Link>
+          ) : (
+            <Link to="/sign-in" className={`${buttonClass("secondary")} h-10.5!`}>
+              Sign in
+            </Link>
+          )}
         </div>
       </header>
 
@@ -349,7 +364,7 @@ export const Landing = () => {
           <Feature
             drawing="school"
             title="Everyone sees only their part"
-            text="A department belongs to its head. Teachers reach the subjects they were given, students only their own attendance and marks. Admins approve accounts and see totals, not names."
+            text="A department belongs to its head. Teachers reach the subjects they were given, students only their own attendance and marks. Admins approve accounts and can look at everything, without changing a mark."
           >
             <Access />
           </Feature>

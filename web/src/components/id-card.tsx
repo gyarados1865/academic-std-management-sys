@@ -6,7 +6,7 @@ import { CARD, type CardInfo, cardEmblem, cardInk, cardLabel, cardLooks, cardPho
 import { emblem, logo } from "@shared/logo";
 import { initials, tintOf } from "@shared/people";
 import { downloadCard } from "../lib/card";
-import { useSubmit } from "../lib/hooks";
+import { useSubmit, useUser } from "../lib/hooks";
 import { Button, Dialog, DialogActions, DialogBody, Notice } from "./ui";
 
 /** An identity card, the shape of a bank card. It looks the same in both themes, as it does on paper. */
@@ -138,12 +138,13 @@ export const DownloadButton = ({ card, variant }: { card: CardInfo; variant?: "s
 
 /** One card, with what can be done with it. */
 export const CardDialog = ({ card, onClose }: { card: CardInfo; onClose: () => void }) => {
+  const isHead = useUser().role === "hod";
   const missing = [!card.photo && "a photo", !card.phone && "a phone number", !card.address && "an address"].filter(Boolean) as string[];
   return (
     <Dialog wide title={cardWords[card.of].title} onClose={onClose}>
       <DialogBody>
         <IdCard card={card} className="ring-1 ring-line" />
-        {missing.length > 0 && <p className="mt-4 text-sm text-text-2">Edit the {card.of} to add {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0]}</p>}
+        {missing.length > 0 && <p className="mt-4 text-sm text-text-2">{isHead ? `Edit the ${card.of} to add` : "Still without"} {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0]}</p>}
       </DialogBody>
       <DialogActions>
         <PrintButton cards={[card]}>Print</PrintButton>

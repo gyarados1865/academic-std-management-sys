@@ -19,6 +19,6 @@ export const resources = {
   results: result,
 };
 
-/** Who can open a list, and who can change what is in it. */
-export const readersOf = ({ read = ["hod"] }) => read;
+/** Who can open a list, and who can change what is in it. Admins can open every one, and change none. */
+export const readersOf = ({ read = ["hod"] }) => [...read, "admin"];
 export const writersOf = ({ write = ["hod"] }) => write;

@@ -11,12 +11,12 @@ export type Page<T> = {
 };
 
 export type Options = {
-  /** Only a teacher can have more than one. */
+  /** A head has one, a teacher the ones they teach in, and an admin all of them. */
   departments: Department[];
-  courses: { id: Id; name: string; code: string }[];
-  semesters: { id: Id; name: string; number: number; status: SemesterStatus; openToRequests: boolean; courseId: Id; course: { code: string } }[];
-  subjects: { id: Id; name: string; code: string; semesterId: Id; teacherId: Id | null; /** Whether whoever is signed in teaches it. */ mine: boolean; _count: { enrollments: number } }[];
-  teachers: { id: Id; name: string }[];
+  courses: { id: Id; name: string; code: string; departmentId: Id }[];
+  semesters: { id: Id; name: string; number: number; status: SemesterStatus; openToRequests: boolean; courseId: Id; departmentId: Id; course: { code: string } }[];
+  subjects: { id: Id; name: string; code: string; semesterId: Id; teacherId: Id | null; departmentId: Id; /** Whether whoever is signed in teaches it. */ mine: boolean; _count: { enrollments: number } }[];
+  teachers: { id: Id; name: string; departmentId: Id }[];
 };
 export type SemesterStatus = "UPCOMING" | "ACTIVE" | "COMPLETED";
 
@@ -52,24 +52,45 @@ export type Marksheet = {
 
 export type SubjectRate = { id: Id; code: string; name: string; total: number; rate: number };
 
+/** One subject, course, teacher or department beside the others. Nothing is counted twice. */
+export type Group = {
+  id: Id;
+  code: string | null;
+  name: string;
+  students: number;
+  subjects: number;
+  /** Attendance marks taken. */
+  marks: number;
+  rate: number | null;
+  results: number;
+  average: number | null;
+  passRate: number | null;
+};
+export type GroupKind = "subjects" | "courses" | "teachers" | "departments";
+type Listed = { id: Id; name: string; registrationNumber: string; photoId: string | null; total: number };
+
 export type Analytics = {
-  minimumAttendance: number;
+  /** Nothing when departments with different minimums are looked at together. */
+  minimumAttendance: number | null;
   bucket: "day" | "week" | "month";
   counts: { students: number; teachers: number; classes: number; markedToday: number };
   /** Every class, and how many of its students are marked today. */
   classes: { id: Id; code: string; name: string; teacher: string | null; students: number; marked: number }[];
+  /** What the caller can put side by side. Only admins compare departments. */
+  compare: Partial<Record<GroupKind, Group[]>>;
   attendance: {
     total: number;
     late: number;
     absent: number;
     rate: number | null;
     previousRate: number | null;
-    trend: { date: string; total: number; rate: number }[];
+    trend: { date: string; total: number; late: number; absent: number; rate: number }[];
+    /** Monday is 1. */
+    weekdays: { day: number; total: number; rate: number }[];
     bySubject: SubjectRate[];
-    belowMinimum: {
-      total: number;
-      students: { id: Id; name: string; registrationNumber: string; photoId: string | null; total: number; rate: number; recent: AttendanceStatus[] }[];
-    };
+    belowMinimum: { total: number; students: (Listed & { rate: number; recent: AttendanceStatus[] })[] };
+    /** Students by how many of their classes they attend, best first, and the average result of each group. */
+    bands: { from: number; students: number; average: number | null }[];
   };
   results: {
     total: number;
@@ -77,6 +98,8 @@ export type Analytics = {
     passRate: number | null;
     grades: { grade: Grade; count: number }[];
     bySubject: { id: Id; code: string; name: string; total: number; average: number }[];
+    top: (Listed & { average: number })[];
+    failing: { total: number; students: (Listed & { average: number; failed: number })[] };
   };
 };
 
@@ -203,6 +226,24 @@ export type AdminUser = {
   activities?: ActivityEvent[];
 };
 
+type Named = { id: Id; name: string; code: string };
+type SemesterOf = { id: Id; name: string; number: number; status: SemesterStatus; course: Named };
+
+/** An account with everything that is kept about it. */
+export type AdminUserDetail = AdminUser & {
+  students: { id: Id; name: string; registrationNumber: string; photoId: string | null; isActive: boolean; department: Named; semester: SemesterOf | null; _count: { enrollments: number } }[];
+  teachers: { id: Id; name: string; employeeId: string; designation: string | null; photoId: string | null; isActive: boolean; department: Named; subjects: Named[] }[];
+  request: { status: RequestStatus; createdAt: string; department: Named; semester: SemesterOf | null } | null;
+};
+/** The account that goes with a student or a teacher. Only admins are told. */
+export type RecordAccount = Pick<AdminUser, "id" | "name" | "role" | "approval" | "emailVerified" | "suspendedAt"> | null;
+
+/** A subject with everything around it. */
+export type SubjectOf = Named & { creditHours: number; semester: SemesterOf; teacher: { id: Id; name: string } | null };
+export type SubjectLine = Named & { creditHours: number; teacher: { id: Id; name: string } | null; _count: { enrollments: number } };
+export type SemesterTree = { id: Id; name: string; number: number; status: SemesterStatus; subjects: SubjectLine[]; _count: { students: number } };
+export type DepartmentOf = Named & { minimumAttendance: number; head: { name: string } | null };
+
 type Head = Pick<AdminUser, "id" | "name" | "email" | "photoId" | "suspendedAt">;
 export type AdminDepartment = {
   id: Id;
@@ -211,6 +252,14 @@ export type AdminDepartment = {
   createdAt: string;
   head: Head | null;
   totals: Record<"students" | "teachers" | "courses" | "subjects", number>;
+};
+/** One department from top to bottom. */
+export type AdminDepartmentDetail = AdminDepartment & {
+  description: string | null;
+  minimumAttendance: number;
+  teachers: { id: Id; name: string; email: string | null; employeeId: string; designation: string | null; photoId: string | null; isActive: boolean; _count: { subjects: number } }[];
+  courses: (Named & { semesters: SemesterTree[] })[];
+  requests: JoinRequest[];
 };
 /** An approved teacher, who can be made the head of a department. */
 export type Candidate = Head & { departmentIds: Id[] };
