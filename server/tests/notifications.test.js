@@ -117,14 +117,16 @@ describe("a request", () => {
   });
 });
 
-it("tells a head about the department an admin gives them", async () => {
+it("tells a teacher that a department is theirs now, and the one before that it isn't", async () => {
   const admin = await signUp({ name: "Admin", email: "admin@example.test" });
-  const heir = await signUp({ name: "New Head", portal: "hod" });
+  const heir = await signUp({ name: "New Head", portal: "teacher" });
   await prisma.notification.deleteMany();
   await api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId: heir.id }).expect(200);
   expect(await titles(heir)).toEqual([`You're now the head of ${department.name}`]);
+  expect(await titles(head)).toEqual([`You're no longer the head of ${department.name}`]);
   await api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId: head.id }).expect(200);
-  expect(await titles(heir)).toEqual([]);
+  expect(await titles(heir)).toEqual([`You're no longer the head of ${department.name}`]);
+  expect(await titles(head)).toEqual([`You're now the head of ${department.name}`]);
 });
 
 describe("the list", () => {

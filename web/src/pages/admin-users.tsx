@@ -1,18 +1,80 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { activityLabel, ago, day } from "@shared/format";
+import { headWords } from "@shared/heads";
 import { PORTALS, accountKind, accountStatus, accountStatusLabel, isPortal, portalName, portals } from "@shared/portals";
-import type { AdminUser, Portal } from "@shared/types";
+import type { AdminDepartments, AdminUser, Portal } from "@shared/types";
 import { AccountStatus, ApprovalButtons, DisapproveDialog, refreshAccounts } from "../components/approval";
 import { PersonLine } from "../components/avatar";
 import { Presence } from "../components/motion";
+import { form } from "../components/section";
 import { type Column, DataTable, Pages, SearchBox } from "../components/table";
-import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Empty, Failed, Loading, Notice, PageHeader, Select, useToast } from "../components/ui";
+import { Button, Card, Confirm, Dialog, DialogActions, DialogBody, Empty, Failed, Loading, Notice, PageHeader, Select, buttonClass, useToast } from "../components/ui";
 import { api } from "../lib/api";
 import { useList, useSubmit, useUrlState, useUser } from "../lib/hooks";
 
 const statuses = Object.entries(accountStatusLabel);
+
+/** Upgrades a teacher, by giving them a department. */
+const HeadDialog = ({ user, onClose }: { user: AdminUser; onClose: () => void }) => {
+  const toast = useToast();
+  const [chosen, setChosen] = useState("");
+  const query = useQuery({ queryKey: ["admin", "departments"], queryFn: () => api<{ data: AdminDepartments }>("/admin/departments").then(({ data }) => data) });
+  const departments = query.data?.departments ?? [];
+  // One without a head comes first, since that is usually why someone is here.
+  const department = departments.find(({ id }) => id === chosen) ?? departments.find(({ head }) => !head) ?? departments[0];
+  const { submit, busy, message } = useSubmit(async () => {
+    await api(`/admin/departments/${department!.id}`, { method: "PATCH", body: { headId: user.id } });
+    await refreshAccounts();
+    toast(`${user.name} now runs ${department!.name}`, { saved: true });
+    onClose();
+  });
+  return (
+    <Dialog title={`Make ${user.name} an HOD`} onClose={onClose}>
+      <form {...form(submit)} className="contents">
+        <DialogBody>
+          {query.isPending ? (
+            <Loading rows={3} />
+          ) : query.error ? (
+            <Failed error={query.error} retry={query.refetch} />
+          ) : (
+            <div className="space-y-5">
+              <p className="text-text-2">{headWords.does}</p>
+              {department ? (
+                <Select label="Department" value={department.id} onChange={(event) => setChosen(event.target.value)} hint={department.head ? headWords.replaces(department.head.name) : undefined}>
+                  {departments.map(({ id, name, head }) => (
+                    <option key={id} value={id}>
+                      {name}, {head ? `run by ${head.name}` : "needs a head"}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <p>There is no department yet. Add one first, and choose its head there.</p>
+              )}
+              {message && <Notice>{message}</Notice>}
+            </div>
+          )}
+        </DialogBody>
+        <DialogActions>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          {query.data && !department ? (
+            <Link to="/admin/departments" className={buttonClass()}>
+              Go to departments
+            </Link>
+          ) : (
+            <Button type="submit" busy={busy} disabled={!department}>
+              Make HOD
+            </Button>
+          )}
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+};
 
 const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const me = useUser();
@@ -29,6 +91,9 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const { submit, busy, message } = useSubmit((action: () => Promise<unknown>) => action());
 
   const user = query.data;
+  // A teacher becomes a head by being given a department.
+  const promotable = user?.role === "teacher" && accountStatus(user) === "active";
+  if (user && asking === "hod") return <HeadDialog user={user} onClose={() => setAsking(null)} />;
   if (user && asking === "disapprove") return <DisapproveDialog user={user} onClose={() => setAsking(null)} />;
   if (user && asking === "suspend")
     return (
@@ -46,7 +111,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
         title={`Make ${user.name} ${accountKind[asking]}?`}
         action={`Make ${portalName[asking]}`}
         body={[
-          asking === "admin" && "Admins approve, suspend and delete accounts, and choose who runs each department. They can't open anyone's records.",
+          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can't open anyone's records.",
           user.department && `${user.department.name} will need a new head.`,
         ]
           .filter(Boolean)
@@ -105,11 +170,12 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                     disabled={busy}
                     onChange={({ target }) => {
                       const role = target.value as Portal;
-                      if (role === "admin" || user.department) return setAsking(role);
+                      if (role === user.role) return;
+                      if (role === "admin" || role === "hod" || user.department) return setAsking(role);
                       void submit(() => change({ role }, `${user.name} now uses the ${portalName[role]} portal`));
                     }}
                   >
-                    {PORTALS.map((portal) => (
+                    {PORTALS.filter((portal) => portal !== "hod" || promotable || user.role === "hod").map((portal) => (
                       <option key={portal} value={portal}>
                         {portals[portal].label}
                       </option>
@@ -174,6 +240,7 @@ const UserDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                 Disapprove
               </Button>
             )}
+            {promotable && <Button onClick={() => setAsking("hod")}>Make HOD</Button>}
             {user.approval !== "APPROVED" && (
               <Button busy={busy} onClick={() => submit(() => change({ approval: "APPROVED" }, `${user.name} is approved`))}>
                 Approve

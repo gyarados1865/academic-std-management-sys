@@ -13,7 +13,7 @@ import { api, queryClient } from "../lib/api";
 import { useOptions, useSubmit, useUrlState, useUser } from "../lib/hooks";
 
 const Sheet = ({ sheet }: { sheet: Marksheet }) => {
-  const canMark = useUser().role === "teacher";
+  const { canMark } = sheet;
   const toast = useToast();
   const savedMarks = Object.fromEntries(sheet.students.map(({ id, result }) => [id, result ? String(result.marks) : ""]));
   const [changes, setChanges] = useState<Record<string, string>>({});

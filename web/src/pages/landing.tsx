@@ -214,7 +214,7 @@ const Portals = () => (
   <Reveal>
     <section className="mx-auto max-w-[1440px] px-3 py-16 max-md:px-4 max-md:py-10">
       <h2 className="px-1 text-[38px] leading-[44px] font-medium tracking-[-0.035em] text-balance max-md:text-[30px] max-md:leading-9">One register, seen from three sides</h2>
-      <p className="mt-3 max-w-[60ch] px-1 text-base leading-6 text-text-2">A head of department sets up the courses and lets students in. Teachers mark, and students see it straight away.</p>
+      <p className="mt-3 max-w-[60ch] px-1 text-base leading-6 text-text-2">An admin opens each department and picks a teacher as its head. The head sets up the courses and lets students in, teachers mark, and students see it straight away.</p>
       <ul className="mt-8 grid gap-3.5 sm:grid-cols-3">
         {PUBLIC_PORTALS.map((portal, index) => (
           <li key={portal} className="rise" style={{ "--delay": `${index * 90}ms` } as CSSProperties}>

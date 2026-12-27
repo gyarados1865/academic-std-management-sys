@@ -17,10 +17,10 @@ beforeAll(async () => {
 beforeEach(resetLimits);
 
 describe("signing up", () => {
-  it("gives the portal that was asked for, and never an admin's", async () => {
+  it("gives the portal that was asked for, and never a head's or an admin's", async () => {
     const roleOf = async ({ id }) => (await prisma.user.findUnique({ where: { id } })).role;
-    for (const portal of ["student", "teacher", "hod"]) expect(await roleOf(await signUp({ portal }))).toBe(portal);
-    for (const wanted of ["admin", "", ["admin"], { role: "admin" }, undefined]) {
+    for (const portal of ["student", "teacher"]) expect(await roleOf(await signUp({ portal }))).toBe(portal);
+    for (const wanted of ["hod", "admin", "", ["admin"], { role: "admin" }, undefined]) {
       expect(await roleOf(await signUp({ portal: wanted }))).toBe("teacher");
     }
   });
@@ -115,7 +115,7 @@ describe("a student's own records", () => {
 
 it("shows admins how many people and records there are, and no names from inside", async () => {
   const overview = data(await api("get", "/admin/overview", admin.cookie).expect(200));
-  expect(overview.people).toMatchObject({ admin: 1, hod: 3 });
+  expect(overview.people).toMatchObject({ admin: 1, hod: 2 });
   expect(overview.people.student).toBeGreaterThan(2);
   expect(overview.newest).toHaveLength(6);
   expect(overview.totals).toMatchObject({ departments: 2, headless: 0 });

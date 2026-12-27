@@ -12,12 +12,15 @@ const PAST_DAYS = 11;
 const findSubject = async (scope, subjectId) => {
   const subject = await prisma.subject.findFirst({
     where: { AND: [{ id: subjectId }, subjectsIn(scope)] },
-    select: { id: true, departmentId: true, name: true, code: true, semester: { select: { name: true, course: { select: { code: true } } } }, teacher: { select: { name: true } }, department: { select: { minimumAttendance: true } } },
+    select: { id: true, departmentId: true, name: true, code: true, semester: { select: { name: true, course: { select: { code: true } } } }, teacher: { select: { name: true, email: true, isActive: true } }, department: { select: { minimumAttendance: true } } },
   });
   if (!subject) throw notFound("Subject");
-  const { departmentId, department, ...header } = subject;
-  return { departmentId, header: { ...header, minimumAttendance: department.minimumAttendance } };
+  const { departmentId, department, teacher, ...header } = subject;
+  return { departmentId, teacher, header: { ...header, teacher: teacher && { name: teacher.name }, minimumAttendance: department.minimumAttendance } };
 };
+
+/** Whether someone can mark what they are looking at. A head of department can, in the subjects they teach. */
+const teaches = (user, teacher) => Boolean(teacher?.isActive) && teacher.email === user.email.toLowerCase();
 
 const taking = (subjectId) => ({ isActive: true, enrollments: { some: { subjectId, status: "ENROLLED" } } });
 
@@ -39,8 +42,8 @@ const requireEnrolled = async (subjectId, studentIds) => {
 };
 
 /** One page of the attendance register: the chosen day plus the classes before it. */
-export const getRegister = async (scope, { subjectId, date }) => {
-  const { header: subject } = await findSubject(scope, subjectId);
+export const getRegister = async (scope, { subjectId, date }, user) => {
+  const { header: subject, teacher } = await findSubject(scope, subjectId);
 
   const past = await prisma.attendance.groupBy({
     by: ["date"],
@@ -78,7 +81,7 @@ export const getRegister = async (scope, { subjectId, date }) => {
     if (status !== "ABSENT") row.attended += _count;
   }
 
-  return { subject, date: isoDay(date), days: days.map(isoDay), students: [...rows.values()] };
+  return { subject, canMark: teaches(user, teacher), date: isoDay(date), days: days.map(isoDay), students: [...rows.values()] };
 };
 
 export const saveRegister = async (scope, { subjectId, date, marks }) => {
@@ -108,8 +111,8 @@ export const saveRegister = async (scope, { subjectId, date, marks }) => {
 };
 
 /** Every enrolled student's marks for one subject, ready to fill in. */
-export const getMarksheet = async (scope, { subjectId }) => {
-  const { header: subject } = await findSubject(scope, subjectId);
+export const getMarksheet = async (scope, { subjectId }, user) => {
+  const { header: subject, teacher } = await findSubject(scope, subjectId);
 
   const [students, results] = await Promise.all([
     enrolledStudents(subjectId),
@@ -122,6 +125,7 @@ export const getMarksheet = async (scope, { subjectId }) => {
 
   return {
     subject,
+    canMark: teaches(user, teacher),
     totalMarks: results[0]?.totalMarks ?? 100,
     students: students.map((student) => ({ ...student, result: byStudent.get(student.id) ?? null })),
   };

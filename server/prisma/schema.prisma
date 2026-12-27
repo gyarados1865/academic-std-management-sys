@@ -12,7 +12,7 @@ enum UserRole {
   admin
   /// Asks to be enrolled, then sees only their own classes, attendance and results.
   student
-  /// Runs one department: its courses, semesters, subjects, teachers and students.
+  /// A teacher an admin gave a department: its courses, semesters, subjects, teachers and students.
   hod
 }
 
@@ -210,7 +210,7 @@ model Department {
   description       String?
   /// Students under this percentage are listed as falling behind.
   minimumAttendance Int      @default(75)
-  /// The records stay when the head leaves. An admin then names another one.
+  /// Admins choose the head among the teachers. The records stay when the head leaves.
   headId            String?  @unique
   head              User?    @relation(fields: [headId], references: [id], onDelete: SetNull)
   createdAt         DateTime @default(now())

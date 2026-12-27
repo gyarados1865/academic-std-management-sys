@@ -9,7 +9,6 @@ import { validateBody } from "../middleware/validate.js";
 import {
   addSampleData,
   clearDepartment,
-  createDepartment,
   exportDepartment,
   getOwnDepartment,
   updateDepartment,
@@ -19,16 +18,14 @@ import { acceptRequest, declineRequest, listRequests } from "../services/joining
 
 const MAX_CLASS = 500;
 
-const department = Joi.object({
-  name: text("Department name", { min: 2 }),
-  code: text("Department code", { min: 2, max: 20 }),
-  description: optionalText("Description", 1000),
-  minimumAttendance: whole("Minimum attendance", 1, 100),
-});
-
 export const schemas = {
-  create: department.fork(["name", "code"], (field) => field.required()),
-  update: department.min(1).messages({ "object.min": "Send at least one field to update" }),
+  // Its name and its head are up to the admins.
+  update: Joi.object({
+    description: optionalText("Description", 1000),
+    minimumAttendance: whole("Minimum attendance", 1, 100),
+  })
+    .min(1)
+    .messages({ "object.min": "Send at least one field to update" }),
   accept: Joi.object({
     number: text("Number", { max: 40 }).empty("").description("Roll number or employee ID, for someone who has no record yet"),
   }),
@@ -43,21 +40,12 @@ export const schemas = {
 
 const router = Router();
 
-/** The head of department's own department. */
-router.use(requireRole("hod"));
+/** The department an admin gave to whoever is asking. */
+router.use(requireRole("hod"), loadScope);
 
 router.get("/", async (req, res) => {
-  res.json({ success: true, data: await getOwnDepartment(req.user) });
+  res.json({ success: true, data: await getOwnDepartment(req.scope) });
 });
-
-router.post("/", validateBody(schemas.create), async (req, res) => {
-  const data = await createDepartment(req.user, req.body);
-  await logActivity(req.user.id, "record.created", "department");
-  res.status(201).json({ success: true, message: "Department created.", data });
-});
-
-// Everything else needs a department to work on.
-router.use(loadScope);
 
 router.patch("/", validateBody(schemas.update), async (req, res) => {
   const data = await updateDepartment(req.scope, req.body);

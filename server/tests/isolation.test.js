@@ -106,8 +106,8 @@ describe("a teacher", () => {
       ["post", "/attendances", { studentId: hers.student.id, subjectId: hers.subject.id, date: "2026-09-02", status: "PRESENT" }],
       ["post", "/results", { studentId: hers.student.id, subjectId: hers.subject.id, marks: 1, totalMarks: 1 }],
       ["get", "/department"],
-      ["post", "/department", { name: "Mine", code: "MINE" }],
-      ["patch", "/department", { name: "Mine" }],
+      ["patch", "/department", { minimumAttendance: 1 }],
+      ["post", "/admin/departments", { name: "Mine", code: "MINE" }],
       ["get", "/department/requests"],
       ["post", "/department/requests/x/accept", {}],
       ["post", "/department/requests/x/decline"],
@@ -160,8 +160,8 @@ it("lets a head look at marks, and only the teacher change them", async () => {
   const mark = { subjectId: hers.subject.id, date: "2026-09-01", marks: [{ studentId: hers.student.id, status: "ABSENT" }] };
   await api("get", `/register?subjectId=${hers.subject.id}&date=2026-09-01`, cookie).expect(200);
   await api("get", `/marksheet?subjectId=${hers.subject.id}`, cookie).expect(200);
-  await api("put", "/register", cookie, mark).expect(403);
-  await api("put", "/marksheet", cookie, { subjectId: hers.subject.id, totalMarks: 10, marks: [{ studentId: hers.student.id, marks: 1 }] }).expect(403);
+  await api("put", "/register", cookie, mark).expect(404);
+  await api("put", "/marksheet", cookie, { subjectId: hers.subject.id, totalMarks: 10, marks: [{ studentId: hers.student.id, marks: 1 }] }).expect(404);
   await api("patch", `/results/${hers.result.id}`, cookie, { marks: 1 }).expect(403);
   await api("delete", `/attendances/${hers.attendance.id}`, cookie).expect(403);
   await api("post", "/students", cookie, { name: "By Hand", registrationNumber: "H1", gender: "MALE" }).expect(403);
@@ -177,7 +177,6 @@ const sharedRoutes = [
   ["put", "/marksheet"],
   ...["students", "teachers"].flatMap((path) => [["get", `/${path}/x/photo`], ["put", `/${path}/x/photo`], ["delete", `/${path}/x/photo`]]),
   ["get", "/department"],
-  ["post", "/department"],
   ["patch", "/department"],
   ["get", "/department/requests"],
   ["post", "/department/requests/x/accept"],
@@ -187,7 +186,8 @@ const sharedRoutes = [
   ["post", "/department/sample-data"],
   ["post", "/department/clear"],
 ];
-const teacherRoutes = [["get", "/teacher"], ["get", "/teacher/photo/x"], ["get", "/teacher/departments"], ["post", "/teacher/request"], ["delete", "/teacher/request"]];
+const staffRoutes = [["get", "/teacher"], ["get", "/teacher/photo/x"]];
+const teacherRoutes = [["get", "/teacher/departments"], ["post", "/teacher/request"], ["delete", "/teacher/request"]];
 const studentRoutes = [["get", "/student"], ["get", "/student/photo/x"], ["get", "/student/programmes"], ["get", "/student/request"], ["post", "/student/request"], ["delete", "/student/request"]];
 const adminRoutes = [
   ["get", "/admin/overview"],
@@ -198,6 +198,7 @@ const adminRoutes = [
   ["delete", "/admin/users/x"],
   ["post", "/admin/users/x/sign-out"],
   ["get", "/admin/departments"],
+  ["post", "/admin/departments"],
   ["patch", "/admin/departments/x"],
   ["delete", "/admin/departments/x"],
   ["get", "/admin/activity"],
@@ -217,18 +218,18 @@ const all = (routes, status) => routes.map(([method, path]) => `${method} ${path
 
 describe("every portal is closed to the others", () => {
   it("and all of them to someone who isn't signed in", async () => {
-    const routes = [...sharedRoutes, ...teacherRoutes, ...studentRoutes, ...adminRoutes, ...accountRoutes];
+    const routes = [...sharedRoutes, ...staffRoutes, ...teacherRoutes, ...studentRoutes, ...adminRoutes, ...accountRoutes];
     expect(await statuses(routes)).toEqual(all(routes, 401));
   });
 
   it("to a student", async () => {
-    const routes = [...sharedRoutes, ...teacherRoutes, ...adminRoutes];
+    const routes = [...sharedRoutes, ...staffRoutes, ...teacherRoutes, ...adminRoutes];
     expect(await statuses(routes, alice.student)).toEqual(all(routes, 403));
   });
 
   it("to an admin, who has no records to look at", async () => {
     const before = await snapshot();
-    const routes = [...sharedRoutes, ...teacherRoutes, ...studentRoutes];
+    const routes = [...sharedRoutes, ...staffRoutes, ...teacherRoutes, ...studentRoutes];
     expect(await statuses(routes, admin)).toEqual(all(routes, 403));
     for (const path of paths) expect(await statusOf("get", `/${path}/${hers[recordKeys[path]].id}`, admin)).toBe(403);
     expect(await snapshot()).toEqual(before);

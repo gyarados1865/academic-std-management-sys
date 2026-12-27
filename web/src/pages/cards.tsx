@@ -32,11 +32,10 @@ const Own = ({ card }: { card: CardInfo }) => {
 export const OwnCard = () => {
   const user = useUser();
   const records = useOwnRecords(user.role);
-  // Heads keep their own details, so there is nothing to wait for.
   return (
     <>
       <PageHeader title="Your card" />
-      {records || user.role === "hod" ? <Own card={ownCard(user, records)} /> : <Loading rows={6} />}
+      {records ? <Own card={ownCard(user, records)} /> : <Loading rows={6} />}
     </>
   );
 };

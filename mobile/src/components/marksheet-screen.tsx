@@ -8,7 +8,7 @@ import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Platform, TextInput, View } from "react-native";
 
 import { api, queryClient } from "@/lib/api";
-import { useOptions, useSubmit, useUser } from "@/lib/hooks";
+import { useOptions, useSubmit } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
 import { Input, useFieldStyle } from "./fields";
@@ -20,7 +20,7 @@ import { useToast } from "./toast";
 import { Button, Failed, HeaderButton, Loading, Notice, Page } from "./ui";
 
 const Sheet = ({ sheet, controls }: { sheet: Marksheet; controls: (guard: (change: () => void) => void) => ReactNode }) => {
-  const canMark = useUser().role === "teacher";
+  const { canMark } = sheet;
   const colors = useColors();
   const fieldStyle = useFieldStyle();
   const toast = useToast();

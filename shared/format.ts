@@ -83,7 +83,8 @@ const actions: Record<string, string> = {
   "admin.user.updated": "Changed an account's role",
   "admin.user.signed-out": "Signed an account out",
   "admin.user.deleted": "Deleted an account",
-  "admin.department.updated": "Changed who runs a department",
+  "admin.department.created": "Added a department",
+  "admin.department.updated": "Changed a department",
   "admin.department.deleted": "Deleted a department",
 };
 const verbs: Record<string, string> = { "record.created": "Added", "record.updated": "Changed", "record.deleted": "Deleted" };

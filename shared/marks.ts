@@ -35,5 +35,8 @@ export const markProblem = (text: string, { total, saved }: { total: number | nu
   return total && value > total ? `More than ${total}` : "";
 };
 
-/** The first subject that has students, so the page opens on something useful. */
-export const defaultSubject = (options?: Options) => (options?.subjects.find(({ _count }) => _count.enrollments > 0) ?? options?.subjects[0])?.id ?? "";
+/** The first subject of their own that has students, or any other, so the page opens on something useful. */
+export const defaultSubject = (options?: Options) => {
+  const busy = options?.subjects.filter(({ _count }) => _count.enrollments > 0) ?? [];
+  return (busy.find(({ mine }) => mine) ?? busy[0] ?? options?.subjects[0])?.id ?? "";
+};

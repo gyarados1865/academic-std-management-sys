@@ -101,8 +101,8 @@ export default function AdminOverview() {
           <Tile to="/admin/users?status=" tone="violet" icon={UserPlus} title={`${number(totals.newUsers)} new`}>
             {`${totals.newUsers === 1 ? "Account" : "Accounts"} created`}
           </Tile>
-          <Tile to="/admin/departments" tone="peach" icon={Building2} title={totals.headless ? `${number(totals.headless)} without a head` : "All led"}>
-            {totals.headless ? `${totals.headless === 1 ? "Department needs" : "Departments need"} someone` : "Every department has a head"}
+          <Tile to="/admin/departments" tone="peach" icon={Building2} title={!totals.departments ? "No departments" : totals.headless ? `${number(totals.headless)} without a head` : "All led"}>
+            {!totals.departments ? "Add the first one" : totals.headless ? `${totals.headless === 1 ? "Department needs" : "Departments need"} someone` : "Every department has a head"}
           </Tile>
         </Tiles>
         <View style={{ marginTop: 10 }}>

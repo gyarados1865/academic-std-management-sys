@@ -4,7 +4,7 @@ import { Stack } from "expo-router";
 import { useState } from "react";
 
 import { CardHead } from "@/components/board";
-import { DepartmentForm } from "@/components/department-form";
+import { Input } from "@/components/fields";
 import { JoinDepartment } from "@/components/join-department";
 import { Confirm } from "@/components/sheet";
 import { useToast } from "@/components/toast";
@@ -12,6 +12,44 @@ import { Button, Card, Facts, Failed, Loading, Notice, Page, Section, StatusDot 
 import { api, queryClient } from "@/lib/api";
 import { useDepartment, useSubmit, useTeacherHome, useUser } from "@/lib/hooks";
 import { canShare, shareFile } from "@/lib/share";
+
+/** Its name, its code and its head are up to the admins. */
+const DepartmentForm = ({ department }: { department: OwnDepartment }) => {
+  const toast = useToast();
+  const saved = {
+    description: department.description ?? "",
+    minimumAttendance: String(department.minimumAttendance),
+  };
+  const [values, setValues] = useState(saved);
+  const minimum = Number(values.minimumAttendance);
+  const valid = Number.isInteger(minimum) && minimum >= 1 && minimum <= 100;
+  const same = (Object.keys(saved) as (keyof typeof saved)[]).every((key) => saved[key] === values[key]);
+
+  const { submit, busy, fields, message } = useSubmit(async () => {
+    await api("/department", { method: "PATCH", body: { ...values, minimumAttendance: minimum } });
+    await queryClient.invalidateQueries();
+    toast("Changes saved", { saved: true });
+  });
+  const field = (name: keyof typeof values) => ({ value: values[name], onChangeText: (text: string) => setValues({ ...values, [name]: text }), error: fields[name] });
+
+  return (
+    <>
+      <Input label="Description" {...field("description")} hint="Students and teachers see it when they choose a department" maxLength={1000} multiline optional />
+      <Input
+        label="Minimum attendance, percent"
+        {...field("minimumAttendance")}
+        error={fields.minimumAttendance ?? (valid ? undefined : "Enter a whole number from 1 to 100")}
+        hint="Students below this get a warning, and are listed for you and their teachers"
+        keyboardType="number-pad"
+        tnum
+      />
+      {message && !Object.keys(fields).length ? <Notice>{message}</Notice> : null}
+      <Button busy={busy} disabled={!valid || same} onPress={() => submit()}>
+        Save changes
+      </Button>
+    </>
+  );
+};
 
 const shareExport = async () =>
   shareFile(`sms-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await api<Record<string, unknown>>("/department/export"), null, 2), { title: "Save the records", mimeType: "application/json", UTI: "public.json" });
@@ -67,7 +105,7 @@ const Settings = () => {
       {data ? (
         <>
           <Stack.Screen options={{ title: data.name }} />
-          <Section title="Details" note="You are the head of this department">
+          <Section title="Details" note={`You are the head of this department. Its code is ${data.code}. Only an admin can change the name, the code or the head`}>
             <DepartmentForm key={data.id} department={data} />
           </Section>
           <Data department={data} />

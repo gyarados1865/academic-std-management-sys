@@ -4,7 +4,6 @@ import { useState } from "react";
 import { number } from "@shared/format";
 import type { OwnDepartment } from "@shared/types";
 import { CardHead } from "../components/board";
-import { Drawing } from "../components/drawing";
 import { JoinDepartment } from "../components/join-department";
 import { Presence } from "../components/motion";
 import { Section, form } from "../components/section";
@@ -12,19 +11,17 @@ import { Button, Card, Confirm, Failed, Input, Loading, Notice, PageHeader, Stat
 import { api, queryClient } from "../lib/api";
 import { useDepartment, useSubmit, useTeacherHome, useUser } from "../lib/hooks";
 
-/** The same fields for setting a department up and for changing it later. */
-const DetailsForm = ({ department }: { department?: OwnDepartment }) => {
+/** Its name, its code and its head are up to the admins. */
+const DetailsForm = ({ department }: { department: OwnDepartment }) => {
   const toast = useToast();
   const [values, setValues] = useState({
-    name: department?.name ?? "",
-    code: department?.code ?? "",
-    description: department?.description ?? "",
-    minimumAttendance: String(department?.minimumAttendance ?? 75),
+    description: department.description ?? "",
+    minimumAttendance: String(department.minimumAttendance),
   });
   const { submit, busy, fields, message } = useSubmit(async () => {
-    await api("/department", { method: department ? "PATCH" : "POST", body: { ...values, minimumAttendance: Number(values.minimumAttendance) } });
+    await api("/department", { method: "PATCH", body: { ...values, minimumAttendance: Number(values.minimumAttendance) } });
     await queryClient.invalidateQueries();
-    toast(department ? "Changes saved" : "Your department is ready", { saved: true });
+    toast("Changes saved", { saved: true });
   });
   const field = (name: keyof typeof values) => ({
     value: values[name],
@@ -34,8 +31,6 @@ const DetailsForm = ({ department }: { department?: OwnDepartment }) => {
 
   return (
     <form {...form(submit)} className="space-y-5">
-      <Input label="Name" {...field("name")} hint="Like Computer Science" minLength={2} maxLength={120} required autoFocus={!department} />
-      <Input label="Code" {...field("code")} hint="Short and unique, like CS" minLength={2} maxLength={20} required />
       <Textarea label="Description" {...field("description")} hint="Students and teachers see it when they choose a department" maxLength={1000} rows={2} optional />
       <Input
         label="Minimum attendance, percent"
@@ -50,27 +45,11 @@ const DetailsForm = ({ department }: { department?: OwnDepartment }) => {
       />
       {message && !Object.keys(fields).length && <Notice>{message}</Notice>}
       <Button type="submit" busy={busy}>
-        {department ? "Save changes" : "Set up department"}
+        Save changes
       </Button>
     </form>
   );
 };
-
-/** The first thing a head of department sees. */
-export const NewDepartment = () => (
-  <>
-    <PageHeader title="Set up your department" note="Its courses, teachers and students come next" />
-    <div className="grid items-center gap-x-10 xl:grid-cols-[minmax(0,640px)_minmax(0,1fr)]">
-      <div>
-        <Card className="p-7! max-sm:p-5!">
-          <DetailsForm />
-        </Card>
-        <p className="mt-4 text-sm text-text-2">Taking over a department that is already here? Ask an admin to hand it to you, with everything in it.</p>
-      </div>
-      <Drawing name="school" className="mx-auto w-full max-w-76 max-xl:hidden" />
-    </div>
-  </>
-);
 
 const Data = ({ department }: { department: OwnDepartment }) => {
   const toast = useToast();
@@ -136,12 +115,11 @@ const Settings = () => {
   const { data, isPending, error, refetch } = useDepartment();
   if (isPending) return <Loading rows={8} />;
   if (error) return <Failed error={error} retry={refetch} />;
-  if (!data) return null;
   return (
     <div className="mx-auto max-w-240">
       <PageHeader title={data.name} />
       <div className="space-y-3.5">
-        <Section title="Details" note="You are the head of this department">
+        <Section title="Details" note={`You are the head of this department. Its code is ${data.code}. Only an admin can change the name, the code or the head`}>
           <DetailsForm key={data.id} department={data} />
         </Section>
         <Data department={data} />

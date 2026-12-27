@@ -38,30 +38,10 @@ describe("errors are JSON", () => {
 });
 
 describe("a head of department", () => {
-  it("sets up one department first, and nothing works before that", async () => {
-    const newcomer = await signUp({ name: "New Head", portal: "hod" });
-    expect((await api("get", "/department", newcomer.cookie).expect(200)).body.data).toBe(null);
-    for (const path of ["/students", "/options", "/department/requests", "/department/export"]) {
-      const response = await api("get", path, newcomer.cookie);
-      expect([path, response.status, response.body.code]).toEqual([path, 409, "NO_DEPARTMENT"]);
-    }
-
-    const missing = await api("post", "/department", newcomer.cookie, {});
-    expect(missing.body.errors.map(({ field }) => field)).toEqual(["name", "code"]);
-    const taken = await api("post", "/department", newcomer.cookie, { name: unique("Dept"), code: department.code });
-    expect(taken.status).toBe(409);
-    expect(taken.body.errors[0].field).toBe("code");
-
-    await create("/department", newcomer.cookie, { name: unique("Dept"), code: unique("N").slice(-20), headId: head.id });
-    expect((await api("get", "/department", newcomer.cookie)).body.data).toMatchObject({ minimumAttendance: 75, _count: { students: 0, joinRequests: 0 } });
-    await api("post", "/department", newcomer.cookie, { name: unique("Second"), code: "SECOND" }).expect(409);
-    await api("get", "/students", newcomer.cookie).expect(200);
-  });
-
-  it("changes its details", async () => {
+  it("changes how it works, but not what it's called or who runs it", async () => {
     await api("patch", "/department", head.cookie, { description: "Software and data", minimumAttendance: 80 }).expect(200);
     expect((await api("get", "/department", head.cookie)).body.data).toMatchObject({ code: department.code, description: "Software and data", minimumAttendance: 80 });
-    for (const body of [{}, { minimumAttendance: 500 }, { headId: teacher.id }]) await api("patch", "/department", head.cookie, body).expect(400);
+    for (const body of [{}, { minimumAttendance: 500 }, { headId: teacher.id }, { name: "Mine" }, { code: "MINE" }]) await api("patch", "/department", head.cookie, body).expect(400);
     await api("patch", "/department", head.cookie, { minimumAttendance: 75 }).expect(200);
   });
 });
@@ -282,7 +262,7 @@ it("limits how fast one account can write", async () => {
 
 it("serves API docs that cover every resource", async () => {
   const response = await request(app).get("/api/docs/swagger-ui-init.js");
-  for (const path of [...Object.keys(resources).map((name) => `${name}/{id}`), "register", "marksheet", "department", "teacher/request", "student/request", "admin/users"]) {
+  for (const path of [...Object.keys(resources).map((name) => `${name}/{id}`), "register", "marksheet", "department", "teacher/request", "student/request", "admin/users", "admin/departments"]) {
     expect(response.text).toContain(`"/api/${path}"`);
   }
 });

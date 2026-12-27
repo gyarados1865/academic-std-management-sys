@@ -42,7 +42,7 @@ describe("your own card", () => {
 describe("a profile picture", () => {
   it("is added, replaced and removed in every portal", async () => {
     const student = await signUp({ name: "Sara Student", portal: "student" });
-    const head = await signUp({ name: "Hassan Head", portal: "hod" });
+    const { head } = await openDepartment({ name: "Hassan Head" });
     for (const { cookie } of [teacher, student, head, admin]) {
       expect((await api("get", "/account/photo", cookie)).status).toBe(404);
       const first = await api("put", "/account/photo", cookie, upload(jpeg(1))).expect(200);

@@ -25,7 +25,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { type ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 
 import { type SessionUser, signOut, useSession } from "../lib/auth";
@@ -39,9 +39,6 @@ import { NotificationBell, useNews } from "./notifications";
 import { Panel, usePopover } from "./popover";
 import { ThemeSwitch } from "./theme-switch";
 import { Failed, IconButton, Loading } from "./ui";
-
-/** Needed once by each head of department, so it loads on its own. */
-const NewDepartment = lazy(() => import("../pages/department").then((module) => ({ default: module.NewDepartment })));
 
 type Item = readonly [to: string, label: string, icon: LucideIcon];
 type Group = { title?: string; items: readonly Item[] };
@@ -129,15 +126,6 @@ const PendingRequests = () => {
 };
 
 const WaitingDot = () => (useDepartment().data?._count.joinRequests ? <i className="size-2 rounded-full bg-hot" role="img" aria-label="Requests waiting" /> : null);
-
-/** Without a department there is nothing to show a head of department yet, except their own account. */
-const WithDepartment = ({ pathname, children }: { pathname: string; children: ReactNode }) => {
-  const { data, isPending, error, refetch } = useDepartment();
-  if (pathname === "/account" || pathname === "/card") return children;
-  if (isPending) return <Loading />;
-  if (error) return <Failed error={error} retry={refetch} />;
-  return data ? children : <NewDepartment />;
-};
 
 /** Pages one under the other, for the menus. */
 const MenuLinks = ({ groups }: { groups: Group[] }) => (
@@ -415,13 +403,7 @@ export const Shell = () => {
       <main id="content" tabIndex={-1} className="px-4 pb-30 outline-none lg:px-3 lg:pb-10">
         <div key={pathname} className="rise mx-auto max-w-[1440px]">
           <Suspense fallback={<Loading />}>
-            {portal === "hod" ? (
-              <WithDepartment pathname={pathname}>
-                <Outlet context={session.user} />
-              </WithDepartment>
-            ) : (
-              <Outlet context={session.user} />
-            )}
+            <Outlet context={session.user} />
           </Suspense>
         </div>
       </main>

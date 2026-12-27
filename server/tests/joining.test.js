@@ -267,36 +267,113 @@ describe("a teacher", () => {
   });
 });
 
-describe("a change of role", () => {
-  it("takes the department away, and an admin can give it to someone else", async () => {
-    const { head, department, student, ask } = await start();
-    const { body } = await api("get", "/admin/departments", admin.cookie).expect(200);
-    expect(body.data.departments.find(({ id }) => id === department.id)).toMatchObject({ head: { id: head.id }, totals: { courses: 1, subjects: 2, students: 0, teachers: 1 } });
+describe("the head of a department", () => {
+  const appoint = (department, headId) => api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId });
+  const listed = async () => data(await api("get", "/admin/departments", admin.cookie).expect(200));
+  const roleOf = async ({ id }) => (await prisma.user.findUnique({ where: { id } })).role;
 
-    await api("patch", `/admin/users/${head.id}`, admin.cookie, { role: "teacher" }).expect(200);
-    await api("get", "/courses", head.cookie).expect(403);
-    expect((await programmes(student)).some(({ id }) => id === department.id)).toBe(false);
-    await ask().expect(404);
+  it("is a teacher an admin gave the department, and nobody else", async () => {
+    const teacher = await signUp({ name: "Dr. Asma Rauf", portal: "teacher" });
+    await api("get", "/courses", teacher.cookie).expect(403);
+    const body = { name: unique("Physics"), code: unique("P").slice(-20).toUpperCase() };
+    for (const { cookie } of [teacher, stranger]) await api("post", "/admin/departments", cookie, { ...body, headId: teacher.id }).expect(403);
+    await api("patch", `/admin/users/${teacher.id}`, admin.cookie, { role: "hod" }).expect(400);
 
-    const heir = await signUp({ name: "New Head", portal: "hod" });
-    expect(data(await api("get", "/admin/departments", admin.cookie)).free.map(({ id }) => id)).toContain(heir.id);
-    const appoint = (headId) => api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId });
-    await appoint(student.id).expect(409);
-    await appoint("nobody").expect(409);
-    await api("patch", `/admin/departments/${department.id}`, admin.cookie, {}).expect(400);
-    await appoint(heir.id).expect(200);
-    expect(data(await api("get", "/subjects", heir.cookie))).toHaveLength(2);
-    expect(data(await api("get", "/admin/departments", admin.cookie)).free.map(({ id }) => id)).not.toContain(heir.id);
+    expect((await listed()).teachers.map(({ id }) => id)).toContain(teacher.id);
+    const missing = await api("post", "/admin/departments", admin.cookie, {});
+    expect(missing.body.errors.map(({ field }) => field)).toEqual(["name", "code"]);
+    const department = await create("/admin/departments", admin.cookie, { ...body, headId: teacher.id });
+    expect(department).toMatchObject({ ...body, head: { id: teacher.id }, totals: { students: 0, teachers: 0 } });
+    for (const [field, twin] of [["code", { name: unique("Other"), code: body.code.toLowerCase() }], ["name", { name: body.name.toUpperCase(), code: unique("O").slice(-20) }]]) {
+      const refused = await api("post", "/admin/departments", admin.cookie, twin).expect(409);
+      expect(refused.body.errors[0].field).toBe(field);
+      const { id } = await create("/admin/departments", admin.cookie, { name: unique("Free"), code: unique("F").slice(-20) });
+      await api("patch", `/admin/departments/${id}`, admin.cookie, { [field]: twin[field] }).expect(409);
+    }
+    await api("patch", `/admin/departments/${department.id}`, admin.cookie, { name: body.name }).expect(200);
 
-    const busy = await openDepartment();
-    await appoint(busy.head.id).expect(409);
+    // The same account, still signed in, now runs it.
+    expect(await roleOf(teacher)).toBe("hod");
+    expect(data(await api("get", "/department", teacher.cookie).expect(200))).toMatchObject({ ...body, minimumAttendance: 75, _count: { students: 0, joinRequests: 0 } });
+    const { semester, subject } = await addClass(teacher.cookie);
+    expect(data(await api("get", "/subjects", teacher.cookie))).toEqual([expect.objectContaining({ id: subject.id, semesterId: semester.id })]);
+    expect((await listed()).teachers.map(({ id }) => id)).not.toContain(teacher.id);
   });
 
-  it("only lets an admin delete a department that is empty", async () => {
+  it("has to be an approved teacher without a department", async () => {
     const { department } = await start();
-    await api("delete", `/admin/departments/${department.id}`, admin.cookie).expect(409);
-    const empty = await openDepartment();
-    await api("delete", `/admin/departments/${empty.department.id}`, admin.cookie).expect(200);
-    await api("delete", `/admin/departments/${empty.department.id}`, admin.cookie).expect(404);
+    const { head: busy } = await openDepartment();
+    const waiting = await signUp({ portal: "teacher", approved: false });
+    const suspended = await signUp({ portal: "teacher" });
+    await api("patch", `/admin/users/${suspended.id}`, admin.cookie, { suspended: true }).expect(200);
+    for (const { id } of [stranger, admin, busy, waiting, suspended, { id: "nobody" }]) {
+      const refused = await appoint(department, id).expect(409);
+      expect(refused.body.errors[0].field).toBe("headId");
+    }
+    await api("patch", `/admin/departments/${department.id}`, admin.cookie, {}).expect(400);
+    expect((await listed()).departments.find(({ id }) => id === department.id)).toMatchObject({ head: { name: "Dr. Sana Iqbal" }, totals: { courses: 1, subjects: 2, students: 0, teachers: 1 } });
+
+    // One that couldn't get its head isn't left behind half finished.
+    const name = unique("Ghost");
+    await api("post", "/admin/departments", admin.cookie, { name, code: unique("G").slice(-20), headId: busy.id }).expect(409);
+    expect(await prisma.department.count({ where: { name } })).toBe(0);
   });
+
+  it("goes back to being a teacher when someone else takes over", async () => {
+    const { head, department, student, ask } = await start();
+    const heir = await signUp({ name: "New Head", portal: "teacher" });
+    await create("/teacher/request", heir.cookie, { departmentId: department.id });
+
+    await appoint(department, heir.id).expect(200);
+    expect([await roleOf(head), await roleOf(heir)]).toEqual(["teacher", "hod"]);
+    await api("get", "/courses", head.cookie).expect(403);
+    expect(data(await api("get", "/subjects", heir.cookie))).toHaveLength(2);
+    // They no longer wait to be let in.
+    expect(await requestsOf(heir)).toEqual([]);
+    await ask().expect(201);
+
+    await appoint(department, null).expect(200);
+    expect(await roleOf(heir)).toBe("teacher");
+    expect((await programmes(student)).some(({ id }) => id === department.id)).toBe(false);
+    await appoint(department, head.id).expect(200);
+    await api("patch", `/admin/users/${head.id}`, admin.cookie, { role: "teacher" }).expect(200);
+    expect(await prisma.department.findUnique({ where: { id: department.id } })).toMatchObject({ headId: null });
+  });
+
+  it("is one person, even when admins choose at the same moment", async () => {
+    const [first, second] = [(await openDepartment()).department, (await openDepartment()).department];
+    const [one, two] = [await signUp({ portal: "teacher" }), await signUp({ portal: "teacher" })];
+    // The same teacher for two departments, and two teachers for the same one.
+    expect((await Promise.all([appoint(first, one.id), appoint(second, one.id)])).map(({ status }) => status).sort()).toEqual([200, 409]);
+    await Promise.all([appoint(first, two.id), appoint(first, null)]);
+    const heads = (await prisma.department.findMany({ where: { headId: { not: null } }, select: { headId: true } })).map(({ headId }) => headId).sort();
+    expect((await prisma.user.findMany({ where: { role: "hod" }, select: { id: true } })).map(({ id }) => id).sort()).toEqual(heads);
+  });
+
+  it("marks the subjects they teach themselves, and no others", async () => {
+    const { head, department, records } = await seed();
+    const { id: teacherId } = await create("/teachers", head.cookie, { name: "Dr. Sana Iqbal", employeeId: unique("E"), email: head.email });
+    const { subject: own } = await addClass(head.cookie, { teacherId });
+    await create("/department/enroll", head.cookie, { subjectId: own.id, studentIds: [records.student.id] });
+    expect(data(await api("get", "/teacher", head.cookie).expect(200)).records).toEqual([expect.objectContaining({ id: teacherId, department: expect.objectContaining({ id: department.id }) })]);
+    expect(Object.fromEntries(data(await api("get", "/options", head.cookie)).subjects.map(({ id, mine }) => [id, mine]))).toEqual({ [own.id]: true, [records.subject.id]: false });
+
+    for (const [subject, canMark, status] of [[own, true, 200], [records.subject, false, 404]]) {
+      const about = { subjectId: subject.id };
+      expect(data(await api("get", `/register?subjectId=${subject.id}&date=2026-09-01`, head.cookie).expect(200)).canMark).toBe(canMark);
+      expect(data(await api("get", `/marksheet?subjectId=${subject.id}`, head.cookie).expect(200)).canMark).toBe(canMark);
+      await api("put", "/register", head.cookie, { ...about, date: "2026-09-01", marks: [{ studentId: records.student.id, status: "LATE" }] }).expect(status);
+      await api("put", "/marksheet", head.cookie, { ...about, totalMarks: 50, marks: [{ studentId: records.student.id, marks: 40 }] }).expect(status);
+    }
+    expect((await prisma.attendance.findUnique({ where: { id: records.attendance.id } })).status).toBe("PRESENT");
+  });
+});
+
+it("only lets an admin delete a department that is empty, and its head teaches again", async () => {
+  const { department } = await start();
+  await api("delete", `/admin/departments/${department.id}`, admin.cookie).expect(409);
+  const empty = await openDepartment();
+  await api("delete", `/admin/departments/${empty.department.id}`, admin.cookie).expect(200);
+  await api("delete", `/admin/departments/${empty.department.id}`, admin.cookie).expect(404);
+  expect(await prisma.user.findUnique({ where: { id: empty.head.id } })).toMatchObject({ role: "teacher" });
 });

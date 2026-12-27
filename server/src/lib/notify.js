@@ -59,7 +59,7 @@ const accountsOf = async (studentIds) => {
 
 /** The account of a teacher in a department's records, if they have one. */
 const teacherAccount = async (email) =>
-  email ? ((await prisma.user.findFirst({ where: { ...inUse, role: "teacher", email }, select: { id: true } }))?.id ?? null) : null;
+  email ? ((await prisma.user.findFirst({ where: { ...inUse, role: { in: ["teacher", "hod"] }, email }, select: { id: true } }))?.id ?? null) : null;
 
 const subjectName = async (id) => (await prisma.subject.findUnique({ where: { id }, select: { name: true } }))?.name;
 
@@ -260,13 +260,15 @@ export const requestAccepted = quietly(async ({ kind, recordId, userId }) => {
   await put([{ userId, key: "department", kind: "welcome", link: "/overview", title: `You're now a teacher in ${department.name}`, body: "Your subjects appear once the head of department gives them to you" }]);
 });
 
-/** An admin gave a department to someone else. */
-export const headChanged = quietly(async ({ name, head }, previous) =>
-  put([
-    ...(previous ? [{ userId: previous.id, key: "department", title: null }] : []),
-    ...(head ? [{ userId: head.id, key: "department", kind: "welcome", link: "/overview", title: `You're now the head of ${name}`, body: "Its courses, teachers and students are in your portal" }] : []),
-  ])
-);
+/** An admin gave a department to a teacher, or to someone else. */
+export const headChanged = quietly(async ({ name, head }, previous) => {
+  // Someone who was still asking to join a department isn't any more.
+  if (head) await prisma.notification.deleteMany({ where: { OR: [{ key: `request:${head.id}` }, { userId: head.id, key: "request" }] } });
+  await put([
+    ...(previous ? [{ userId: previous.id, key: "department", kind: "welcome", link: "/overview", title: `You're no longer the head of ${name}`, body: "Your account is a teacher account again" }] : []),
+    ...(head ? [{ userId: head.id, key: "department", kind: "welcome", link: "/overview", title: `You're now the head of ${name}`, body: "Its courses, semesters, subjects, teachers and students are in your portal" }] : []),
+  ]);
+});
 
 /** "a teacher account", "an HOD account" */
 const accountNames = { student: "a student", teacher: "a teacher", hod: "an HOD", admin: "an admin" };
@@ -290,7 +292,7 @@ export const accountWaiting = quietly(async (user) => {
     inBackground(
       sendEmail({
         to: email,
-        subject: `New ${user.role === "hod" ? "HOD" : user.role} account to approve`,
+        subject: `New ${user.role} account to approve`,
         title: `${user.name} wants ${accountNames[user.role]} account`,
         body: `${user.email} has confirmed the address and is waiting. Approve or disapprove the account at ${env.APP_URL}/admin/users?status=waiting`,
       })
@@ -314,7 +316,6 @@ const decisionEmail = {
 const nextSteps = {
   student: "Ask to be enrolled in your semester to see your classes",
   teacher: "Ask to join your department to see your subjects",
-  hod: "Set up your department to get started",
 };
 
 /** An admin decided. The other admins no longer have to. */

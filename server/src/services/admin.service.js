@@ -97,6 +97,7 @@ export const updateUser = async (admin, id, { role, approval, suspended }) => {
     }),
     ...(suspended ? [prisma.session.deleteMany({ where: { userId: id } })] : []),
     // A new role is a new start: nobody keeps a department, or a place in the queue for one.
+    // Becoming a head goes the other way round, by being given a department.
     ...(role && role !== before.role
       ? [prisma.department.updateMany({ where: { headId: id }, data: { headId: null } }), prisma.joinRequest.deleteMany({ where: { userId: id } })]
       : []),
@@ -154,13 +155,21 @@ const departmentFields = {
 };
 const presentDepartment = ({ _count: totals, ...department }) => ({ ...department, totals });
 
-/** Every department with its head and how much it keeps, and the heads who have none yet. */
+/** Every department with its head and how much it keeps, and the teachers who could become one. */
 export const listDepartments = async () => {
-  const [departments, free] = await Promise.all([
+  const [departments, teachers] = await Promise.all([
     prisma.department.findMany({ select: departmentFields, orderBy: { name: "asc" } }),
-    prisma.user.findMany({ where: { ...statusWhere.active, role: "hod", department: null }, select: personFields, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { ...statusWhere.active, role: "teacher" }, select: personFields, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1000 }),
   ]);
-  return { departments: departments.map(presentDepartment), free };
+  const staff = await prisma.teacher.findMany({
+    where: { isActive: true, email: { in: teachers.map(({ email }) => email) } },
+    select: { email: true, departmentId: true },
+  });
+  const places = Map.groupBy(staff, ({ email }) => email);
+  return {
+    departments: departments.map(presentDepartment),
+    teachers: teachers.map((teacher) => ({ ...teacher, departmentIds: (places.get(teacher.email) ?? []).map(({ departmentId }) => departmentId) })),
+  };
 };
 
 const findDepartment = async (id) => {
@@ -169,23 +178,61 @@ const findDepartment = async (id) => {
   return presentDepartment(department);
 };
 
-/** Hands a department to someone else, or leaves it without a head for now. */
-export const appointHead = async (id, { headId }) => {
-  const before = await findDepartment(id);
+/**
+ * A head is always a teacher who was given a department. The role comes with the
+ * department, and goes back to teacher when someone else takes over.
+ */
+const setHead = async (tx, id, headId) => {
+  // Two admins choosing at the same time take turns.
+  const [{ headId: before }] = await tx.$queryRaw`SELECT "headId" FROM "Department" WHERE "id" = ${id} FOR UPDATE`;
+  if (before === headId) return;
+
   if (headId) {
-    const head = await prisma.user.findFirst({ where: { id: headId, role: "hod", ...statusWhere.active }, select: { department: { select: { id: true, name: true } } } });
-    if (!head) throw conflict("Only an approved head of department account can be given a department.");
-    if (head.department && head.department.id !== id) throw conflict(`They already run ${head.department.name}.`);
+    const { count } = await tx.user.updateMany({ where: { id: headId, role: "teacher", ...statusWhere.active }, data: { role: "hod" } });
+    if (!count) throw conflict("Choose an approved teacher who isn't the head of another department.", [{ field: "headId", message: "Choose an approved teacher" }]);
+    await tx.joinRequest.deleteMany({ where: { userId: headId } });
   }
-  await prisma.department.update({ where: { id }, data: { headId } });
+  if (before) await tx.user.updateMany({ where: { id: before, role: "hod" }, data: { role: "teacher" } });
+  await tx.department.update({ where: { id }, data: { headId } });
+};
+
+/** The database tells "Physics" from "physics". People don't. */
+const refuseTwin = async (name, id) => {
+  if (name === undefined) return;
+  const twin = await prisma.department.findFirst({ where: { name: { equals: literal(name), mode: "insensitive" }, NOT: { id } }, select: { name: true } });
+  if (twin) throw conflict(`There already is a department called ${twin.name}.`, [{ field: "name", message: "Already the name of a department" }]);
+};
+
+export const createDepartment = async ({ headId, ...body }) => {
+  await refuseTwin(body.name);
+  const id = await prisma.$transaction(async (tx) => {
+    const department = await tx.department.create({ data: body, select: { id: true } });
+    if (headId) await setHead(tx, department.id, headId);
+    return department.id;
+  });
+  return findDepartment(id);
+};
+
+/** Renames a department, gives it to another teacher, or leaves it without a head for now. */
+export const updateDepartment = async (id, { headId, ...body }) => {
+  const before = await findDepartment(id);
+  await refuseTwin(body.name, id);
+  await prisma.$transaction(async (tx) => {
+    if (Object.keys(body).length) await tx.department.update({ where: { id }, data: body });
+    if (headId !== undefined) await setHead(tx, id, headId);
+  });
   return { before, department: await findDepartment(id) };
 };
 
 /** Only an empty one. What a department keeps is not an admin's to throw away. */
 export const deleteDepartment = async (id) => {
-  const { totals } = await findDepartment(id);
-  if (Object.values(totals).some(Boolean)) throw conflict("This department still has records. Its head has to clear them first.");
-  await prisma.department.delete({ where: { id } });
+  const department = await findDepartment(id);
+  if (Object.values(department.totals).some(Boolean)) throw conflict("This department still has records. Its head has to clear them first.");
+  await prisma.$transaction(async (tx) => {
+    await setHead(tx, id, null);
+    await tx.department.delete({ where: { id } });
+  });
+  return department;
 };
 
 export const getActivity = async ({ days }) => {

@@ -16,17 +16,18 @@ export const schemas = {
 
 const router = Router();
 
-router.use(requireRole("teacher"));
-
-/** Where they work, and the request that is still waiting. */
-router.get("/", async (req, res) => {
+/** Where they work, and the request that is still waiting. Heads of department teach too. */
+router.get("/", requireRole("hod", "teacher"), async (req, res) => {
   const [records, request] = await Promise.all([getTeacherRecords(req.user), getOwnRequest(req.user)]);
   res.json({ success: true, data: { records, request } });
 });
 
-router.get("/photo/:id", async (req, res) => {
+router.get("/photo/:id", requireRole("hod", "teacher"), async (req, res) => {
   sendPhoto(req, res, await getOwnTeacherPhoto(req.user, req.params.id));
 });
+
+// Asking to join a department is for teachers. A head already has one.
+router.use(requireRole("teacher"));
 
 router.get("/departments", async (req, res) => {
   res.json({ success: true, data: await listDepartments() });

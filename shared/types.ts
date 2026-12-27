@@ -15,7 +15,7 @@ export type Options = {
   departments: Department[];
   courses: { id: Id; name: string; code: string }[];
   semesters: { id: Id; name: string; number: number; status: SemesterStatus; openToRequests: boolean; courseId: Id; course: { code: string } }[];
-  subjects: { id: Id; name: string; code: string; semesterId: Id; teacherId: Id | null; _count: { enrollments: number } }[];
+  subjects: { id: Id; name: string; code: string; semesterId: Id; teacherId: Id | null; /** Whether whoever is signed in teaches it. */ mine: boolean; _count: { enrollments: number } }[];
   teachers: { id: Id; name: string }[];
 };
 export type SemesterStatus = "UPCOMING" | "ACTIVE" | "COMPLETED";
@@ -35,10 +35,11 @@ export type RegisterStudent = {
   attended: number;
   classes: number;
 };
-export type Register = { subject: SubjectHeader; date: string; days: string[]; students: RegisterStudent[] };
+export type Register = { subject: SubjectHeader; /** Only the one who teaches a subject marks it. */ canMark: boolean; date: string; days: string[]; students: RegisterStudent[] };
 
 export type Marksheet = {
   subject: SubjectHeader;
+  canMark: boolean;
   totalMarks: number;
   students: {
     id: Id;
@@ -211,8 +212,9 @@ export type AdminDepartment = {
   head: Head | null;
   totals: Record<"students" | "teachers" | "courses" | "subjects", number>;
 };
-/** `free` are the heads of department who don't run one yet. */
-export type AdminDepartments = { departments: AdminDepartment[]; free: Head[] };
+/** An approved teacher, who can be made the head of a department. */
+export type Candidate = Head & { departmentIds: Id[] };
+export type AdminDepartments = { departments: AdminDepartment[]; teachers: Candidate[] };
 
 export type ActivityEvent = {
   id: Id;

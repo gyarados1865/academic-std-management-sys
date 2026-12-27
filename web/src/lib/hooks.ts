@@ -78,16 +78,16 @@ export const useTeacherHome = (enabled = true) =>
 /** What a department keeps about the person who is signed in. */
 export const useOwnRecords = (role: Portal): OwnRecord[] | undefined => {
   const student = useStudentHome(role === "student").data;
-  const teacher = useTeacherHome(role === "teacher").data;
+  const teacher = useTeacherHome(role === "teacher" || role === "hod").data;
   return (student ?? teacher)?.records;
 };
 
 /** A student's request to be enrolled, waiting or declined. */
 export const useOwnRequest = () => useQuery({ queryKey: ["own-request"], queryFn: () => api<{ data: OwnRequest | null }>("/student/request").then(({ data }) => data) });
 
-/** The head's own department, or nothing if it still has to be set up. */
+/** The head's own department, with how much is in it. */
 export const useDepartment = (enabled = true) =>
-  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment | null }>("/department").then(({ data }) => data), enabled });
+  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment }>("/department").then(({ data }) => data), enabled });
 
 /** Students and teachers asking to be let into the department. */
 export const useRequests = () => useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/department/requests").then(({ data }) => data) });

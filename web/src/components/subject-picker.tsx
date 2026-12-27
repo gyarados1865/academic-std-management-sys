@@ -3,15 +3,30 @@ import { Link } from "react-router";
 import type { Options, Portal } from "@shared/types";
 import { Card, Empty, Select, buttonClass } from "./ui";
 
-export const SubjectPicker = ({ options, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => (
-  <Select label="Subject" value={value} onChange={(event) => onChange(event.target.value)}>
-    {options.subjects.map(({ id, name, code }) => (
-      <option key={id} value={id}>
-        {code} {name}
-      </option>
-    ))}
-  </Select>
-);
+const choices = (subjects: Options["subjects"]) =>
+  subjects.map(({ id, name, code }) => (
+    <option key={id} value={id}>
+      {code} {name}
+    </option>
+  ));
+
+/** A head of department who also teaches finds their own subjects first. */
+export const SubjectPicker = ({ options: { subjects }, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => {
+  const mine = subjects.filter((subject) => subject.mine);
+  const others = subjects.filter((subject) => !subject.mine);
+  return (
+    <Select label="Subject" value={value} onChange={(event) => onChange(event.target.value)}>
+      {mine.length && others.length ? (
+        <>
+          <optgroup label="You teach">{choices(mine)}</optgroup>
+          <optgroup label="Others teach">{choices(others)}</optgroup>
+        </>
+      ) : (
+        choices(subjects)
+      )}
+    </Select>
+  );
+};
 
 export const NoSubjects = ({ role }: { role: Portal }) => (
   <Card>

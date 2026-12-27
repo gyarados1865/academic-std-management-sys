@@ -6,7 +6,6 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NewDepartment } from "@/components/department-form";
 import { HeaderActions, PortalTabs } from "@/components/tabs";
 import { Brand } from "@/components/logo";
 import { Failed, Loading, Page } from "@/components/ui";
@@ -18,7 +17,6 @@ export default function HeadTabs() {
   const { top } = useSafeAreaInsets();
   const { data: department, error, refetch } = useDepartment();
 
-  // Without a department there is nothing to show a head yet, except their own account.
   if (!department)
     return (
       <View style={{ flex: 1, paddingTop: top, backgroundColor: colors.page }}>
@@ -26,7 +24,7 @@ export default function HeadTabs() {
           <Brand size={42} />
           <HeaderActions />
         </View>
-        {department === null ? <NewDepartment /> : <Page>{error ? <Failed error={error} retry={refetch} /> : <Loading rows={8} />}</Page>}
+        <Page>{error ? <Failed error={error} retry={refetch} /> : <Loading rows={8} />}</Page>
       </View>
     );
 

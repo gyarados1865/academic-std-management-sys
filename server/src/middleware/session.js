@@ -36,19 +36,21 @@ export const requireRole =
     next();
   };
 
+/** The subjects the caller teaches. For marking, where being the head of department makes no difference. */
+export const loadTeaching = async (req, res, next) => {
+  const teachers = await prisma.teacher.findMany({ where: { email: req.user.email.toLowerCase(), isActive: true }, select: { id: true } });
+  req.scope = teacherScope(teachers.map((teacher) => teacher.id));
+  next();
+};
+
 /** Works out what the caller may reach. Admins look after accounts, and never get this far. */
 export const loadScope = async (req, res, next) => {
-  const { id, role, email } = req.user;
-  if (role === "hod") {
-    const department = await prisma.department.findUnique({ where: { headId: id }, select: { id: true } });
-    if (!department) throw new AppError(409, "NO_DEPARTMENT", "Set up your department first.");
-    req.scope = headScope(department.id);
-  } else if (role === "teacher") {
-    const teachers = await prisma.teacher.findMany({ where: { email: email.toLowerCase(), isActive: true }, select: { id: true } });
-    req.scope = teacherScope(teachers.map((teacher) => teacher.id));
-  } else {
-    throw forbidden();
-  }
+  const { id, role } = req.user;
+  if (role === "teacher") return loadTeaching(req, res, next);
+  if (role !== "hod") throw forbidden();
+  const department = await prisma.department.findUnique({ where: { headId: id }, select: { id: true } });
+  if (!department) throw new AppError(409, "NO_DEPARTMENT", "You don't have a department. Ask an admin to give you one.");
+  req.scope = headScope(department.id);
   next();
 };
 

@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../src/app.js";
 import { outbox } from "../src/lib/email.js";
 import prisma from "../src/lib/prisma.js";
+import { createDepartment } from "../src/services/admin.service.js";
 
 export const ORIGIN = "http://localhost:5173";
 export const PASSWORD = "correct horse battery";
@@ -54,10 +55,10 @@ export const create = async (path, cookie, body) => {
   return response.body.data;
 };
 
-/** A head of department whose department is still empty. */
+/** An empty department, and the teacher an admin made its head. */
 export const openDepartment = async ({ name = "Dr. Sana Iqbal" } = {}) => {
-  const head = await signUp({ name, portal: "hod" });
-  const department = await create("/department", head.cookie, { name: unique("Dept"), code: unique("D").slice(-20) });
+  const head = await signUp({ name, portal: "teacher" });
+  const department = await createDepartment({ name: unique("Dept"), code: unique("D").slice(-20), headId: head.id });
   return { head, department };
 };
 

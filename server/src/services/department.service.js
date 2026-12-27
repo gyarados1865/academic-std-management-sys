@@ -17,28 +17,21 @@ const TABLES = [
 
 const departmentFields = { id: true, name: true, code: true, description: true, minimumAttendance: true };
 
-/** The department someone is the head of, or nothing if they still have to set it up. */
-export const getOwnDepartment = (user) =>
+/** The head's own department, with how much is in it. */
+export const getOwnDepartment = ({ departmentId }) =>
   prisma.department.findUnique({
-    where: { headId: user.id },
+    where: { id: departmentId },
     select: {
       ...departmentFields,
       _count: { select: { teachers: { where: { isActive: true } }, students: { where: { isActive: true } }, courses: true, semesters: true, subjects: true, joinRequests: { where: { status: "PENDING" } } } },
     },
   });
 
-export const createDepartment = async (user, body) => {
-  if (await prisma.department.count({ where: { headId: user.id } })) {
-    throw conflict("You already have a department.");
-  }
-  return prisma.department.create({ data: { ...body, headId: user.id }, select: departmentFields });
-};
-
 export const updateDepartment = ({ departmentId }, body) =>
   prisma.department.update({ where: { id: departmentId }, data: body, select: departmentFields });
 
 /** Short lists for the dropdowns. A teacher only gets the subjects they teach, and what those are part of. */
-export const getOptions = async (scope) => {
+export const getOptions = async (scope, user) => {
   const mine = subjectsIn(scope);
   const parents = isHead(scope) ? mine : { subjects: { some: mine } };
   const [departments, courses, semesters, subjects, teachers] = await Promise.all([
@@ -61,13 +54,22 @@ export const getOptions = async (scope) => {
         code: true,
         semesterId: true,
         teacherId: true,
+        teacher: { select: { email: true, isActive: true } },
         _count: { select: { enrollments: { where: { status: "ENROLLED", ...recordsIn(scope) } } } },
       },
       orderBy: { code: "asc" },
     }),
     isHead(scope) ? prisma.teacher.findMany({ where: { ...mine, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
   ]);
-  return { departments, courses, semesters, subjects, teachers };
+  const email = user.email.toLowerCase();
+  return {
+    departments,
+    courses,
+    semesters,
+    // A head of department can teach as well, so the pages have to know which subjects are their own.
+    subjects: subjects.map(({ teacher, ...subject }) => ({ ...subject, mine: Boolean(teacher?.isActive) && teacher.email === email })),
+    teachers,
+  };
 };
 
 /** Everything a department keeps, for its head to download. */

@@ -12,13 +12,13 @@ export const portals: Record<Portal, { label: string; home: string; does: string
     label: "Teacher",
     home: "/overview",
     does: "Mark registers and enter results",
-    signUpNote: "Once an admin approves your account, ask to join your department. Its head gives you the subjects you teach.",
+    signUpNote: "Once an admin approves your account, ask to join your department. Its head gives you the subjects you teach. If you run a department yourself, an admin then makes you its HOD.",
   },
   hod: {
     label: "HOD",
     home: "/overview",
-    does: "Run the courses, teachers and students of your department",
-    signUpNote: "For heads of department. Once an admin approves your account, you set up your department with its courses, semesters, subjects and teachers.",
+    does: "Run your department's courses, semesters, subjects and teachers",
+    signUpNote: "",
   },
   admin: {
     label: "Admin",
@@ -27,8 +27,11 @@ export const portals: Record<Portal, { label: string; home: string; does: string
     signUpNote: "",
   },
 };
-/** The ones anyone can sign up for. Admins come in through a door of their own. */
+/** The three on the front page. Admins come in through a door of their own. */
 export const PUBLIC_PORTALS: Portal[] = ["student", "teacher", "hod"];
+/** The ones anyone can sign up for. A head of department starts as a teacher, and is given a department by an admin. */
+export const SIGN_UP_PORTALS: Portal[] = ["student", "teacher"];
+export const signUpPortal = (asked?: Portal | null): Portal => (asked === "teacher" || asked === "hod" ? "teacher" : "student");
 export const PORTALS = Object.keys(portals) as Portal[];
 export const isPortal = (value: unknown): value is Portal => PORTALS.includes(value as Portal);
 

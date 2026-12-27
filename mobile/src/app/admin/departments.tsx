@@ -1,12 +1,13 @@
 import { day, plural } from "@shared/format";
-import type { AdminDepartment, AdminDepartments as Data } from "@shared/types";
+import { headChoices, headWords } from "@shared/heads";
+import type { AdminDepartment, AdminDepartments as Data, Candidate } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { refreshAccounts } from "@/components/approval";
 import { Avatar } from "@/components/avatar";
-import { Select } from "@/components/fields";
+import { Input, Select } from "@/components/fields";
 import { Confirm, Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
@@ -14,41 +15,53 @@ import { Button, Card, Empty, Failed, Loading, Notice, Page, StatusDot } from "@
 import { api } from "@/lib/api";
 import { useSubmit } from "@/lib/hooks";
 
-const HeadSheet = ({ department, free, onClose }: { department: AdminDepartment; free: Data["free"]; onClose: () => void }) => {
+const named = ({ id, name, email }: Pick<Candidate, "id" | "name" | "email">, note = ""): [string, string] => [id, `${name}, ${email}${note}`];
+
+/** Adds a department, or changes one. Its head is chosen among the teachers. */
+const DepartmentSheet = ({ department, teachers, onClose }: { department: AdminDepartment | null; teachers: Candidate[]; onClose: () => void }) => {
   const toast = useToast();
-  const { head } = department;
+  const head = department?.head ?? null;
+  const [name, setName] = useState(department?.name ?? "");
+  const [code, setCode] = useState(department?.code ?? "");
   const [headId, setHeadId] = useState(head?.id ?? "");
-  const { submit, busy, message } = useSubmit(async () => {
-    await api(`/admin/departments/${department.id}`, { method: "PATCH", body: { headId: headId || null } });
+  const { here, others } = headChoices(department, teachers);
+  const { submit, busy, fields, message } = useSubmit(async () => {
+    await api(`/admin/departments${department ? `/${department.id}` : ""}`, { method: department ? "PATCH" : "POST", body: { name, code, headId: headId || null } });
     await refreshAccounts();
-    toast(headId ? `${free.find(({ id }) => id === headId)?.name ?? "They"} now runs ${department.name}` : `${department.name} has no head now`, { saved: Boolean(headId) });
+    const chosen = headId !== (head?.id ?? "") && teachers.find(({ id }) => id === headId);
+    toast(chosen ? `${chosen.name} now runs ${name}` : department ? "Changes saved" : `${name} added`, { saved: true });
     onClose();
   });
+  const same = department && name === department.name && code === department.code && headId === (head?.id ?? "");
   return (
     <Sheet
-      title={`Head of ${department.name}`}
+      title={department?.name ?? "Add a department"}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onPress={onClose}>
             Cancel
           </Button>
-          <Button busy={busy} disabled={headId === (head?.id ?? "")} onPress={() => submit()}>
-            Save
+          <Button busy={busy} disabled={Boolean(same) || name.trim().length < 2 || code.trim().length < 2} onPress={() => submit()}>
+            {department ? "Save" : "Add department"}
           </Button>
         </>
       }
     >
-      <Text tone="text2">
-        The head gets everything the department keeps: its courses, teachers, students and their marks.{head ? " The one before loses it, and keeps their account." : ""}
+      <Input label="Name" value={name} onChangeText={setName} error={fields.name} hint="Like Computer Science" maxLength={100} />
+      <Input label="Code" value={code} onChangeText={setCode} error={fields.code} hint="Short and unique, like CS" maxLength={20} autoCapitalize="characters" autoCorrect={false} />
+      <Select
+        label="Head of department"
+        value={headId}
+        choices={[["", "Nobody for now"], ...(head ? [named(head)] : []), ...here.map((teacher) => named(teacher, " (teaches here)")), ...others.map((teacher) => named(teacher))]}
+        onChange={setHeadId}
+        error={fields.headId}
+        hint={!teachers.length && !head ? headWords.nobody : head && headId !== head.id ? headWords.replaces(head.name) : undefined}
+      />
+      <Text size="sm" tone="text2">
+        {headWords.does}
       </Text>
-      <Select label="Head of department" value={headId} choices={[["", "Nobody for now"], ...[...(head ? [head] : []), ...free].map(({ id, name, email }): [string, string] => [id, `${name}, ${email}`])]} onChange={setHeadId} />
-      {!free.length && (
-        <Text size="sm" tone="text2">
-          Nobody else is free. A new head signs up in the HOD portal, or you change someone's portal under Users.
-        </Text>
-      )}
-      {message ? <Notice>{message}</Notice> : null}
+      {message && !Object.keys(fields).length ? <Notice>{message}</Notice> : null}
     </Sheet>
   );
 };
@@ -56,21 +69,22 @@ const HeadSheet = ({ department, free, onClose }: { department: AdminDepartment;
 /** Who runs which department. Its records stay closed to admins. */
 export default function AdminDepartments() {
   const toast = useToast();
-  const [choosing, setChoosing] = useState<AdminDepartment | null>(null);
+  const [editing, setEditing] = useState<AdminDepartment | "new" | null>(null);
   const [removing, setRemoving] = useState<AdminDepartment | null>(null);
   const query = useQuery({ queryKey: ["admin", "departments"], queryFn: () => api<{ data: Data }>("/admin/departments").then(({ data }) => data) });
   if (!query.data) return <Page>{query.error ? <Failed error={query.error} retry={query.refetch} /> : <Loading rows={8} />}</Page>;
-  const { departments, free } = query.data;
+  const { departments, teachers } = query.data;
 
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching}>
       <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
-        {free.length ? `${plural(free.length, "head")} without a department: ${free.map(({ name }) => name).join(", ")}` : "Choose who runs each one. What's inside stays with its head, teachers and students"}
+        Add each one and choose a teacher as its head. What's inside stays with them, their teachers and students
       </Text>
+      {departments.length > 0 && <Button onPress={() => setEditing("new")}>Add department</Button>}
       {departments.length === 0 && (
         <Card>
-          <Empty drawing="school" title="No departments yet">
-            A head of department sets theirs up after you approve their account.
+          <Empty drawing="school" title="No departments yet" action={<Button onPress={() => setEditing("new")}>Add department</Button>}>
+            Add the first one, and choose a teacher as its head. They set up the courses, semesters and subjects.
           </Empty>
         </Card>
       )}
@@ -104,8 +118,8 @@ export default function AdminDepartments() {
               <StatusDot tone="amber">Needs a head</StatusDot>
             )}
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button small variant={head ? "secondary" : "primary"} label={`${head ? "Change" : "Choose"} the head of ${name}`} onPress={() => setChoosing(department)}>
-                {head ? "Change head" : "Choose a head"}
+              <Button small variant={head ? "secondary" : "primary"} label={head ? `Change ${name}` : `Choose the head of ${name}`} onPress={() => setEditing(department)}>
+                {head ? "Change" : "Choose a head"}
               </Button>
               {empty && (
                 <Button small variant="quiet" label={`Delete ${name}`} onPress={() => setRemoving(department)}>
@@ -116,12 +130,12 @@ export default function AdminDepartments() {
           </Card>
         );
       })}
-      {choosing && <HeadSheet department={choosing} free={free} onClose={() => setChoosing(null)} />}
+      {editing && <DepartmentSheet department={editing === "new" ? null : editing} teachers={teachers} onClose={() => setEditing(null)} />}
       {removing && (
         <Confirm
           title={`Delete ${removing.name}?`}
           action="Delete department"
-          body="It has no records. Its head keeps their account and can set up another one."
+          body={`It has no records.${removing.head ? ` ${headWords.replaces(removing.head.name)}.` : ""}`}
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
             await api(`/admin/departments/${removing.id}`, { method: "DELETE" });

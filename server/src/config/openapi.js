@@ -185,7 +185,7 @@ const authPaths = {
     name: Joi.string().min(2).max(80).required(),
     email: address,
     password,
-    portal: Joi.string().valid("student", "teacher", "hod").default("teacher"),
+    portal: Joi.string().valid("student", "teacher").default("teacher"),
   }),
   "/api/auth/email-otp/verify-email": account("Confirm the email address and sign in", {
     email: address,
@@ -217,9 +217,8 @@ const headFails = [400, 401, 403, 404, 409];
 
 const departmentPaths = {
   "/api/department": {
-    get: operation(HEAD, "Your department, or null when you still have to set it up", { fails: [401, 403] }),
-    post: operation(HEAD, "Set up your department", { body: department.create, fails: [400, 401, 403, 409] }),
-    patch: operation(HEAD, "Change its name, code or minimum attendance", { body: department.update, fails: [400, 401, 403, 409] }),
+    get: operation(HEAD, "Your department, and how much is in it", { fails: [401, 403, 409] }),
+    patch: operation(HEAD, "Change its description or minimum attendance", { body: department.update, fails: [400, 401, 403, 409] }),
   },
   "/api/department/requests": {
     get: operation(HEAD, "Students asking to be enrolled and teachers asking to join", { fails: [401, 403, 409] }),
@@ -338,10 +337,11 @@ const adminPaths = {
     post: operation("Admin", "Sign an account out everywhere", { id: true, fails: adminFails }),
   },
   "/api/admin/departments": {
-    get: operation("Admin", "Every department, with its head and totals", { fails: [401, 403] }),
+    get: operation("Admin", "Every department with its head and totals, and the teachers who could become one", { fails: [401, 403] }),
+    post: operation("Admin", "Add a department, and choose a teacher as its head", { body: admin.createDepartment, fails: [400, 401, 403, 409] }),
   },
   "/api/admin/departments/{id}": {
-    patch: operation("Admin", "Give a department to another head, or to nobody", { id: true, body: admin.department, fails: [...adminFails, 409] }),
+    patch: operation("Admin", "Rename a department, or make another teacher its head", { id: true, body: admin.updateDepartment, fails: [...adminFails, 409] }),
     delete: operation("Admin", "Delete a department that keeps no records", { id: true, fails: [...adminFails, 409] }),
   },
   "/api/admin/activity": {

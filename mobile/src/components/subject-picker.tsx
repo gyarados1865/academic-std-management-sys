@@ -6,7 +6,13 @@ import { useUser } from "@/lib/hooks";
 import { Select } from "./fields";
 import { Button, Card, Empty } from "./ui";
 
-export const subjectChoices = (options: Options): Choice[] => choicesFor({ from: "subjects" }, options);
+/** A head of department who also teaches finds their own subjects first. */
+export const subjectChoices = (options: Options): Choice[] => {
+  const mine = options.subjects.filter((subject) => subject.mine);
+  const others = options.subjects.filter((subject) => !subject.mine);
+  const list = (subjects: Options["subjects"]) => choicesFor({ from: "subjects" }, { ...options, subjects });
+  return mine.length && others.length ? [...list(mine).map(([id, label]): Choice => [id, `${label} (yours)`]), ...list(others)] : list(options.subjects);
+};
 
 export const SubjectPicker = ({ options, value, onChange }: { options: Options; value: string; onChange: (id: string) => void }) => (
   <Select label="Subject" value={value} choices={subjectChoices(options)} onChange={onChange} />

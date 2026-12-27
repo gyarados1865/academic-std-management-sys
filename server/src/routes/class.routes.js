@@ -5,7 +5,7 @@ import { logActivity } from "../lib/activity.js";
 import { choice, day, id, whole } from "../lib/fields.js";
 import { photo, sendPhoto } from "../lib/photo.js";
 import { departmentOnly, studentsIn } from "../lib/scope.js";
-import { loadScope, requireRole } from "../middleware/session.js";
+import { loadScope, loadTeaching, requireRole } from "../middleware/session.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
 import { getAnalytics } from "../services/analytics.service.js";
 import { getOptions } from "../services/department.service.js";
@@ -59,13 +59,13 @@ export const schemas = {
 
 const router = Router();
 
-/** Heads can look at any class in their department. Only its own teacher marks it. */
+/** Heads can look at any class in their department. Only the one who teaches it marks it. */
 const staff = [requireRole("hod", "teacher"), loadScope];
 const head = [requireRole("hod"), loadScope];
-const teacher = [requireRole("teacher"), loadScope];
+const marking = [requireRole("hod", "teacher"), loadTeaching];
 
 router.get("/options", staff, async (req, res) => {
-  res.json({ success: true, data: await getOptions(req.scope) });
+  res.json({ success: true, data: await getOptions(req.scope, req.user) });
 });
 
 router.get("/analytics", staff, validateQuery(schemas.analytics), async (req, res) => {
@@ -73,20 +73,20 @@ router.get("/analytics", staff, validateQuery(schemas.analytics), async (req, re
 });
 
 router.get("/register", staff, validateQuery(schemas.registerQuery), async (req, res) => {
-  res.json({ success: true, data: await getRegister(req.scope, req.filters) });
+  res.json({ success: true, data: await getRegister(req.scope, req.filters, req.user) });
 });
 
-router.put("/register", teacher, validateBody(schemas.register), async (req, res) => {
+router.put("/register", marking, validateBody(schemas.register), async (req, res) => {
   await saveRegister(req.scope, req.body);
   await logActivity(req.user.id, "register.marked", "attendance", req.body.marks.length);
   res.json({ success: true, message: "Register saved." });
 });
 
 router.get("/marksheet", staff, validateQuery(schemas.marksheetQuery), async (req, res) => {
-  res.json({ success: true, data: await getMarksheet(req.scope, req.filters) });
+  res.json({ success: true, data: await getMarksheet(req.scope, req.filters, req.user) });
 });
 
-router.put("/marksheet", teacher, validateBody(schemas.marksheet), async (req, res) => {
+router.put("/marksheet", marking, validateBody(schemas.marksheet), async (req, res) => {
   await saveMarksheet(req.scope, req.body);
   await logActivity(req.user.id, "marks.entered", "result", req.body.marks.length);
   res.json({ success: true, message: "Marks saved." });

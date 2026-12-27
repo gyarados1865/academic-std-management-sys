@@ -8,7 +8,7 @@ import { type ReactNode, memo, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 
 import { api, queryClient } from "@/lib/api";
-import { useOptions, useSubmit, useUser } from "@/lib/hooks";
+import { useOptions, useSubmit } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 import { Avatar } from "./avatar";
 import { DateField } from "./date-field";
@@ -84,10 +84,9 @@ const direct: Guard = (change) => change();
 type SheetProps = { register: Register; controls: (guard: Guard) => React.ReactNode; /** Lets the page around it ask before replacing this register. */ guarding: React.RefObject<Guard> };
 
 const Sheet = ({ register, controls, guarding }: SheetProps) => {
-  const canMark = useUser().role === "teacher";
   const { width } = useWindowDimensions();
   const toast = useToast();
-  const { students, days, date, subject } = register;
+  const { students, days, date, subject, canMark } = register;
 
   const saved: Marks = Object.fromEntries(students.map(({ id, marks }) => [id, marks[date]]));
   const [changes, setChanges] = useState<Marks>({});
@@ -180,7 +179,7 @@ const Sheet = ({ register, controls, guarding }: SheetProps) => {
   );
 };
 
-/** The register of one class on one day. Its teacher marks it, and the head of department can read it. */
+/** The register of one class on one day. Whoever teaches it marks it, and the head of department can read it. */
 export const RegisterScreen = ({ header }: { header: (options: { headerRight: () => ReactNode }) => ReactNode }) => {
   const router = useRouter();
   const options = useOptions();

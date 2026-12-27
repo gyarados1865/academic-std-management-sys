@@ -1,6 +1,7 @@
 import { activityLabel, ago, day, number } from "@shared/format";
+import { headWords } from "@shared/heads";
 import { PORTALS, accountKind, accountStatus, accountStatusLabel, isPortal, portalName, portals } from "@shared/portals";
-import type { AdminUser, Portal } from "@shared/types";
+import type { AdminDepartments, AdminUser, Portal } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -16,6 +17,70 @@ import { Button, Empty, Facts, Failed, Loading, Notice, Row, Slab } from "@/comp
 import { api } from "@/lib/api";
 import { useDebounced, useList, useSubmit, useUser } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
+
+/** Upgrades a teacher, by giving them a department. */
+const HeadSheet = ({ user, onClose, onLeave }: { user: AdminUser; onClose: () => void; onLeave: () => void }) => {
+  const toast = useToast();
+  const router = useRouter();
+  const [chosen, setChosen] = useState("");
+  const query = useQuery({ queryKey: ["admin", "departments"], queryFn: () => api<{ data: AdminDepartments }>("/admin/departments").then(({ data }) => data) });
+  const departments = query.data?.departments ?? [];
+  // One without a head comes first, since that is usually why someone is here.
+  const department = departments.find(({ id }) => id === chosen) ?? departments.find(({ head }) => !head) ?? departments[0];
+  const { submit, busy, message } = useSubmit(async () => {
+    await api(`/admin/departments/${department!.id}`, { method: "PATCH", body: { headId: user.id } });
+    await refreshAccounts();
+    toast(`${user.name} now runs ${department!.name}`, { saved: true });
+    onClose();
+  });
+  const none = Boolean(query.data) && !department;
+  return (
+    <Sheet
+      title={`Make ${user.name} an HOD`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onPress={onClose}>
+            Cancel
+          </Button>
+          <Button
+            busy={busy}
+            disabled={!department && !none}
+            onPress={() => {
+              if (!none) return void submit();
+              onLeave();
+              router.navigate("/admin/departments");
+            }}
+          >
+            {none ? "Go to departments" : "Make HOD"}
+          </Button>
+        </>
+      }
+    >
+      {query.error ? (
+        <Failed error={query.error} retry={query.refetch} />
+      ) : !query.data ? (
+        <Loading rows={3} />
+      ) : (
+        <>
+          <Text tone="text2">{headWords.does}</Text>
+          {department ? (
+            <Select
+              label="Department"
+              value={department.id}
+              choices={departments.map(({ id, name, head }) => [id, `${name}, ${head ? `run by ${head.name}` : "needs a head"}`])}
+              onChange={setChosen}
+              hint={department.head ? headWords.replaces(department.head.name) : undefined}
+            />
+          ) : (
+            <Text>There is no department yet. Add one first, and choose its head there.</Text>
+          )}
+          {message ? <Notice>{message}</Notice> : null}
+        </>
+      )}
+    </Sheet>
+  );
+};
 
 const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
   const me = useUser();
@@ -34,6 +99,9 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
 
   const user = query.data;
   const cancel = () => setAsking(null);
+  // A teacher becomes a head by being given a department.
+  const promotable = user?.role === "teacher" && accountStatus(user) === "active";
+  if (user && asking === "hod") return <HeadSheet user={user} onClose={cancel} onLeave={onClose} />;
   if (user && asking === "disapprove") return <Disapprove user={user} onClose={cancel} />;
   if (user && asking === "suspend")
     return (
@@ -51,7 +119,7 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
         title={`Make ${user.name} ${accountKind[asking]}?`}
         action={`Make ${portalName[asking]}`}
         body={[
-          asking === "admin" && "Admins approve, suspend and delete accounts, and choose who runs each department. They can't open anyone's records.",
+          asking === "admin" && "Admins approve, suspend and delete accounts, add departments and choose who runs them. They can't open anyone's records.",
           user.department && `${user.department.name} will need a new head.`,
         ]
           .filter(Boolean)
@@ -117,6 +185,11 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
                 Disapprove
               </Button>
             )}
+            {promotable && (
+              <Button small onPress={() => setAsking("hod")}>
+                Make HOD
+              </Button>
+            )}
             {user.approval !== "APPROVED" && (
               <Button small busy={busy} onPress={() => submit(() => change({ approval: "APPROVED" }, `${user.name} is approved`))}>
                 Approve
@@ -146,10 +219,10 @@ const UserSheet = ({ id, onClose }: { id: string; onClose: () => void }) => {
             <Select
               label="Change portal"
               value={user.role}
-              choices={PORTALS.map((portal) => [portal, portals[portal].label])}
+              choices={PORTALS.filter((portal) => portal !== "hod" || promotable || user.role === "hod").map((portal) => [portal, portals[portal].label])}
               onChange={(role) => {
                 if (role === user.role || !isPortal(role)) return;
-                if (role === "admin" || user.department) return setAsking(role);
+                if (role === "admin" || role === "hod" || user.department) return setAsking(role);
                 void submit(() => change({ role }, `${user.name} now uses the ${portalName[role]} portal`));
               }}
             />

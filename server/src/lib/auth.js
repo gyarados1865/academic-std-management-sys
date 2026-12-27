@@ -67,13 +67,14 @@ const accountLimits = {
 };
 
 /**
- * The sign-up form chooses between three portals, and an admin approves each
- * account. Admins are named in ADMIN_EMAILS, or chosen by another admin.
+ * People sign up as a student or a teacher, and an admin approves each account.
+ * Heads of department are teachers an admin gave a department. Admins are named
+ * in ADMIN_EMAILS, or chosen by another admin.
  */
 const roleFor = (email, portal) => {
   // Safe to grant now: nobody can sign in before confirming the address.
   if (env.ADMIN_EMAILS.includes(email.toLowerCase())) return "admin";
-  return portal === "student" || portal === "hod" ? portal : "teacher";
+  return portal === "student" ? "student" : "teacher";
 };
 
 /** The same limit, reported the way Better Auth reports its own errors. */

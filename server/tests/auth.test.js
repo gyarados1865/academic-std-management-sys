@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { outbox } from "../src/lib/email.js";
 import prisma from "../src/lib/prisma.js";
-import { PASSWORD, api, codeFor, cookieFrom, resetLimits, signUp, unique } from "./helpers.js";
+import { PASSWORD, api, codeFor, cookieFrom, openDepartment, resetLimits, signUp, unique } from "./helpers.js";
 
 beforeEach(resetLimits);
 
@@ -194,7 +194,7 @@ describe("sessions and accounts", () => {
   it("refuse changes sent from another website", async () => {
     const { cookie } = await signUp();
     const evil = "https://evil.example";
-    expect((await api("post", "/department", cookie, { name: "X1", code: "X1" }).set("Origin", evil)).status).toBe(403);
+    expect((await api("post", "/teacher/request", cookie, { departmentId: "x" }).set("Origin", evil)).status).toBe(403);
     expect((await api("post", "/auth/update-user", cookie, { name: "Hacked" }).set("Origin", evil)).status).toBe(403);
   });
 
@@ -218,12 +218,11 @@ describe("sessions and accounts", () => {
   });
 
   it("delete the account with the password, and leave the department to the next head", async () => {
-    const { cookie, id } = await signUp({ portal: "hod" });
-    await api("post", "/department", cookie, { name: "Physics", code: "PHY" }).expect(201);
+    const { head: { cookie, id }, department } = await openDepartment();
     expect((await api("post", "/auth/delete-user", cookie, { password: "wrong password" })).status).toBe(400);
     await api("post", "/auth/delete-user", cookie, { password: PASSWORD }).expect(200);
     expect(await prisma.user.findUnique({ where: { id } })).toBeNull();
-    expect(await prisma.department.findUnique({ where: { code: "PHY" } })).toMatchObject({ headId: null });
+    expect(await prisma.department.findUnique({ where: { id: department.id } })).toMatchObject({ headId: null });
   });
 
   it("have no routes for features the app does not use", async () => {

@@ -1,5 +1,5 @@
 import { must } from "@shared/auth";
-import { PUBLIC_PORTALS, portals } from "@shared/portals";
+import { SIGN_UP_PORTALS, portals, signUpPortal } from "@shared/portals";
 import type { Portal } from "@shared/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -16,13 +16,13 @@ import { lastPortal } from "@/lib/portal";
 export default function SignUp() {
   const router = useRouter();
   const { portal: asked } = useLocalSearchParams<{ portal?: Portal }>();
-  const [portal, setPortal] = useState<Portal>(() => PUBLIC_PORTALS.find((one) => one === (asked ?? lastPortal())) ?? PUBLIC_PORTALS[0]!);
+  const [portal, setPortal] = useState<Portal>(() => signUpPortal(asked ?? lastPortal()));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
   const { submit, busy, message } = useSubmit(async () => {
-    // The server reads the portal itself, and accepts nothing beyond these three.
+    // The server reads the portal itself, and accepts nothing beyond these two.
     const details = { name, email, password, portal };
     await must(authClient.signUp.email(details));
     setConfirming(true);
@@ -31,7 +31,7 @@ export default function SignUp() {
   if (confirming) return <ConfirmEmail email={email} portal={portal} back={() => setConfirming(false)} />;
   return (
     <AuthScreen portal={portal} title="Create your account" note="What do you do at your school?" onAdmin={() => router.replace("/sign-in?portal=admin")} footer={{ text: "Already have an account?", link: "Sign in", to: `/sign-in?portal=${portal}` }}>
-      <PortalPicker options={PUBLIC_PORTALS} value={portal} onChange={setPortal} />
+      <PortalPicker options={SIGN_UP_PORTALS} value={portal} onChange={setPortal} />
       <Text size="sm" tone="text2" accessibilityLiveRegion="polite">
         {portals[portal].signUpNote}
       </Text>

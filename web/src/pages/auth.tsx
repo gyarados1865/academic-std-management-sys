@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 
-import { PUBLIC_PORTALS, isPortal, portals, wrongPortal } from "@shared/portals";
+import { PUBLIC_PORTALS, SIGN_UP_PORTALS, isPortal, portals, signUpPortal, wrongPortal } from "@shared/portals";
 import type { Portal } from "@shared/types";
 import { AdminDoor } from "../components/admin-door";
 import { Brand } from "../components/logo";
@@ -160,14 +160,13 @@ const ConfirmEmail = ({ email, portal, back }: { email: string; portal: Portal; 
 
 export const SignUp = () => {
   const [asked, choose] = usePortal();
-  // There is no signing up as an admin.
-  const portal = asked === "admin" ? PUBLIC_PORTALS[0]! : asked;
+  const portal = signUpPortal(asked);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
   const { submit, busy, message } = useSubmit(async () => {
-    // The server reads the portal itself, and accepts nothing beyond these three.
+    // The server reads the portal itself, and accepts nothing beyond these two.
     const details = { name, email, password, portal };
     await must(authClient.signUp.email(details));
     setConfirming(true);
@@ -190,7 +189,7 @@ export const SignUp = () => {
       }
     >
       <form onSubmit={onSubmit(submit)} className="space-y-5">
-        <PortalPicker options={PUBLIC_PORTALS} value={portal} onChange={choose} />
+        <PortalPicker options={SIGN_UP_PORTALS} value={portal} onChange={choose} />
         <p className="text-sm text-text-2" aria-live="polite">
           {portals[portal].signUpNote}
         </p>

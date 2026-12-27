@@ -65,7 +65,7 @@ export const useTeacherHome = (enabled = true) =>
 export const useOwnRecords = (): OwnRecord[] | undefined => {
   const { role } = useUser();
   const student = useStudentHome(role === "student").data;
-  const teacher = useTeacherHome(role === "teacher").data;
+  const teacher = useTeacherHome(role === "teacher" || role === "hod").data;
   return (student ?? teacher)?.records;
 };
 
@@ -73,9 +73,9 @@ export const useOwnRecords = (): OwnRecord[] | undefined => {
 export const useOwnRequest = () =>
   useQuery({ queryKey: ["own-request"], queryFn: () => api<{ data: OwnRequest | null }>("/student/request").then(({ data }) => data) });
 
-/** The head's own department, or nothing if it still has to be set up. */
+/** The head's own department, with how much is in it. */
 export const useDepartment = (enabled = true) =>
-  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment | null }>("/department").then(({ data }) => data), enabled });
+  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment }>("/department").then(({ data }) => data), enabled });
 
 /** The card of whoever is signed in, with the picture that goes beside their name. */
 export const useOwnCard = () => {
