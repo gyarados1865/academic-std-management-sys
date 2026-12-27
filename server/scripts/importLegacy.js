@@ -1,23 +1,20 @@
 /**
- * Copies the records from the first version of this project into one account.
+ * Copies the departments of the first version of this project, with everything in them.
  * The old database is only ever read. Safe to run again: rows already copied are skipped.
  *
- *   npm run db:import -- --owner you@example.com
+ *   npm run db:import
  *
- * The account has to be a teacher's. It is created if there is none yet.
+ * The departments arrive without a head. An admin then gives each one to a head of department.
  */
 import "dotenv/config";
 
-import { randomUUID } from "node:crypto";
-import { parseArgs } from "node:util";
+import { createHash } from "node:crypto";
 
 import pg from "pg";
 
 import { secureUrl } from "../src/config/databaseUrl.js";
 import { env } from "../src/config/env.js";
 import prisma from "../src/lib/prisma.js";
-
-const { values } = parseArgs({ options: { owner: { type: "string" } } });
 
 const fail = (message) => {
   console.error(message);
@@ -27,10 +24,6 @@ const fail = (message) => {
 const source = secureUrl(process.env.LEGACY_DATABASE_URL);
 if (!source) fail("Set LEGACY_DATABASE_URL in server/.env to the old database.");
 if (source === env.DATABASE_URL) fail("LEGACY_DATABASE_URL and DATABASE_URL are the same database.");
-
-const email = values.owner?.trim().toLowerCase();
-if (!email) fail("Say whose records these are: npm run db:import -- --owner you@example.com");
-if (env.ADMIN_EMAILS.includes(email)) fail("Admins keep no records. Pass a teacher's address instead.");
 
 // The old columns hold UTC times without saying so. The driver would otherwise read
 // them in this computer's time zone, which can move a date to the day before.
@@ -53,54 +46,92 @@ try {
     FROM "${table}" p JOIN "User" u ON u."id" = p."userId"`;
   const withoutLogin = ({ userId, ...row }) => row;
 
-  // Parents first: each table only refers to the ones above it.
-  const tables = [
-    ["department", await read(`SELECT * FROM "Department"`)],
-    ["teacher", (await read(person("Teacher"))).map(withoutLogin)],
-    ["student", (await read(person("Student"))).map(withoutLogin)],
-    ["course", await read(`SELECT * FROM "Course"`)],
-    ["semester", await read(`SELECT * FROM "Semester"`)],
-    ["subject", await read(`SELECT * FROM "Subject"`)],
-    ["enrollment", await read(`SELECT * FROM "Enrollment"`)],
-    ["attendance", await read(`SELECT * FROM "Attendance"`)],
-    ["result", await read(`SELECT * FROM "Result"`)],
-  ];
+  const departments = await read(`SELECT * FROM "Department"`);
+  const teachers = (await read(person("Teacher"))).map(withoutLogin);
+  const students = (await read(person("Student"))).map(withoutLogin);
+  const courses = await read(`SELECT * FROM "Course"`);
+  const semesters = await read(`SELECT * FROM "Semester"`);
+  const subjects = await read(`SELECT * FROM "Subject"`);
+  const enrollments = await read(`SELECT * FROM "Enrollment"`);
+  const attendances = await read(`SELECT * FROM "Attendance"`);
+  const results = await read(`SELECT * FROM "Result"`);
 
-  await prisma.$transaction(async (tx) => {
-    // No password is set. The first sign-in is by emailed code, which proves the address.
-    const owner = await tx.user.upsert({
-      where: { email },
-      update: {},
-      create: {
-        id: randomUUID(),
-        email,
-        name: email.split("@")[0],
-        role: "teacher",
-        approval: "APPROVED",
-      },
-    });
+  // Only people and courses used to name their department. The rest follows from the course.
+  const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
+  const place = (rows, key, parents) => {
+    const found = byId(parents);
+    for (const row of rows) row.departmentId = found.get(row[key]).departmentId;
+  };
+  place(semesters, "courseId", courses);
+  place(subjects, "semesterId", semesters);
+  for (const rows of [enrollments, attendances, results]) place(rows, "subjectId", subjects);
 
-    if (owner.role !== "teacher") throw new Error("That address belongs to an account that is not a teacher's.");
-
-    for (const [table, rows] of tables) {
-      const taken = await tx[table].count({
-        where: { id: { in: rows.map((row) => row.id) }, ownerId: { not: owner.id } },
-      });
-      if (taken) throw new Error("These records were already imported into another account.");
-
-      const { count } = await tx[table].createMany({
-        data: rows.map((row) => ({ ...row, ownerId: owner.id })),
-        skipDuplicates: true,
-      });
-      console.log(`${table.padEnd(11)} ${rows.length} found, ${count} copied`);
+  // Someone who took a subject of another department now has a record there too.
+  const known = byId(students);
+  const recordIn = (id, departmentId) => {
+    const original = known.get(id);
+    if (original.departmentId === departmentId) return id;
+    const copyId = createHash("md5").update(id + departmentId).digest("hex");
+    if (!known.has(copyId)) {
+      const copy = { ...original, id: copyId, departmentId };
+      known.set(copyId, copy);
+      students.push(copy);
     }
-  });
+    return copyId;
+  };
+  for (const row of [...enrollments, ...attendances, ...results]) row.studentId = recordIn(row.studentId, row.departmentId);
+
+  // A student is in the semester that most of their current subjects belong to.
+  const semesterOf = new Map(subjects.map(({ id, semesterId }) => [id, semesterId]));
+  const taken = new Map();
+  for (const { studentId, subjectId, status } of enrollments) {
+    if (status !== "ENROLLED") continue;
+    const counts = taken.get(studentId) ?? new Map();
+    const semesterId = semesterOf.get(subjectId);
+    taken.set(studentId, counts.set(semesterId, (counts.get(semesterId) ?? 0) + 1));
+  }
+  for (const student of students) {
+    const [most] = [...(taken.get(student.id) ?? [])].sort((a, b) => b[1] - a[1]);
+    student.semesterId = most?.[0] ?? null;
+  }
+
+  // Parents first: each table only refers to the ones above it.
+  const tables = {
+    department: departments,
+    teacher: teachers,
+    course: courses,
+    semester: semesters,
+    student: students,
+    subject: subjects,
+    enrollment: enrollments,
+    attendance: attendances,
+    result: results,
+  };
+
+  await prisma.$transaction(
+    async (tx) => {
+      const clash = await tx.department.findFirst({
+        where: {
+          id: { notIn: departments.map(({ id }) => id) },
+          OR: [{ name: { in: departments.map(({ name }) => name) } }, { code: { in: departments.map(({ code }) => code) } }],
+        },
+      });
+      if (clash) throw new Error(`There already is another department called ${clash.name} (${clash.code}).`);
+
+      for (const [table, data] of Object.entries(tables)) {
+        const { count } = await tx[table].createMany({ data, skipDuplicates: true });
+        console.log(`${table.padEnd(11)} ${data.length} found, ${count} copied`);
+      }
+    },
+    { timeout: 120_000 }
+  );
 
   const [{ logins }] = await read(`
     SELECT count(*)::int AS logins FROM "User" u
     WHERE NOT EXISTS (SELECT 1 FROM "Student" s WHERE s."userId" = u."id")
       AND NOT EXISTS (SELECT 1 FROM "Teacher" t WHERE t."userId" = u."id")`);
   console.log(`\nDone. ${logins} old logins had no student or teacher record and were left behind.`);
+  console.log("Sign in as an admin and open Departments to give each one to a head of department.");
 } catch (error) {
   console.error("Nothing was imported:", error.message);
   process.exitCode = 1;

@@ -2,8 +2,9 @@ import { Prisma } from "@prisma/client";
 
 import { GRADES } from "../lib/grades.js";
 import prisma from "../lib/prisma.js";
+import { sqlIn } from "../lib/scope.js";
 
-const { sql, empty } = Prisma;
+const { sql, empty, raw } = Prisma;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Late still counts as attended. */
@@ -17,37 +18,57 @@ const bucketFor = (from, to) => {
   return days <= 190 ? "week" : "month";
 };
 
-/** Every query goes through one of these two, so none can forget the owner. */
-const attendanceIn = (ownerId, { departmentId, subjectId }, from, to) => sql`
+const chosen = ({ semesterId, subjectId }) => sql`
+  ${semesterId ? sql`AND j."semesterId" = ${semesterId}` : empty}
+  ${subjectId ? sql`AND j."id" = ${subjectId}` : empty}`;
+
+/** Every query goes through one of these three, so none can forget the scope. */
+const attendanceIn = (scope, filters, from, to) => sql`
   FROM "Attendance" a
   JOIN "Student" s ON s."id" = a."studentId"
   JOIN "Subject" j ON j."id" = a."subjectId"
-  WHERE a."ownerId" = ${ownerId} AND a."date" BETWEEN ${from}::date AND ${to}::date
-  ${departmentId ? sql`AND s."departmentId" = ${departmentId}` : empty}
-  ${subjectId ? sql`AND a."subjectId" = ${subjectId}` : empty}`;
+  JOIN "Department" d ON d."id" = a."departmentId"
+  WHERE ${sqlIn(scope, raw("a"))} AND a."date" BETWEEN ${from}::date AND ${to}::date ${chosen(filters)}`;
 
-const resultsIn = (ownerId, { departmentId, subjectId }) => sql`
+const resultsIn = (scope, filters) => sql`
   FROM "Result" r
-  JOIN "Student" s ON s."id" = r."studentId"
   JOIN "Subject" j ON j."id" = r."subjectId"
-  WHERE r."ownerId" = ${ownerId}
-  ${departmentId ? sql`AND s."departmentId" = ${departmentId}` : empty}
-  ${subjectId ? sql`AND r."subjectId" = ${subjectId}` : empty}`;
+  WHERE ${sqlIn(scope, raw("r"))} ${chosen(filters)}`;
 
-export const getAnalytics = async (user, filters) => {
-  const { id: ownerId, minimumAttendance } = user;
-  const { from, to, today = to } = filters;
+/** Everyone who takes a class now, once for each class. */
+const takingIn = (scope, filters) => sql`
+  FROM "Subject" j
+  JOIN "Enrollment" e ON e."subjectId" = j."id" AND e."status" = 'ENROLLED'
+  JOIN "Student" s ON s."id" = e."studentId" AND s."isActive"
+  LEFT JOIN "Teacher" t ON t."id" = j."teacherId"
+  LEFT JOIN "Attendance" a ON a."subjectId" = j."id" AND a."studentId" = e."studentId" AND a."date" = ${filters.today ?? filters.to}::date
+  WHERE ${sqlIn(scope)} ${chosen(filters)}`;
+
+/** The minimum a department asks for. A teacher in more than one sees the first. */
+const minimumFor = async ({ departmentId, teacherIds }) => {
+  const department = await prisma.department.findFirst({
+    where: departmentId ? { id: departmentId } : { teachers: { some: { id: { in: teacherIds } } } },
+    select: { minimumAttendance: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return department?.minimumAttendance ?? 75;
+};
+
+export const getAnalytics = async (scope, filters) => {
+  const { from, to } = filters;
   const bucket = bucketFor(from, to);
 
   const previousTo = new Date(from.getTime() - DAY);
   const previousFrom = new Date(previousTo.getTime() - (to - from));
 
-  const current = attendanceIn(ownerId, filters, from, to);
-  const previous = attendanceIn(ownerId, filters, previousFrom, previousTo);
-  const results = resultsIn(ownerId, filters);
-  const belowMinimum = sql`HAVING ${attended} * 100.0 / count(*) < ${minimumAttendance}`;
+  const current = attendanceIn(scope, filters, from, to);
+  const previous = attendanceIn(scope, filters, previousFrom, previousTo);
+  const results = resultsIn(scope, filters);
+  const taking = takingIn(scope, filters);
+  const belowMinimum = sql`GROUP BY s."id", d."id" HAVING ${attended} * 100.0 / count(*) < d."minimumAttendance"`;
 
   const [
+    minimumAttendance,
     [totals],
     [before],
     trend,
@@ -60,6 +81,7 @@ export const getAnalytics = async (user, filters) => {
     [counts],
     classes,
   ] = await Promise.all([
+    minimumFor(scope),
     prisma.$queryRaw`SELECT count(*)::int AS total, ${attended} AS attended,
       count(*) FILTER (WHERE a."status" = 'LATE')::int AS late ${current}`,
     prisma.$queryRaw`SELECT count(*)::int AS total, ${attended} AS attended ${previous}`,
@@ -70,30 +92,21 @@ export const getAnalytics = async (user, filters) => {
     prisma.$queryRaw`SELECT s."id", s."name", s."registrationNumber", s."photoId", count(*)::int AS total,
       ${attended} AS attended,
       (array_agg(a."status"::text ORDER BY a."date" DESC, a."id"))[1:12] AS recent
-      ${current} GROUP BY s."id" ${belowMinimum}
+      ${current} ${belowMinimum}
       ORDER BY ${attended} * 1.0 / count(*), s."name" LIMIT 20`,
     prisma.$queryRaw`SELECT count(*)::int AS students FROM
-      (SELECT 1 ${current} GROUP BY s."id" ${belowMinimum}) AS below`,
+      (SELECT 1 ${current} ${belowMinimum}) AS below`,
     prisma.$queryRaw`SELECT count(*)::int AS total, avg(r."marks" / r."totalMarks") * 100 AS average,
       count(*) FILTER (WHERE r."grade" <> 'F')::int AS passed ${results}`,
     prisma.$queryRaw`SELECT r."grade"::text AS grade, count(*)::int AS count ${results} GROUP BY 1`,
     prisma.$queryRaw`SELECT j."id", j."code", j."name", count(*)::int AS total,
       avg(r."marks" / r."totalMarks") * 100 AS average
       ${results} GROUP BY j."id" ORDER BY average DESC, j."code" LIMIT 50`,
-    prisma.$queryRaw`SELECT
-      (SELECT count(*)::int FROM "Student" WHERE "ownerId" = ${ownerId}
-        AND "isActive" ${filters.departmentId ? sql`AND "departmentId" = ${filters.departmentId}` : empty}) AS students,
-      (SELECT count(*)::int FROM "Department" WHERE "ownerId" = ${ownerId}) AS departments,
-      (SELECT count(DISTINCT "subjectId")::int FROM "Enrollment"
-        WHERE "ownerId" = ${ownerId} AND "status" = 'ENROLLED') AS classes,
-      (SELECT count(DISTINCT "subjectId")::int FROM "Attendance"
-        WHERE "ownerId" = ${ownerId} AND "date" = ${today}::date) AS "markedToday"`,
-    prisma.$queryRaw`SELECT j."id", j."code", j."name", count(DISTINCT e."studentId")::int AS students,
+    prisma.$queryRaw`SELECT count(DISTINCT s."id")::int AS students, count(DISTINCT j."teacherId")::int AS teachers,
+      count(DISTINCT j."id")::int AS classes, count(DISTINCT a."subjectId")::int AS "markedToday" ${taking}`,
+    prisma.$queryRaw`SELECT j."id", j."code", j."name", t."name" AS teacher, count(DISTINCT e."studentId")::int AS students,
       count(DISTINCT a."studentId")::int AS marked
-      FROM "Subject" j
-      JOIN "Enrollment" e ON e."subjectId" = j."id" AND e."status" = 'ENROLLED'
-      LEFT JOIN "Attendance" a ON a."subjectId" = j."id" AND a."studentId" = e."studentId" AND a."date" = ${today}::date
-      WHERE j."ownerId" = ${ownerId} GROUP BY j."id" ORDER BY j."code" LIMIT 50`,
+      ${taking} GROUP BY j."id", t."id" ORDER BY j."code" LIMIT 50`,
   ]);
 
   const gradeCounts = new Map(grades.map(({ grade, count }) => [grade, count]));

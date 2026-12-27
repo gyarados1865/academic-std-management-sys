@@ -5,6 +5,7 @@ import { choice, id, optionalText } from "../lib/fields.js";
 import { GRADES, gradeFor } from "../lib/grades.js";
 import { resultsSaved } from "../lib/notify.js";
 import { recordInclude, recordSearch } from "../lib/records.js";
+import { recordsIn } from "../lib/scope.js";
 
 const grade = choice("Grade", GRADES);
 
@@ -16,24 +17,26 @@ const marks = (label, min) =>
     .label(label)
     .messages({ "any.required": `${label} is required`, "number.base": `${label} must be a number` });
 
+/** Heads can look, teachers can correct. New ones come from the marksheet. */
 export default {
   model: "result",
   label: "Result",
   tag: "Results",
+  read: ["hod", "teacher"],
+  write: ["teacher"],
+  within: recordsIn,
   body: Joi.object({
-    studentId: id("Student"),
-    subjectId: id("Subject"),
     marks: marks("Marks", 0),
     totalMarks: marks("Total marks", 1),
     grade: grade.description("Worked out from the marks when left out"),
     remarks: optionalText("Remarks", 500),
   }),
-  required: ["studentId", "subjectId", "marks", "totalMarks"],
+  noCreate: "Enter marks in the marksheet.",
   search: recordSearch,
   sort: ["createdAt", "marks", "grade", "student", "subject"],
   sortPaths: { student: "student.name", subject: "subject.code" },
   filters: { studentId: id("Student"), subjectId: id("Subject"), grade },
-  include: recordInclude,
+  include: () => recordInclude,
 
   check(result) {
     if (result.marks > result.totalMarks) {
@@ -49,6 +52,6 @@ export default {
       : changes;
   },
 
-  afterSave: (ownerId, { subjectId, ...result }) => resultsSaved(ownerId, { subjectId, results: [result] }),
-  afterRemove: (ownerId, { subjectId, studentId }) => resultsSaved(ownerId, { subjectId, results: [{ studentId }] }),
+  afterSave: ({ subjectId, ...result }) => resultsSaved({ subjectId, results: [result] }),
+  afterRemove: ({ subjectId, studentId }) => resultsSaved({ subjectId, results: [{ studentId }] }),
 };

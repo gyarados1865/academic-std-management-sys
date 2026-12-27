@@ -17,41 +17,42 @@ export const readPhoto = (image) => {
   return { data, photoId: randomUUID() };
 };
 
-/** Photos of the people in a workspace. `model` is "student" or "teacher". */
+/** Photos of the people in a department. `model` is "student" or "teacher". */
 const photosOf = (model, label) => {
   const photos = prisma[`${model}Photo`];
   const people = prisma[model];
   const key = `${model}Id`;
 
-  const requirePerson = async (ownerId, id) => {
-    if (!(await people.findFirst({ where: { id, ownerId }, select: { id: true } }))) throw notFound(label);
+  const requirePerson = async (departmentId, id) => {
+    if (!(await people.findFirst({ where: { id, departmentId }, select: { id: true } }))) throw notFound(label);
   };
 
   return {
-    async get(ownerId, id) {
+    /** `within` says whose: a department, or the students of one teacher. */
+    async get(within, id) {
       const photo = await photos.findFirst({
-        where: { [key]: id, ownerId },
+        where: { [key]: id, [model]: { is: within } },
         select: { data: true, [model]: { select: { photoId: true } } },
       });
       if (!photo) throw notFound("Photo");
       return { data: Buffer.from(photo.data), photoId: photo[model].photoId };
     },
 
-    async save(ownerId, id, image) {
-      await requirePerson(ownerId, id);
+    async save(departmentId, id, image) {
+      await requirePerson(departmentId, id);
       const { data, photoId } = readPhoto(image);
       await prisma.$transaction([
-        photos.upsert({ where: { [key]: id, ownerId }, create: { [key]: id, ownerId, data }, update: { data } }),
-        people.update({ where: { id, ownerId }, data: { photoId } }),
+        photos.upsert({ where: { [key]: id, departmentId }, create: { [key]: id, departmentId, data }, update: { data } }),
+        people.update({ where: { id, departmentId }, data: { photoId } }),
       ]);
       return { photoId };
     },
 
-    async remove(ownerId, id) {
-      await requirePerson(ownerId, id);
+    async remove(departmentId, id) {
+      await requirePerson(departmentId, id);
       await prisma.$transaction([
-        photos.deleteMany({ where: { [key]: id, ownerId } }),
-        people.update({ where: { id, ownerId }, data: { photoId: null } }),
+        photos.deleteMany({ where: { [key]: id, departmentId } }),
+        people.update({ where: { id, departmentId }, data: { photoId: null } }),
       ]);
     },
   };

@@ -7,11 +7,13 @@ datasource db {
 }
 
 enum UserRole {
-  /// Keeps a workspace of their own.
+  /// Marks attendance and enters results for the subjects a head of department gave them.
   teacher
   admin
-  /// Sees only their own attendance and results, in other people's workspaces.
+  /// Asks to be enrolled, then sees only their own classes, attendance and results.
   student
+  /// Runs one department: its courses, semesters, subjects, teachers and students.
+  hod
 }
 
 enum Approval {
@@ -22,7 +24,6 @@ enum Approval {
 
 enum RequestStatus {
   PENDING
-  ACCEPTED
   DECLINED
 }
 
@@ -74,12 +75,10 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  role              UserRole  @default(teacher)
+  role        UserRole  @default(teacher)
   /// Nothing but signing in works until an admin has approved the account.
-  approval          Approval  @default(PENDING)
-  suspendedAt       DateTime?
-  /// Students under this percentage are listed as falling behind.
-  minimumAttendance Int       @default(75)
+  approval    Approval  @default(PENDING)
+  suspendedAt DateTime?
 
   /// What is on their card. The number is a roll number for students and a staff number for teachers.
   idNumber String?
@@ -89,22 +88,13 @@ model User {
   photoId  String?
   photo    UserPhoto?
 
-  sessions    Session[]
-  accounts    Account[]
-  activities  Activity[]
-  departments Department[]
-  teachers    Teacher[]
-  students    Student[]
-  courses     Course[]
-  semesters   Semester[]
-  subjects    Subject[]
-  enrollments Enrollment[]
-  attendances Attendance[]
-  results     Result[]
-
-  notifications    Notification[]
-  joinRequests     JoinRequest[]  @relation("asked")
-  receivedRequests JoinRequest[]  @relation("received")
+  sessions      Session[]
+  accounts      Account[]
+  activities    Activity[]
+  notifications Notification[]
+  /// The department they are the head of.
+  department    Department?
+  joinRequest   JoinRequest?
 
   @@index([createdAt])
 }
@@ -176,7 +166,7 @@ model Throttle {
 }
 
 /// What happened, never what was in it: admins can read this table, and they
-/// must not learn anything about the records in someone else's workspace.
+/// must not learn anything about the records of a department.
 model Activity {
   id        String   @id @default(cuid())
   userId    String?
@@ -209,34 +199,39 @@ model Notification {
 }
 
 // ---------------------------------------------------------------------------
-// Workspace records. Every table has an owner, and every link between two
-// records includes it, so Postgres refuses to join records of two accounts.
+// Department records. Every table names its department, and every link between
+// two records includes it, so Postgres refuses to join records of two departments.
 // ---------------------------------------------------------------------------
 
 model Department {
-  id          String   @id @default(cuid())
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name        String
-  code        String
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                String   @id @default(cuid())
+  name              String   @unique
+  code              String   @unique
+  description       String?
+  /// Students under this percentage are listed as falling behind.
+  minimumAttendance Int      @default(75)
+  /// The records stay when the head leaves. An admin then names another one.
+  headId            String?  @unique
+  head              User?    @relation(fields: [headId], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  students Student[]
-  teachers Teacher[]
-  courses  Course[]
-
-  @@unique([ownerId, id])
-  @@unique([ownerId, name])
-  @@unique([ownerId, code])
+  teachers     Teacher[]
+  students     Student[]
+  courses      Course[]
+  semesters    Semester[]
+  subjects     Subject[]
+  enrollments  Enrollment[]
+  attendances  Attendance[]
+  results      Result[]
+  joinRequests JoinRequest[]
 }
 
 model Teacher {
   id            String    @id @default(cuid())
-  ownerId       String
-  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  departmentId  String
   name          String
+  /// Always in lower case. A teacher account with this address teaches their subjects.
   email         String?
   employeeId    String
   phone         String?
@@ -248,32 +243,31 @@ model Teacher {
   /// Changes with every upload. Empty when there is no photo.
   photoId       String?
   isActive      Boolean   @default(true)
-  departmentId  String
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  department Department @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
+  department Department    @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   subjects   Subject[]
   photo      TeacherPhoto?
 
-  @@unique([ownerId, id])
-  @@unique([ownerId, employeeId])
-  @@index([ownerId, departmentId])
+  @@unique([departmentId, id])
+  @@unique([departmentId, employeeId])
+  @@unique([departmentId, email])
+  @@index([email])
 }
 
 model TeacherPhoto {
-  teacherId String  @id
-  ownerId   String
-  teacher   Teacher @relation(fields: [ownerId, teacherId], references: [ownerId, id], onDelete: Cascade)
-  data      Bytes
+  teacherId    String  @id
+  departmentId String
+  teacher      Teacher @relation(fields: [departmentId, teacherId], references: [departmentId, id], onDelete: Cascade)
+  data         Bytes
 
-  @@unique([ownerId, teacherId])
+  @@unique([departmentId, teacherId])
 }
 
 model Student {
   id                 String    @id @default(cuid())
-  ownerId            String
-  owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  departmentId       String
   name               String
   /// Always in lower case. A student account with this address can see the record.
   email              String?
@@ -286,175 +280,173 @@ model Student {
   /// Changes with every upload. Empty when there is no photo.
   photoId            String?
   isActive           Boolean   @default(true)
-  departmentId       String
+  /// The semester they are in, or were in last. It decides which subjects they take.
+  semesterId         String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  department  Department    @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
+  department  Department    @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  semester    Semester?     @relation(fields: [departmentId, semesterId], references: [departmentId, id], onDelete: Restrict)
   enrollments Enrollment[]
   attendances Attendance[]
   results     Result[]
   photo       StudentPhoto?
 
-  @@unique([ownerId, id])
-  @@unique([ownerId, registrationNumber])
-  @@index([ownerId, departmentId])
+  @@unique([departmentId, id])
+  @@unique([departmentId, registrationNumber])
+  @@unique([departmentId, email])
+  @@index([departmentId, semesterId])
   @@index([email])
 }
 
 /// Kept apart from Student, so lists of students never load the images.
 model StudentPhoto {
-  studentId String  @id
-  ownerId   String
-  student   Student @relation(fields: [ownerId, studentId], references: [ownerId, id], onDelete: Cascade)
-  data      Bytes
+  studentId    String  @id
+  departmentId String
+  student      Student @relation(fields: [departmentId, studentId], references: [departmentId, id], onDelete: Cascade)
+  data         Bytes
 
-  @@unique([ownerId, studentId])
+  @@unique([departmentId, studentId])
 }
 
 model Course {
   id             String   @id @default(cuid())
-  ownerId        String
-  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  departmentId   String
   name           String
   code           String
   durationYears  Int
   totalSemesters Int
-  departmentId   String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  department Department @relation(fields: [ownerId, departmentId], references: [ownerId, id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   semesters  Semester[]
 
-  @@unique([ownerId, id])
-  @@unique([ownerId, name])
-  @@unique([ownerId, code])
-  @@index([ownerId, departmentId])
+  @@unique([departmentId, id])
+  @@unique([departmentId, name])
+  @@unique([departmentId, code])
 }
 
 model Semester {
-  id        String         @id @default(cuid())
-  ownerId   String
-  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name      String
-  number    Int
-  status    SemesterStatus @default(UPCOMING)
-  courseId  String
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id             String         @id @default(cuid())
+  departmentId   String
+  name           String
+  number         Int
+  status         SemesterStatus @default(UPCOMING)
+  /// Students can ask to be enrolled in it.
+  openToRequests Boolean        @default(true)
+  courseId       String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
-  course   Course    @relation(fields: [ownerId, courseId], references: [ownerId, id], onDelete: Restrict)
-  subjects Subject[]
+  department   Department    @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  course       Course        @relation(fields: [departmentId, courseId], references: [departmentId, id], onDelete: Restrict)
+  subjects     Subject[]
+  students     Student[]
+  joinRequests JoinRequest[]
 
-  @@unique([ownerId, id])
-  @@unique([ownerId, courseId, number])
+  @@unique([departmentId, id])
+  @@unique([departmentId, courseId, number])
 }
 
 model Subject {
-  id             String   @id @default(cuid())
-  ownerId        String
-  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name           String
-  code           String
-  creditHours    Int
-  description    String?
-  semesterId     String
-  teacherId      String?
-  /// Students can find the class and ask to join it.
-  openToRequests Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id           String   @id @default(cuid())
+  departmentId String
+  name         String
+  code         String
+  creditHours  Int
+  description  String?
+  semesterId   String
+  teacherId    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  semester     Semester      @relation(fields: [ownerId, semesterId], references: [ownerId, id], onDelete: Restrict)
-  teacher      Teacher?      @relation(fields: [ownerId, teacherId], references: [ownerId, id], onDelete: Restrict)
-  enrollments  Enrollment[]
-  attendances  Attendance[]
-  results      Result[]
-  joinRequests JoinRequest[]
+  department  Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  semester    Semester     @relation(fields: [departmentId, semesterId], references: [departmentId, id], onDelete: Restrict)
+  teacher     Teacher?     @relation(fields: [departmentId, teacherId], references: [departmentId, id], onDelete: Restrict)
+  enrollments Enrollment[]
+  attendances Attendance[]
+  results     Result[]
 
-  @@unique([ownerId, id])
-  @@unique([ownerId, code])
-  @@index([ownerId, semesterId])
-  @@index([ownerId, teacherId])
+  @@unique([departmentId, id])
+  @@unique([departmentId, code])
+  @@index([departmentId, semesterId])
+  @@index([departmentId, teacherId])
 }
 
 model Enrollment {
-  id         String           @id @default(cuid())
-  ownerId    String
-  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  studentId  String
-  subjectId  String
-  status     EnrollmentStatus @default(ENROLLED)
-  enrolledAt DateTime         @default(now())
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  id           String           @id @default(cuid())
+  departmentId String
+  studentId    String
+  subjectId    String
+  status       EnrollmentStatus @default(ENROLLED)
+  enrolledAt   DateTime         @default(now())
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  student Student @relation(fields: [ownerId, studentId], references: [ownerId, id], onDelete: Cascade)
-  subject Subject @relation(fields: [ownerId, subjectId], references: [ownerId, id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  student    Student    @relation(fields: [departmentId, studentId], references: [departmentId, id], onDelete: Cascade)
+  subject    Subject    @relation(fields: [departmentId, subjectId], references: [departmentId, id], onDelete: Cascade)
 
-  @@unique([ownerId, studentId, subjectId])
-  @@index([ownerId, subjectId])
+  @@unique([departmentId, studentId, subjectId])
+  @@index([departmentId, subjectId])
 }
 
-/// A student account asking to join a class. The teacher who owns it decides.
+/// Someone asking to be let into a department, one at a time. A student asks for
+/// a semester of a course, a teacher only for the department. Its head decides.
 model JoinRequest {
-  id        String  @id @default(cuid())
-  ownerId   String
-  owner     User    @relation("received", fields: [ownerId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User    @relation("asked", fields: [userId], references: [id], onDelete: Cascade)
-  subjectId String
-  subject   Subject @relation(fields: [ownerId, subjectId], references: [ownerId, id], onDelete: Cascade)
+  id           String     @id @default(cuid())
+  userId       String     @unique
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
-  /// Only sent when the teacher has no record of the student yet.
-  registrationNumber String?
-  gender             Gender?
+  semesterId String?
+  semester   Semester? @relation(fields: [departmentId, semesterId], references: [departmentId, id], onDelete: Cascade)
+  gender     Gender?
 
   status    RequestStatus @default(PENDING)
   createdAt DateTime      @default(now())
   decidedAt DateTime?
 
-  @@unique([subjectId, userId])
-  @@index([ownerId, status])
-  @@index([userId])
+  @@index([departmentId, status])
 }
 
 model Attendance {
-  id        String           @id @default(cuid())
-  ownerId   String
-  owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  studentId String
-  subjectId String
-  date      DateTime         @db.Date
-  status    AttendanceStatus
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id           String           @id @default(cuid())
+  departmentId String
+  studentId    String
+  subjectId    String
+  date         DateTime         @db.Date
+  status       AttendanceStatus
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  student Student @relation(fields: [ownerId, studentId], references: [ownerId, id], onDelete: Cascade)
-  subject Subject @relation(fields: [ownerId, subjectId], references: [ownerId, id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  student    Student    @relation(fields: [departmentId, studentId], references: [departmentId, id], onDelete: Cascade)
+  subject    Subject    @relation(fields: [departmentId, subjectId], references: [departmentId, id], onDelete: Cascade)
 
-  @@unique([ownerId, studentId, subjectId, date])
-  @@index([ownerId, date])
-  @@index([ownerId, subjectId, date])
+  @@unique([departmentId, studentId, subjectId, date])
+  @@index([departmentId, date])
+  @@index([departmentId, subjectId, date])
 }
 
 model Result {
-  id         String   @id @default(cuid())
-  ownerId    String
-  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  studentId  String
-  subjectId  String
-  marks      Float
-  totalMarks Float
-  grade      Grade
-  remarks    String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(cuid())
+  departmentId String
+  studentId    String
+  subjectId    String
+  marks        Float
+  totalMarks   Float
+  grade        Grade
+  remarks      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  student Student @relation(fields: [ownerId, studentId], references: [ownerId, id], onDelete: Cascade)
-  subject Subject @relation(fields: [ownerId, subjectId], references: [ownerId, id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  student    Student    @relation(fields: [departmentId, studentId], references: [departmentId, id], onDelete: Cascade)
+  subject    Subject    @relation(fields: [departmentId, subjectId], references: [departmentId, id], onDelete: Cascade)
 
-  @@unique([ownerId, studentId, subjectId])
-  @@index([ownerId, subjectId])
+  @@unique([departmentId, studentId, subjectId])
+  @@index([departmentId, subjectId])
 }

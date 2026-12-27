@@ -3,13 +3,13 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
-import * as z from "zod";
 
 import { env } from "../config/env.js";
 import { logActivity } from "./activity.js";
 import { inBackground } from "./background.js";
 import { sendEmail } from "./email.js";
 import { accountWaiting, deleteOldNotifications } from "./notify.js";
+import { moveRecords } from "./people.js";
 import prisma from "./prisma.js";
 import { clearThrottle, deleteExpiredThrottles, throttle } from "./throttle.js";
 
@@ -67,13 +67,13 @@ const accountLimits = {
 };
 
 /**
- * The sign-up form may ask for the student portal and nothing else. Admins are
- * named in ADMIN_EMAILS, or chosen by another admin.
+ * The sign-up form chooses between three portals, and an admin approves each
+ * account. Admins are named in ADMIN_EMAILS, or chosen by another admin.
  */
 const roleFor = (email, portal) => {
   // Safe to grant now: nobody can sign in before confirming the address.
   if (env.ADMIN_EMAILS.includes(email.toLowerCase())) return "admin";
-  return portal === "student" ? "student" : "teacher";
+  return portal === "student" || portal === "hod" ? portal : "teacher";
 };
 
 /** The same limit, reported the way Better Auth reports its own errors. */
@@ -117,12 +117,6 @@ export const auth = betterAuth({
       phone: { type: "string", input: false, required: false },
       address: { type: "string", input: false, required: false },
       photoId: { type: "string", input: false, required: false },
-      minimumAttendance: {
-        type: "number",
-        required: false,
-        defaultValue: 75,
-        validator: { input: z.number().int().min(1).max(100) },
-      },
     },
     deleteUser: { enabled: true },
   },
@@ -223,6 +217,10 @@ export const auth = betterAuth({
           if (data.name !== undefined) data.name = cleanName(data.name);
           delete data.image;
           return { data };
+        },
+        after: async (user, ctx) => {
+          const before = ctx?.context?.session?.user;
+          if (before?.id === user.id && before.email !== user.email) await moveRecords(user, before.email);
         },
       },
     },

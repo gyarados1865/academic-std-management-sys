@@ -1,149 +1,62 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import prisma from "../src/lib/prisma.js";
-import { resources } from "../src/resources/index.js";
-import { api, resetLimits, seed, signUp, unique } from "./helpers.js";
+import { api, codeFor, enroll, jpeg, resetLimits, seed, signUp, unique, upload } from "./helpers.js";
 
-const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7), Buffer.from([0xff, 0xd9])]);
+const data = (response) => response.body.data;
+const home = async ({ cookie }) => data(await api("get", "/student", cookie).expect(200));
+const setEmail = ({ head, records }, email) => api("patch", `/students/${records.student.id}`, head.cookie, { email }).expect(200);
 
-const portal = (response) => response.body.data;
-const home = async ({ cookie }) => portal(await api("get", "/student", cookie).expect(200));
-const setEmail = (teacher, student, email) => api("patch", `/students/${student.id}`, teacher.cookie, { email }).expect(200);
-
-/** A teacher with one class, and a student account their records don't mention. */
-const start = async () => {
-  const teacher = await signUp({ name: "Imran Rafiq" });
-  const student = await signUp({ name: "Hira Yousaf", portal: "student" });
-  const records = await seed(teacher.cookie);
-  await resetLimits();
-  return { ...records, teacher, student };
-};
-
-let alice, bob, admin, ayesha, hamza, hers, his;
+let first, second, admin, hamza;
 beforeAll(async () => {
-  alice = await signUp({ name: "Alice Teacher" });
-  bob = await signUp({ name: "Bob Teacher" });
+  first = await seed();
+  second = await seed();
   admin = await signUp({ name: "Admin", email: "admin@example.test" });
-  ayesha = await signUp({ name: "Ayesha", portal: "student" });
   hamza = await signUp({ name: "Hamza", portal: "student" });
-  hers = await seed(alice.cookie);
-  his = await seed(bob.cookie);
 });
 beforeEach(resetLimits);
 
 describe("signing up", () => {
-  it("gives the student portal only to those who ask, and never more", async () => {
+  it("gives the portal that was asked for, and never an admin's", async () => {
     const roleOf = async ({ id }) => (await prisma.user.findUnique({ where: { id } })).role;
-    expect(await roleOf(alice)).toBe("teacher");
-    expect(await roleOf(ayesha)).toBe("student");
-    for (const wanted of ["admin", "teacher", "", ["admin"], { role: "admin" }]) {
+    for (const portal of ["student", "teacher", "hod"]) expect(await roleOf(await signUp({ portal }))).toBe(portal);
+    for (const wanted of ["admin", "", ["admin"], { role: "admin" }, undefined]) {
       expect(await roleOf(await signUp({ portal: wanted }))).toBe("teacher");
     }
   });
 });
 
-describe("a student account", () => {
-  it("is refused on every teacher and admin route", async () => {
-    const id = hers.student.id;
-    const routes = [
-      ...Object.keys(resources).flatMap((path) => [
-        ["get", `/${path}`],
-        ["get", `/${path}/${id}`],
-        ["post", `/${path}`],
-        ["put", `/${path}/${id}`],
-        ["patch", `/${path}/${id}`],
-        ["delete", `/${path}/${id}`],
-      ]),
-      ["get", "/options"],
-      ["get", "/analytics"],
-      ["get", "/register"],
-      ["put", "/register"],
-      ["get", "/marksheet"],
-      ["put", "/marksheet"],
-      ["post", "/enrollments/bulk"],
-      ["get", `/students/${id}/photo`],
-      ["put", `/students/${id}/photo`],
-      ["delete", `/students/${id}/photo`],
-      ["get", `/teachers/${id}/photo`],
-      ["put", `/teachers/${id}/photo`],
-      ["get", "/requests"],
-      ["put", "/requests/open"],
-      ["post", "/requests/x/accept"],
-      ["post", "/requests/x/decline"],
-      ["get", "/account/export"],
-      ["post", "/account/sample-data"],
-      ["post", "/account/clear"],
-      ["get", "/admin/overview"],
-      ["get", "/admin/users"],
-      ["get", `/admin/users/${alice.id}`],
-      ["patch", `/admin/users/${alice.id}`],
-      ["delete", `/admin/users/${alice.id}`],
-      ["post", `/admin/users/${alice.id}/sign-out`],
-      ["get", "/admin/activity"],
-    ];
-    for (const [method, path] of routes) {
-      const response = await api(method, path, ayesha.cookie, method === "get" ? undefined : {});
-      expect([method, path, response.status]).toEqual([method, path, 403]);
-    }
-  });
-
-  it("has a portal that teachers, admins and strangers can't open", async () => {
-    const routes = [
-      ["get", ""],
-      ["get", "/classes"],
-      ["get", "/requests"],
-      ["post", "/requests"],
-      ["delete", "/requests/x"],
-      ["get", "/photo/x"],
-    ];
-    for (const [method, path] of routes) {
-      for (const [who, status] of [
-        [alice, 403],
-        [admin, 403],
-        [{}, 401],
-      ]) {
-        const response = await api(method, `/student${path}`, who.cookie, method === "get" ? undefined : {});
-        expect([method, path, response.status]).toEqual([method, path, status]);
-      }
-    }
-  });
-
-  it("starts empty", async () => {
+describe("a student's own records", () => {
+  it("are empty until a department has them", async () => {
     expect(await home(hamza)).toEqual({ records: [], classes: [], days: [] });
   });
-});
 
-describe("records with the student's address", () => {
-  beforeAll(async () => {
-    await resetLimits();
-    await setEmail(alice, hers.student, ayesha.email.toUpperCase());
-    await api("patch", `/results/${hers.result.id}`, alice.cookie, { remarks: "Clear work" }).expect(200);
-  });
-
-  it("show their own attendance and marks", async () => {
-    const mine = await home(ayesha);
-    expect(mine.records).toEqual([expect.objectContaining({ id: hers.student.id, name: "Ayesha Malik", keptBy: "Alice Teacher" })]);
+  it("show their semester, attendance and marks", async () => {
+    const { records, student, department } = first;
+    const mine = await home(student);
+    expect(mine.records).toEqual([
+      expect.objectContaining({ id: records.student.id, name: "Ayesha Malik", department: department.name, head: "Dr. Sana Iqbal", semester: expect.objectContaining({ id: records.semester.id, name: "Semester 1" }) }),
+    ]);
     expect(mine.classes).toEqual([
       expect.objectContaining({
-        id: hers.subject.id,
+        id: records.subject.id,
         name: "Databases",
         teacher: "Nadia Aslam",
+        semesterId: records.semester.id,
         status: "ENROLLED",
         minimumAttendance: 75,
         attendance: { present: 1, late: 0, absent: 0 },
-        result: expect.objectContaining({ marks: 85, totalMarks: 100, grade: "A", remarks: "Clear work" }),
+        result: expect.objectContaining({ marks: 85, totalMarks: 100, grade: "A" }),
       }),
     ]);
-    expect(mine.days).toEqual([expect.objectContaining({ status: "PRESENT", subjectId: hers.subject.id })]);
+    expect(mine.days).toEqual([expect.objectContaining({ status: "PRESENT", subjectId: records.subject.id })]);
   });
 
-  it("show nothing about classmates, other teachers or the account behind them", async () => {
-    const classmate = portal(
-      await api("post", "/students", alice.cookie, { name: "Private Classmate", registrationNumber: unique("FA22"), gender: "MALE", departmentId: hers.department.id })
-    );
-    await api("post", "/results", alice.cookie, { studentId: classmate.id, subjectId: hers.subject.id, marks: 12, totalMarks: 100 }).expect(201);
-    const text = JSON.stringify(await home(ayesha));
-    for (const secret of ["Private Classmate", classmate.id, his.student.id, his.subject.id, alice.id, alice.email, bob.id]) {
+  it("show nothing about classmates, other departments or the accounts behind them", async () => {
+    const classmate = await enroll(first.head, await signUp({ name: "Private Classmate", portal: "student" }), first.records.semester.id);
+    await api("put", "/marksheet", first.teacher.cookie, { subjectId: first.records.subject.id, totalMarks: 100, marks: [{ studentId: classmate.id, marks: 12 }] }).expect(200);
+    const text = JSON.stringify(await home(first.student));
+    for (const secret of ["Private Classmate", classmate.id, second.records.student.id, second.records.subject.id, first.head.id, first.head.email, first.teacher.id, first.teacher.email]) {
       expect(text).not.toContain(secret);
     }
     expect((await home(hamza)).records).toEqual([]);
@@ -152,45 +65,60 @@ describe("records with the student's address", () => {
   it("are matched exactly, so an underscore is not a wildcard", async () => {
     const tag = unique("");
     const real = await signUp({ email: `a_b${tag}@example.test`, portal: "student" });
-    await setEmail(bob, his.student, `axb${tag}@example.test`);
+    await setEmail(second, `axb${tag}@example.test`);
     expect((await home(real)).records).toEqual([]);
-    await setEmail(bob, his.student, `a_b${tag}@example.test`);
+    await setEmail(second, `A_B${tag}@example.test`);
     expect((await home(real)).records).toHaveLength(1);
-    await setEmail(bob, his.student, null);
+    await setEmail(second, null);
     expect((await home(real)).records).toEqual([]);
+    await setEmail(second, second.student.email);
   });
 
-  it("show the student their own photo and nobody else's", async () => {
-    const { photoId } = portal(await api("put", `/students/${hers.student.id}/photo`, alice.cookie, { image: jpeg.toString("base64") }).expect(200));
-    const path = `/student/photo/${hers.student.id}?v=${photoId}`;
-    expect((await api("get", path, ayesha.cookie).expect(200)).headers["cache-control"]).toContain("private");
+  it("include their own photo and nobody else's", async () => {
+    const { id } = first.records.student;
+    const { photoId } = data(await api("put", `/students/${id}/photo`, first.head.cookie, upload(jpeg(1))).expect(200));
+    const path = `/student/photo/${id}?v=${photoId}`;
+    expect((await api("get", path, first.student.cookie).expect(200)).headers["cache-control"]).toContain("private");
     await api("get", path, hamza.cookie).expect(404);
+    await api("get", path, second.student.cookie).expect(404);
   });
 
   it("follow the confirmed address, not one that is only typed in", async () => {
     const thief = await signUp({ portal: "student" });
-    await api("post", "/auth/email-otp/request-email-change", thief.cookie, { newEmail: ayesha.email });
-    await api("post", "/auth/update-user", thief.cookie, { email: ayesha.email });
+    await api("post", "/auth/email-otp/request-email-change", thief.cookie, { newEmail: first.student.email });
+    await api("post", "/auth/update-user", thief.cookie, { email: first.student.email });
     expect((await home(thief)).records).toEqual([]);
   });
 
-  it("disappear when the teacher is suspended", async () => {
-    const { teacher, student } = await start();
-    await prisma.student.updateMany({ where: { ownerId: teacher.id }, data: { email: student.email } });
-    const suspend = (suspended) => api("patch", `/admin/users/${teacher.id}`, admin.cookie, { suspended }).expect(200);
-    await suspend(true);
-    expect(await home(student)).toEqual({ records: [], classes: [], days: [] });
-    await suspend(false);
-    expect((await home(student)).records).toHaveLength(1);
+  it("move along when they confirm a new address, for students and teachers", async () => {
+    for (const [who, open] of [
+      [second.student, async () => (await home(second.student)).records.length],
+      [second.teacher, async () => (await api("get", "/subjects", second.teacher.cookie)).body.data.length],
+    ]) {
+      const newEmail = `${unique("moved")}@example.test`;
+      await api("post", "/auth/email-otp/request-email-change", who.cookie, { newEmail }).expect(200);
+      expect(await open()).toBe(1);
+      await api("post", "/auth/email-otp/change-email", who.cookie, { newEmail, otp: await codeFor(newEmail) }).expect(200);
+      expect((await prisma.user.findUnique({ where: { id: who.id } })).email).toBe(newEmail);
+      expect(await open()).toBe(1);
+    }
+    expect((await home(first.student)).records).toHaveLength(1);
+  });
+
+  it("stay when their teacher or head is suspended", async () => {
+    const suspend = (who, suspended) => api("patch", `/admin/users/${who.id}`, admin.cookie, { suspended }).expect(200);
+    await suspend(first.head, true);
+    expect((await home(first.student)).records).toHaveLength(1);
+    await suspend(first.head, false);
   });
 });
 
 it("shows admins how many people and records there are, and no names from inside", async () => {
-  const overview = portal(await api("get", "/admin/overview", admin.cookie).expect(200));
+  const overview = data(await api("get", "/admin/overview", admin.cookie).expect(200));
+  expect(overview.people).toMatchObject({ admin: 1, hod: 3 });
   expect(overview.people.student).toBeGreaterThan(2);
-  expect(overview.people.admin).toBe(1);
   expect(overview.newest).toHaveLength(6);
+  expect(overview.totals).toMatchObject({ departments: 2, headless: 0 });
   expect(overview.totals.attendances).toBeGreaterThan(1);
-  expect(JSON.stringify(overview)).not.toContain("Ayesha Malik");
-  await api("get", "/admin/overview", alice.cookie).expect(403);
+  await api("get", "/admin/overview", second.head.cookie).expect(403);
 });

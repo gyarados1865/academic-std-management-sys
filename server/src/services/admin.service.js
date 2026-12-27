@@ -1,10 +1,10 @@
-import { AppError, notFound } from "../lib/errors.js";
+import { AppError, conflict, notFound } from "../lib/errors.js";
 import prisma from "../lib/prisma.js";
 import { literal } from "./crud.service.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Account details and totals only. Admins never see what is inside a workspace. */
+/** Account details and totals only. Admins never see the records of a department. */
 const userFields = {
   id: true,
   name: true,
@@ -15,14 +15,13 @@ const userFields = {
   suspendedAt: true,
   photoId: true,
   createdAt: true,
-  _count: { select: { students: true, subjects: true, attendances: true, results: true } },
+  department: { select: { id: true, name: true, code: true } },
   sessions: { select: { updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 1 },
 };
 
-const present = ({ sessions, _count, ...user }) => ({
+const present = ({ sessions, ...user }) => ({
   ...user,
   lastSeenAt: sessions[0]?.updatedAt ?? null,
-  records: _count,
 });
 
 /** Every account is in exactly one of these, checked from the top. */
@@ -97,6 +96,10 @@ export const updateUser = async (admin, id, { role, approval, suspended }) => {
       data: { role, approval: approval ?? (role === "admin" ? "APPROVED" : undefined), ...(suspended !== undefined && { suspendedAt: suspended ? new Date() : null }) },
     }),
     ...(suspended ? [prisma.session.deleteMany({ where: { userId: id } })] : []),
+    // A new role is a new start: nobody keeps a department, or a place in the queue for one.
+    ...(role && role !== before.role
+      ? [prisma.department.updateMany({ where: { headId: id }, data: { headId: null } }), prisma.joinRequest.deleteMany({ where: { userId: id } })]
+      : []),
   ]);
 
   return { before, user: await getUser(id) };
@@ -126,6 +129,8 @@ export const getOverview = async () => {
       (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${week}) AS "newUsers",
       (SELECT count(DISTINCT "userId")::int FROM "Activity" WHERE "createdAt" >= ${week}) AS "activeUsers",
       (SELECT count(*)::int FROM "User" WHERE "suspendedAt" IS NOT NULL) AS suspended,
+      (SELECT count(*)::int FROM "Department") AS departments,
+      (SELECT count(*)::int FROM "Department" WHERE "headId" IS NULL) AS headless,
       (SELECT count(*)::int FROM "Subject") AS classes,
       (SELECT count(*)::int FROM "Attendance") AS attendances,
       (SELECT count(*)::int FROM "Result") AS results,
@@ -135,7 +140,52 @@ export const getOverview = async () => {
     prisma.user.findMany({ where: { NOT: statusWhere.waiting }, select: accountFields, orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
   const count = (role) => roles.find((row) => row.role === role)?._count ?? 0;
-  return { people: { teacher: count("teacher"), student: count("student"), admin: count("admin") }, totals, waiting, newest };
+  return { people: { student: count("student"), teacher: count("teacher"), hod: count("hod"), admin: count("admin") }, totals, waiting, newest };
+};
+
+const personFields = { id: true, name: true, email: true, photoId: true, suspendedAt: true };
+const departmentFields = {
+  id: true,
+  name: true,
+  code: true,
+  createdAt: true,
+  head: { select: personFields },
+  _count: { select: { students: true, teachers: true, courses: true, subjects: true } },
+};
+const presentDepartment = ({ _count: totals, ...department }) => ({ ...department, totals });
+
+/** Every department with its head and how much it keeps, and the heads who have none yet. */
+export const listDepartments = async () => {
+  const [departments, free] = await Promise.all([
+    prisma.department.findMany({ select: departmentFields, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { ...statusWhere.active, role: "hod", department: null }, select: personFields, orderBy: { name: "asc" } }),
+  ]);
+  return { departments: departments.map(presentDepartment), free };
+};
+
+const findDepartment = async (id) => {
+  const department = await prisma.department.findUnique({ where: { id }, select: departmentFields });
+  if (!department) throw notFound("Department");
+  return presentDepartment(department);
+};
+
+/** Hands a department to someone else, or leaves it without a head for now. */
+export const appointHead = async (id, { headId }) => {
+  const before = await findDepartment(id);
+  if (headId) {
+    const head = await prisma.user.findFirst({ where: { id: headId, role: "hod", ...statusWhere.active }, select: { department: { select: { id: true, name: true } } } });
+    if (!head) throw conflict("Only an approved head of department account can be given a department.");
+    if (head.department && head.department.id !== id) throw conflict(`They already run ${head.department.name}.`);
+  }
+  await prisma.department.update({ where: { id }, data: { headId } });
+  return { before, department: await findDepartment(id) };
+};
+
+/** Only an empty one. What a department keeps is not an admin's to throw away. */
+export const deleteDepartment = async (id) => {
+  const { totals } = await findDepartment(id);
+  if (Object.values(totals).some(Boolean)) throw conflict("This department still has records. Its head has to clear them first.");
+  await prisma.department.delete({ where: { id } });
 };
 
 export const getActivity = async ({ days }) => {

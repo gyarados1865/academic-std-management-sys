@@ -26,17 +26,17 @@ it("lets the first admin in without anyone's approval", async () => {
   await api("get", "/admin/users", admin.cookie).expect(200);
 });
 
-it.each(["student", "teacher"])("keeps a new %s out of everything until an admin says yes", async (portal) => {
+it.each(["student", "teacher", "hod"])("keeps a new %s out of everything until an admin says yes", async (portal) => {
   const person = await signUp({ name: "New Person", portal, approved: false });
   const session = await api("get", "/auth/get-session", person.cookie);
   expect(session.body.user).toMatchObject({ role: portal, approval: "PENDING" });
 
-  const routes = ["/student", "/student/classes", "/students", "/options", "/analytics", "/requests", "/notifications", "/account/export", "/admin/users"];
+  const routes = ["/student", "/student/programmes", "/teacher", "/teacher/departments", "/department", "/department/requests", "/students", "/options", "/notifications", "/admin/users"];
   for (const path of routes) {
     const response = await api("get", path, person.cookie);
     expect([path, response.status, response.body.code]).toEqual([path, 403, "NOT_APPROVED"]);
   }
-  await api("post", "/account/sample-data", person.cookie, {}).expect(403);
+  await api("post", "/department", person.cookie, { name: "Early", code: "EARLY" }).expect(403);
   // Nor can they say it themselves.
   await api("post", "/auth/update-user", person.cookie, { approval: "APPROVED" });
   await decide(person, { approval: "APPROVED" }, person).expect(403);
@@ -45,9 +45,18 @@ it.each(["student", "teacher"])("keeps a new %s out of everything until an admin
   expect(await listed("waiting")).toContain(person.id);
   expect(await listed("active")).not.toContain(person.id);
   await decide(person, { approval: "APPROVED" }).expect(200);
-  await api("get", portal === "student" ? "/student" : "/students", person.cookie).expect(200);
+  await api("get", { student: "/student", teacher: "/teacher", hod: "/department" }[portal], person.cookie).expect(200);
   expect(await listed("waiting")).not.toContain(person.id);
   expect(await listed("active")).toContain(person.id);
+});
+
+it("asks for a head of department by the right name", async () => {
+  outbox.length = 0;
+  const person = await signUp({ name: "Dr. Sana Iqbal", portal: "hod", approved: false });
+  expect((await news(admin)).items[0].title).toBe("Dr. Sana Iqbal wants an HOD account");
+  expect(await emailsTo(admin.email)).toEqual([expect.objectContaining({ subject: "New HOD account to approve" })]);
+  await decide(person, { approval: "APPROVED" }).expect(200);
+  expect((await news(person)).items[0].body).toBe("Set up your department to get started");
 });
 
 it("tells every admin once, and stops when one of them has decided", async () => {
@@ -138,10 +147,9 @@ it("shows who is waiting on the admin overview", async () => {
 });
 
 it("only reaches student accounts that are approved", async () => {
-  const teacher = await signUp();
-  const { student, subject } = await seed(teacher.cookie);
+  const { head, teacher, records: { student, subject } } = await seed();
   const waiting = await signUp({ portal: "student", approved: false });
-  await api("patch", `/students/${student.id}`, teacher.cookie, { email: waiting.email }).expect(200);
+  await api("patch", `/students/${student.id}`, head.cookie, { email: waiting.email }).expect(200);
   await api("put", "/marksheet", teacher.cookie, { subjectId: subject.id, totalMarks: 50, marks: [{ studentId: student.id, marks: 40 }] }).expect(200);
   expect(await prisma.notification.count({ where: { userId: waiting.id } })).toBe(0);
 });

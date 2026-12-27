@@ -1,13 +1,13 @@
 import { AppError } from "../lib/errors.js";
 
 const fieldLabels = {
-  registrationNumber: "registration number",
+  registrationNumber: "roll number",
   employeeId: "employee ID",
 };
 
 /**
- * "Department_ownerId_code_key" → ["code"], following the names Prisma gives its
- * indexes. The owner is left out because nobody types it into a form.
+ * "Course_departmentId_code_key" → ["code"], following the names Prisma gives its
+ * indexes. The department is left out because nobody types it into a form.
  */
 const uniqueFields = ({ meta }) => {
   const index = meta?.driverAdapterError?.cause?.constraint?.index ?? "";
@@ -15,7 +15,7 @@ const uniqueFields = ({ meta }) => {
     .replace(`${meta?.modelName}_`, "")
     .replace(/_key$/, "")
     .split("_")
-    .filter((field) => field && field !== "ownerId");
+    .filter((field) => field && field !== "departmentId");
 };
 
 const fromPrisma = (error, req) => {

@@ -1,6 +1,5 @@
 import attendance from "./attendance.js";
 import course from "./course.js";
-import department from "./department.js";
 import enrollment from "./enrollment.js";
 import result from "./result.js";
 import semester from "./semester.js";
@@ -10,7 +9,6 @@ import teacher from "./teacher.js";
 
 /** URL path → definition. The routes, the validation and the API docs are all built from this. */
 export const resources = {
-  departments: department,
   courses: course,
   semesters: semester,
   subjects: subject,
@@ -20,3 +18,7 @@ export const resources = {
   attendances: attendance,
   results: result,
 };
+
+/** Who can open a list, and who can change what is in it. */
+export const readersOf = ({ read = ["hod"] }) => read;
+export const writersOf = ({ write = ["hod"] }) => write;

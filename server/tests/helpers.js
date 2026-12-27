@@ -48,46 +48,49 @@ export const signUp = async ({ name = "Test Person", email = `${unique("user")}@
   return { id, email, cookie: cookieFrom(response) };
 };
 
-const create = async (path, cookie, body) => {
+export const create = async (path, cookie, body) => {
   const response = await api("post", path, cookie, body);
   if (response.status !== 201) throw new Error(`${path}: ${JSON.stringify(response.body)}`);
   return response.body.data;
 };
 
-/** One of everything, linked together. */
-export const seed = async (cookie) => {
-  const department = await create("/departments", cookie, { name: unique("Dept"), code: unique("D").slice(-20) });
-  const teacher = await create("/teachers", cookie, { name: "Nadia Aslam", employeeId: unique("E"), departmentId: department.id });
-  const course = await create("/courses", cookie, {
-    name: unique("Course"),
-    code: unique("C").slice(-20),
-    durationYears: 4,
-    totalSemesters: 8,
-    departmentId: department.id,
-  });
-  const semester = await create("/semesters", cookie, { name: "Semester 1", number: 1, status: "ACTIVE", courseId: course.id });
-  const subject = await create("/subjects", cookie, {
-    name: "Databases",
-    code: unique("S").slice(-20),
-    creditHours: 3,
-    semesterId: semester.id,
-    teacherId: teacher.id,
-  });
-  const student = await create("/students", cookie, {
-    name: "Ayesha Malik",
-    registrationNumber: unique("FA22"),
-    gender: "FEMALE",
-    departmentId: department.id,
-  });
-  const enrollment = await create("/enrollments", cookie, { studentId: student.id, subjectId: subject.id });
-  const attendance = await create("/attendances", cookie, {
-    studentId: student.id,
-    subjectId: subject.id,
-    date: "2026-09-01T08:00:00Z",
-    status: "PRESENT",
-  });
-  const result = await create("/results", cookie, { studentId: student.id, subjectId: subject.id, marks: 85, totalMarks: 100 });
-  return { department, teacher, course, semester, subject, student, enrollment, attendance, result };
+/** A head of department whose department is still empty. */
+export const openDepartment = async ({ name = "Dr. Sana Iqbal" } = {}) => {
+  const head = await signUp({ name, portal: "hod" });
+  const department = await create("/department", head.cookie, { name: unique("Dept"), code: unique("D").slice(-20) });
+  return { head, department };
+};
+
+/** A course, a semester and one subject for a teacher. */
+export const addClass = async (cookie, { teacherId = null, number = 1 } = {}) => {
+  const course = await create("/courses", cookie, { name: unique("Course"), code: unique("C").slice(-20), durationYears: 4, totalSemesters: 8 });
+  const semester = await create("/semesters", cookie, { name: `Semester ${number}`, number, status: "ACTIVE", courseId: course.id });
+  const subject = await create("/subjects", cookie, { name: "Databases", code: unique("S").slice(-20), creditHours: 3, semesterId: semester.id, teacherId });
+  return { course, semester, subject };
+};
+
+/** Asks and is let in. Returns the student's record. */
+export const enroll = async (head, student, semesterId, { number = unique("R") } = {}) => {
+  const { id } = await create("/student/request", student.cookie, { semesterId, gender: "FEMALE" });
+  const { body } = await api("post", `/department/requests/${id}/accept`, head.cookie, { number }).expect(200);
+  return prisma.student.findUnique({ where: { id: body.data.id } });
+};
+
+/** A department at work: its head, a teacher, and a student with a mark and a result. */
+export const seed = async () => {
+  const { head, department } = await openDepartment();
+  const teacher = await signUp({ name: "Nadia Aslam", portal: "teacher" });
+  const student = await signUp({ name: "Ayesha Malik", portal: "student" });
+  const teacherRecord = await create("/teachers", head.cookie, { name: "Nadia Aslam", employeeId: unique("E"), email: teacher.email });
+  const { course, semester, subject } = await addClass(head.cookie, { teacherId: teacherRecord.id });
+  const studentRecord = await enroll(head, student, semester.id);
+
+  const about = { subjectId: subject.id };
+  await api("put", "/register", teacher.cookie, { ...about, date: "2026-09-01", marks: [{ studentId: studentRecord.id, status: "PRESENT" }] }).expect(200);
+  await api("put", "/marksheet", teacher.cookie, { ...about, totalMarks: 100, marks: [{ studentId: studentRecord.id, marks: 85 }] }).expect(200);
+  const [enrollment, attendance, result] = await Promise.all(["enrollment", "attendance", "result"].map((model) => prisma[model].findFirst({ where: about })));
+
+  return { head, teacher, student, department, records: { course, semester, subject, teacher: teacherRecord, student: studentRecord, enrollment, attendance, result } };
 };
 
 /** Starts and ends like a JPEG. Nothing on the server looks further inside. */

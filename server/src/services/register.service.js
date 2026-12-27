@@ -1,33 +1,36 @@
 import { invalid, notFound } from "../lib/errors.js";
 import { gradeFor } from "../lib/grades.js";
-import { attendanceSaved, enrolled, resultsSaved } from "../lib/notify.js";
+import { attendanceSaved, resultsSaved } from "../lib/notify.js";
 import prisma from "../lib/prisma.js";
+import { subjectsIn } from "../lib/scope.js";
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
 
 const PAST_DAYS = 11;
 
-const findSubject = async (ownerId, subjectId) => {
+/** The subject, if it is within reach. Everything after it only needs the subject. */
+const findSubject = async (scope, subjectId) => {
   const subject = await prisma.subject.findFirst({
-    where: { id: subjectId, ownerId },
-    select: { id: true, name: true, code: true, semester: { select: { name: true } } },
+    where: { AND: [{ id: subjectId }, subjectsIn(scope)] },
+    select: { id: true, departmentId: true, name: true, code: true, semester: { select: { name: true, course: { select: { code: true } } } }, teacher: { select: { name: true } } },
   });
   if (!subject) throw notFound("Subject");
-  return subject;
+  const { departmentId, ...header } = subject;
+  return { departmentId, header };
 };
 
+const taking = (subjectId) => ({ isActive: true, enrollments: { some: { subjectId, status: "ENROLLED" } } });
+
 /** Everyone currently taking the subject, in register order. */
-const enrolledStudents = (ownerId, subjectId) =>
+const enrolledStudents = (subjectId) =>
   prisma.student.findMany({
-    where: { ownerId, enrollments: { some: { subjectId, status: "ENROLLED" } } },
+    where: taking(subjectId),
     select: { id: true, name: true, registrationNumber: true, photoId: true },
     orderBy: [{ registrationNumber: "asc" }, { id: "asc" }],
   });
 
-const requireEnrolled = async (ownerId, subjectId, studentIds) => {
-  const enrolled = await prisma.enrollment.count({
-    where: { ownerId, subjectId, status: "ENROLLED", studentId: { in: studentIds } },
-  });
+const requireEnrolled = async (subjectId, studentIds) => {
+  const enrolled = await prisma.student.count({ where: { id: { in: studentIds }, ...taking(subjectId) } });
   if (enrolled !== studentIds.length) {
     throw invalid([
       { field: "marks", message: "Some of these students are not enrolled in this subject" },
@@ -36,27 +39,27 @@ const requireEnrolled = async (ownerId, subjectId, studentIds) => {
 };
 
 /** One page of the attendance register: the chosen day plus the classes before it. */
-export const getRegister = async (ownerId, { subjectId, date }) => {
-  const subject = await findSubject(ownerId, subjectId);
+export const getRegister = async (scope, { subjectId, date }) => {
+  const { header: subject } = await findSubject(scope, subjectId);
 
   const past = await prisma.attendance.groupBy({
     by: ["date"],
-    where: { ownerId, subjectId, date: { lt: date } },
+    where: { subjectId, date: { lt: date } },
     orderBy: { date: "desc" },
     take: PAST_DAYS,
   });
   const days = [...past.map((day) => day.date).reverse(), date];
 
   const [students, marks, totals] = await Promise.all([
-    enrolledStudents(ownerId, subjectId),
+    enrolledStudents(subjectId),
     prisma.attendance.findMany({
-      where: { ownerId, subjectId, date: { gte: days[0], lte: date } },
+      where: { subjectId, date: { gte: days[0], lte: date } },
       select: { studentId: true, date: true, status: true },
     }),
     // Every class except the open one, which the page adds as it is being marked.
     prisma.attendance.groupBy({
       by: ["studentId", "status"],
-      where: { ownerId, subjectId, date: { not: date } },
+      where: { subjectId, date: { not: date } },
       _count: true,
     }),
   ]);
@@ -78,40 +81,40 @@ export const getRegister = async (ownerId, { subjectId, date }) => {
   return { subject, date: isoDay(date), days: days.map(isoDay), students: [...rows.values()] };
 };
 
-export const saveRegister = async (ownerId, { subjectId, date, marks }) => {
+export const saveRegister = async (scope, { subjectId, date, marks }) => {
   // "Tomorrow" in UTC can already be today further east.
   if (date.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
     throw invalid([{ field: "date", message: "Attendance can't be marked for a future date" }]);
   }
 
-  await findSubject(ownerId, subjectId);
-  await requireEnrolled(ownerId, subjectId, marks.map((mark) => mark.studentId));
+  const { departmentId } = await findSubject(scope, subjectId);
+  await requireEnrolled(subjectId, marks.map((mark) => mark.studentId));
 
   const byStatus = Map.groupBy(marks, (mark) => mark.status);
 
   await prisma.$transaction([
     ...[...byStatus].map(([status, group]) =>
       prisma.attendance.updateMany({
-        where: { ownerId, subjectId, date, studentId: { in: group.map((mark) => mark.studentId) } },
+        where: { subjectId, date, studentId: { in: group.map((mark) => mark.studentId) } },
         data: { status },
       })
     ),
     prisma.attendance.createMany({
-      data: marks.map((mark) => ({ ...mark, ownerId, subjectId, date })),
+      data: marks.map((mark) => ({ ...mark, departmentId, subjectId, date })),
       skipDuplicates: true,
     }),
   ]);
-  await attendanceSaved(ownerId, { subjectId, date, marks });
+  await attendanceSaved({ subjectId, date, marks });
 };
 
 /** Every enrolled student's marks for one subject, ready to fill in. */
-export const getMarksheet = async (ownerId, { subjectId }) => {
-  const subject = await findSubject(ownerId, subjectId);
+export const getMarksheet = async (scope, { subjectId }) => {
+  const { header: subject } = await findSubject(scope, subjectId);
 
   const [students, results] = await Promise.all([
-    enrolledStudents(ownerId, subjectId),
+    enrolledStudents(subjectId),
     prisma.result.findMany({
-      where: { ownerId, subjectId },
+      where: { subjectId },
       select: { studentId: true, marks: true, totalMarks: true, grade: true, remarks: true },
     }),
   ]);
@@ -124,34 +127,24 @@ export const getMarksheet = async (ownerId, { subjectId }) => {
   };
 };
 
-export const saveMarksheet = async (ownerId, { subjectId, totalMarks, marks }) => {
+export const saveMarksheet = async (scope, { subjectId, totalMarks, marks }) => {
   const tooHigh = marks.find((entry) => entry.marks > totalMarks);
   if (tooHigh) {
     throw invalid([{ field: "marks", message: "Marks cannot be more than the total marks" }]);
   }
 
-  await findSubject(ownerId, subjectId);
-  await requireEnrolled(ownerId, subjectId, marks.map((entry) => entry.studentId));
+  const { departmentId } = await findSubject(scope, subjectId);
+  await requireEnrolled(subjectId, marks.map((entry) => entry.studentId));
 
   const results = marks.map(({ studentId, marks: scored }) => ({ studentId, marks: scored, totalMarks, grade: gradeFor(scored, totalMarks) }));
   await prisma.$transaction(
     results.map(({ studentId, ...values }) =>
       prisma.result.upsert({
-        where: { ownerId_studentId_subjectId: { ownerId, studentId, subjectId } },
-        create: { ...values, ownerId, studentId, subjectId },
+        where: { departmentId_studentId_subjectId: { departmentId, studentId, subjectId } },
+        create: { ...values, departmentId, studentId, subjectId },
         update: values,
       })
     )
   );
-  await resultsSaved(ownerId, { subjectId, results });
-};
-
-/** Adds several students to a subject. Anyone already on it is left as they are. */
-export const enrollStudents = async (ownerId, { subjectId, studentIds }) => {
-  const { count } = await prisma.enrollment.createMany({
-    data: studentIds.map((studentId) => ({ ownerId, subjectId, studentId })),
-    skipDuplicates: true,
-  });
-  if (count) await enrolled(ownerId, { subjectId, studentIds });
-  return count;
+  await resultsSaved({ subjectId, results });
 };

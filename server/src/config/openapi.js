@@ -1,12 +1,14 @@
 import Joi from "joi";
 
 import { createSchema, listSchema, updateSchema } from "../lib/schemas.js";
-import { resources } from "../resources/index.js";
+import { readersOf, resources, writersOf } from "../resources/index.js";
 import { schemas as profile } from "../routes/account.routes.js";
 import { schemas as admin } from "../routes/admin.routes.js";
+import { schemas as classes } from "../routes/class.routes.js";
+import { schemas as department } from "../routes/department.routes.js";
 import { schemas as notification } from "../routes/notification.routes.js";
 import { schemas as student } from "../routes/student.routes.js";
-import { schemas as workspace } from "../routes/workspace.routes.js";
+import { schemas as teacher } from "../routes/teacher.routes.js";
 
 /** Turns a Joi schema into the JSON Schema dialect OpenAPI 3.0 uses. */
 const toJsonSchema = (joi) => {
@@ -92,6 +94,9 @@ const many = {
   },
 };
 
+const people = { hod: "heads of department", teacher: "teachers, for the subjects they teach" };
+const allowed = (roles) => `For ${roles.map((role) => people[role]).join(", and ")}.`;
+
 const resourcePaths = ([path, resource]) => {
   const { label, tag } = resource;
   const name = label.toLowerCase();
@@ -100,10 +105,10 @@ const resourcePaths = ([path, resource]) => {
   const update = {
     tags,
     summary: `Update a ${name}`,
-    description: "Send only the fields that change.",
+    description: `Send only the fields that change. ${allowed(writersOf(resource))}`,
     parameters: [idParameter],
     requestBody: body(updateSchema(resource)),
-    responses: { 200: { description: "Updated", ...json(one) }, ...errors(400, 401, 404, 409) },
+    responses: { 200: { description: "Updated", ...json(one) }, ...errors(400, 401, 403, 404, 409) },
   };
 
   return [
@@ -113,15 +118,19 @@ const resourcePaths = ([path, resource]) => {
         get: {
           tags,
           summary: `List ${tag.toLowerCase()}`,
+          description: allowed(readersOf(resource)),
           parameters: queryParameters(listSchema(resource)),
-          responses: { 200: { description: "A page of records", ...json(many) }, ...errors(400, 401) },
+          responses: { 200: { description: "A page of records", ...json(many) }, ...errors(400, 401, 403) },
         },
-        post: {
-          tags,
-          summary: `Create a ${name}`,
-          requestBody: body(createSchema(resource)),
-          responses: { 201: { description: "Created", ...json(one) }, ...errors(400, 401, 409) },
-        },
+        ...(!resource.noCreate && {
+          post: {
+            tags,
+            summary: `Create a ${name}`,
+            description: allowed(writersOf(resource)),
+            requestBody: body(createSchema(resource)),
+            responses: { 201: { description: "Created", ...json(one) }, ...errors(400, 401, 403, 409) },
+          },
+        }),
       },
     ],
     [
@@ -131,7 +140,7 @@ const resourcePaths = ([path, resource]) => {
           tags,
           summary: `Get a ${name}`,
           parameters: [idParameter],
-          responses: { 200: { description: "The record", ...json(one) }, ...errors(401, 404) },
+          responses: { 200: { description: "The record", ...json(one) }, ...errors(401, 403, 404) },
         },
         put: update,
         patch: update,
@@ -139,7 +148,7 @@ const resourcePaths = ([path, resource]) => {
           tags,
           summary: `Delete a ${name}`,
           parameters: [idParameter],
-          responses: { 200: { description: "Deleted" }, ...errors(401, 404, 409) },
+          responses: { 200: { description: "Deleted" }, ...errors(401, 403, 404, 409) },
         },
       },
     ],
@@ -176,7 +185,7 @@ const authPaths = {
     name: Joi.string().min(2).max(80).required(),
     email: address,
     password,
-    portal: Joi.string().valid("teacher", "student").default("teacher"),
+    portal: Joi.string().valid("student", "teacher", "hod").default("teacher"),
   }),
   "/api/auth/email-otp/verify-email": account("Confirm the email address and sign in", {
     email: address,
@@ -203,76 +212,73 @@ const authPaths = {
   "/api/auth/sign-out": { post: operation("Account", "Sign out", { fails: [] }) },
 };
 
-const workspacePaths = {
+const HEAD = "Head of department";
+const headFails = [400, 401, 403, 404, 409];
+
+const departmentPaths = {
+  "/api/department": {
+    get: operation(HEAD, "Your department, or null when you still have to set it up", { fails: [401, 403] }),
+    post: operation(HEAD, "Set up your department", { body: department.create, fails: [400, 401, 403, 409] }),
+    patch: operation(HEAD, "Change its name, code or minimum attendance", { body: department.update, fails: [400, 401, 403, 409] }),
+  },
+  "/api/department/requests": {
+    get: operation(HEAD, "Students asking to be enrolled and teachers asking to join", { fails: [401, 403, 409] }),
+  },
+  "/api/department/requests/{id}/accept": {
+    post: operation(HEAD, "Accept. A student is enrolled in every subject of the semester", { id: true, body: department.accept, fails: headFails }),
+  },
+  "/api/department/requests/{id}/decline": {
+    post: operation(HEAD, "Decline a request", { id: true, fails: [401, 403, 404, 409] }),
+  },
+  "/api/department/enroll": {
+    post: operation(HEAD, "Enroll students in one subject outside their semester", { body: department.enroll, fails: headFails }),
+  },
+  "/api/department/export": { get: operation(HEAD, "Download everything the department keeps", { fails: [401, 403, 409, 429] }) },
+  "/api/department/sample-data": {
+    post: operation(HEAD, "Fill an empty department with sample data", { fails: [401, 403, 409] }),
+  },
+  "/api/department/clear": {
+    post: operation(HEAD, "Delete every record of the department", { body: department.clear, fails: [400, 401, 403, 409] }),
+  },
+};
+
+const classFails = [400, 401, 403, 404];
+const photoPaths = (tag, name) => ({
+  get: operation(tag, `The photo of a ${name}, as a JPEG`, { id: true, fails: [401, 403, 404] }),
+  put: operation(tag, "Add or replace a photo", { id: true, body: classes.photo, fails: classFails }),
+  delete: operation(tag, "Remove a photo", { id: true, fails: [401, 403, 404] }),
+});
+
+const classPaths = {
   "/api/register": {
-    get: operation("Attendance", "One class register, with the classes before it", {
-      query: workspace.registerQuery,
-      fails: [400, 401, 404],
-    }),
-    put: operation("Attendance", "Mark a whole class", {
-      body: workspace.register,
-      fails: [400, 401, 404],
-    }),
+    get: operation("Attendance", "One class register, with the classes before it", { query: classes.registerQuery, fails: classFails }),
+    put: operation("Attendance", "Mark a whole class you teach", { body: classes.register, fails: classFails }),
   },
   "/api/marksheet": {
-    get: operation("Results", "One subject's marks for every enrolled student", {
-      query: workspace.marksheetQuery,
-      fails: [400, 401, 404],
-    }),
-    put: operation("Results", "Enter marks for a whole class", {
-      body: workspace.marksheet,
-      fails: [400, 401, 404],
-    }),
-  },
-  "/api/enrollments/bulk": {
-    post: operation("Enrollments", "Enroll several students", { body: workspace.enroll }),
-  },
-  "/api/requests": {
-    get: operation("Requests", "Students asking to join a class", { fails: [401, 403] }),
-  },
-  "/api/requests/open": {
-    put: operation("Requests", "Choose which classes students can ask to join", {
-      body: workspace.open,
-      fails: [400, 401, 403],
-    }),
-  },
-  "/api/requests/{id}/accept": {
-    post: operation("Requests", "Enroll the student, adding them first if they are new", {
-      id: true,
-      fails: [401, 403, 404, 409],
-    }),
-  },
-  "/api/requests/{id}/decline": {
-    post: operation("Requests", "Decline a request", { id: true, fails: [401, 403, 404] }),
-  },
-  "/api/students/{id}/photo": {
-    get: operation("Students", "A student's photo, as a JPEG", { id: true, fails: [401, 404] }),
-    put: operation("Students", "Add or replace a photo", {
-      id: true,
-      body: workspace.photo,
-      fails: [400, 401, 404],
-    }),
-    delete: operation("Students", "Remove a photo", { id: true, fails: [401, 404] }),
-  },
-  "/api/teachers/{id}/photo": {
-    get: operation("Teachers", "A teacher's photo, as a JPEG", { id: true, fails: [401, 404] }),
-    put: operation("Teachers", "Add or replace a photo", {
-      id: true,
-      body: workspace.photo,
-      fails: [400, 401, 404],
-    }),
-    delete: operation("Teachers", "Remove a photo", { id: true, fails: [401, 404] }),
+    get: operation("Results", "One subject's marks for every enrolled student", { query: classes.marksheetQuery, fails: classFails }),
+    put: operation("Results", "Enter marks for a whole class you teach", { body: classes.marksheet, fails: classFails }),
   },
   "/api/analytics": {
-    get: operation("Workspace", "Attendance and results, summarised", { query: workspace.analytics }),
+    get: operation("Summaries", "Attendance and results, of the department or of your own classes", { query: classes.analytics, fails: [400, 401, 403] }),
   },
-  "/api/options": { get: operation("Workspace", "Short lists for dropdowns", { fails: [401] }) },
-  "/api/account/export": { get: operation("Workspace", "Download everything", { fails: [401, 429] }) },
-  "/api/account/sample-data": {
-    post: operation("Workspace", "Fill an empty workspace with sample data", { fails: [401, 409] }),
+  "/api/options": { get: operation("Summaries", "Short lists for dropdowns", { fails: [401, 403] }) },
+  "/api/students/{id}/photo": photoPaths("Students", "student"),
+  "/api/teachers/{id}/photo": photoPaths("Teachers", "teacher"),
+};
+
+const teacherPaths = {
+  "/api/teacher": {
+    get: operation("Teacher portal", "The departments you teach in, and your request to join one", { fails: [401, 403] }),
   },
-  "/api/account/clear": {
-    post: operation("Workspace", "Delete every record in the workspace", { body: workspace.clear }),
+  "/api/teacher/photo/{id}": {
+    get: operation("Teacher portal", "The photo in your own record, as a JPEG", { id: true, fails: [401, 403, 404] }),
+  },
+  "/api/teacher/departments": {
+    get: operation("Teacher portal", "Departments you can ask to join", { fails: [401, 403] }),
+  },
+  "/api/teacher/request": {
+    post: operation("Teacher portal", "Ask to join a department", { body: teacher.request, fails: [400, 401, 403, 404, 409, 429] }),
+    delete: operation("Teacher portal", "Withdraw your request", { fails: [401, 403, 404] }),
   },
 };
 
@@ -281,20 +287,15 @@ const studentPaths = {
     get: operation("Student portal", "Your own classes, attendance and results", { fails: [401, 403] }),
   },
   "/api/student/photo/{id}": {
-    get: operation("Student portal", "Your own photo, as a JPEG", { id: true, fails: [401, 403, 404] }),
+    get: operation("Student portal", "The photo in your own record, as a JPEG", { id: true, fails: [401, 403, 404] }),
   },
-  "/api/student/classes": {
-    get: operation("Student portal", "Classes you can ask to join", { query: student.classes, fails: [400, 401, 403] }),
+  "/api/student/programmes": {
+    get: operation("Student portal", "Departments, courses and semesters you can ask to be enrolled in", { fails: [401, 403] }),
   },
-  "/api/student/requests": {
-    get: operation("Student portal", "Requests that are waiting or declined", { fails: [401, 403] }),
-    post: operation("Student portal", "Ask to join a class", {
-      body: student.request,
-      fails: [400, 401, 403, 404, 409, 429],
-    }),
-  },
-  "/api/student/requests/{id}": {
-    delete: operation("Student portal", "Withdraw a request", { id: true, fails: [401, 403, 404] }),
+  "/api/student/request": {
+    get: operation("Student portal", "Your request, waiting or declined", { fails: [401, 403] }),
+    post: operation("Student portal", "Ask to be enrolled in a semester", { body: student.request, fails: [400, 401, 403, 404, 409, 429] }),
+    delete: operation("Student portal", "Withdraw your request", { fails: [401, 403, 404] }),
   },
   "/api/account/photo": {
     get: operation("Your account", "Your own picture, as a JPEG", { fails: [401, 404] }),
@@ -328,13 +329,20 @@ const adminPaths = {
       body: admin.update,
       fails: adminFails,
     }),
-    delete: operation("Admin", "Delete an account and its workspace", { id: true, fails: adminFails }),
+    delete: operation("Admin", "Delete an account. The records of a department stay", { id: true, fails: adminFails }),
   },
   "/api/admin/users/{id}/photo": {
     get: operation("Admin", "The picture of an account, as a JPEG", { id: true, fails: adminFails }),
   },
   "/api/admin/users/{id}/sign-out": {
     post: operation("Admin", "Sign an account out everywhere", { id: true, fails: adminFails }),
+  },
+  "/api/admin/departments": {
+    get: operation("Admin", "Every department, with its head and totals", { fails: [401, 403] }),
+  },
+  "/api/admin/departments/{id}": {
+    patch: operation("Admin", "Give a department to another head, or to nobody", { id: true, body: admin.department, fails: [...adminFails, 409] }),
+    delete: operation("Admin", "Delete a department that keeps no records", { id: true, fails: [...adminFails, 409] }),
   },
   "/api/admin/activity": {
     get: operation("Admin", "Sign-ups, active users and recent events", {
@@ -351,8 +359,8 @@ export const openapi = {
     version: "1.0.0",
     description:
       "Departments, courses, semesters, subjects, teachers, students, enrollments, attendance and results. " +
-      "Each teacher has their own workspace, and only sees records in it. Admins have none. " +
-      "Student accounts only see the records that hold their own confirmed email address.",
+      "Records belong to a department. Its head looks after all of them, and a teacher reaches the subjects they were given. " +
+      "Student accounts only see the records that hold their own confirmed email address. Admins look after accounts and see no records.",
     license: { name: "MIT", url: "https://opensource.org/licenses/MIT" },
   },
   servers: [{ url: "/" }],
@@ -403,7 +411,9 @@ export const openapi = {
   },
   paths: {
     ...authPaths,
-    ...workspacePaths,
+    ...departmentPaths,
+    ...classPaths,
+    ...teacherPaths,
     ...studentPaths,
     ...adminPaths,
     ...Object.fromEntries(Object.entries(resources).flatMap(resourcePaths)),

@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import prisma from "../src/lib/prisma.js";
-import { api, jpeg, resetLimits, seed, signUp, unique, upload } from "./helpers.js";
+import { api, create, enroll, jpeg, openDepartment, addClass, resetLimits, signUp, unique, upload } from "./helpers.js";
 
 const session = async (cookie) => (await api("get", "/auth/get-session", cookie)).body.user;
 const record = (id) => prisma.student.findUnique({ where: { id }, include: { photo: true } });
@@ -42,7 +42,8 @@ describe("your own card", () => {
 describe("a profile picture", () => {
   it("is added, replaced and removed in every portal", async () => {
     const student = await signUp({ name: "Sara Student", portal: "student" });
-    for (const { cookie } of [teacher, student, admin]) {
+    const head = await signUp({ name: "Hassan Head", portal: "hod" });
+    for (const { cookie } of [teacher, student, head, admin]) {
       expect((await api("get", "/account/photo", cookie)).status).toBe(404);
       const first = await api("put", "/account/photo", cookie, upload(jpeg(1))).expect(200);
       expect((await session(cookie)).photoId).toBe(first.body.data.photoId);
@@ -83,63 +84,75 @@ describe("a profile picture", () => {
   });
 });
 
-describe("what a student writes on their card", () => {
-  let student, mine, blank, filled;
+describe("what people write on their card", () => {
+  let head, semester, departmentId, student, mine, filled, other;
   const own = { phone: "0300 555 0111", address: "House 1, Karachi" };
 
   beforeAll(async () => {
     await resetLimits();
+    const opened = await openDepartment();
+    head = opened.head;
+    departmentId = opened.department.id;
+    ({ semester } = await addClass(head.cookie));
     student = await signUp({ name: "Hina Student", portal: "student" });
-    mine = await seed(teacher.cookie);
-    const add = async (more) =>
-      (await api("post", "/students", teacher.cookie, { name: "Hina Student", registrationNumber: unique("R"), gender: "FEMALE", departmentId: mine.department.id, ...more }).expect(201)).body.data.id;
-    blank = await add({ email: student.email });
-    filled = await add({ email: student.email, phone: "0300 555 0999", address: "What the teacher wrote" });
-    await api("put", `/students/${filled}/photo`, teacher.cookie, upload(jpeg(8))).expect(200);
+    mine = (await enroll(head, student, semester.id)).id;
+    other = (await enroll(head, await signUp({ name: "Someone Else", portal: "student" }), semester.id)).id;
+    // The same person in another department, whose head already filled everything in.
+    const second = await openDepartment();
+    filled = (
+      await prisma.student.create({
+        data: { departmentId: second.department.id, name: "Hina Student", registrationNumber: "R-1", gender: "FEMALE", email: student.email, phone: "0300 555 0999", address: "What the head wrote" },
+      })
+    ).id;
+    await api("put", `/students/${filled}/photo`, second.head.cookie, upload(jpeg(8))).expect(200);
   });
 
-  it("fills in what their teachers left empty, and nothing else", async () => {
+  it("fills in what their department left empty, and nothing else", async () => {
     await api("patch", "/account/card", student.cookie, own).expect(200);
     const { body } = await api("put", "/account/photo", student.cookie, upload(jpeg(9))).expect(200);
 
-    expect(await record(blank)).toMatchObject({ ...own, photoId: body.data.photoId });
-    expect((await api("get", `/students/${blank}/photo`, teacher.cookie)).body.equals(jpeg(9))).toBe(true);
-    expect(await record(filled)).toMatchObject({ phone: "0300 555 0999", address: "What the teacher wrote" });
-    expect((await api("get", `/students/${filled}/photo`, teacher.cookie)).body.equals(jpeg(8))).toBe(true);
-    // Someone else in the same workspace.
-    expect(await record(mine.student.id)).toMatchObject({ phone: null, address: null, photoId: null });
+    expect(await record(mine)).toMatchObject({ ...own, photoId: body.data.photoId });
+    expect((await api("get", `/students/${mine}/photo`, head.cookie)).body.equals(jpeg(9))).toBe(true);
+    expect(await record(filled)).toMatchObject({ phone: "0300 555 0999", address: "What the head wrote" });
+    expect(Buffer.from((await record(filled)).photo.data).equals(jpeg(8))).toBe(true);
+    expect(await record(other)).toMatchObject({ phone: null, address: null, photoId: null });
   });
 
   it("is on their own card too", async () => {
     const { records } = (await api("get", "/student", student.cookie)).body.data;
-    expect(records.find(({ id }) => id === blank)).toMatchObject(own);
+    expect(records.find(({ id }) => id === mine)).toMatchObject(own);
   });
 
   it("follows later changes, and leaves when it is taken away", async () => {
     await api("patch", "/account/card", student.cookie, { phone: "0300 555 0222", address: "" }).expect(200);
     await api("put", "/account/photo", student.cookie, upload(jpeg(10))).expect(200);
-    expect(await record(blank)).toMatchObject({ phone: "0300 555 0222", address: null });
-    expect((await api("get", `/students/${blank}/photo`, teacher.cookie)).body.equals(jpeg(10))).toBe(true);
+    expect(await record(mine)).toMatchObject({ phone: "0300 555 0222", address: null });
+    expect((await api("get", `/students/${mine}/photo`, head.cookie)).body.equals(jpeg(10))).toBe(true);
 
     await api("delete", "/account/photo", student.cookie).expect(200);
-    expect(await record(blank)).toMatchObject({ photoId: null, photo: null });
+    expect(await record(mine)).toMatchObject({ photoId: null, photo: null });
     expect((await record(filled)).photo).not.toBe(null);
   });
 
-  it("comes along when a teacher accepts them", async () => {
+  it("comes along when a department lets them in, for students and teachers", async () => {
     const newcomer = await signUp({ name: "Bilal Newcomer", portal: "student" });
-    await api("patch", "/account/card", newcomer.cookie, own).expect(200);
-    await api("put", "/account/photo", newcomer.cookie, upload(jpeg(11))).expect(200);
-    await api("put", "/requests/open", teacher.cookie, { subjectIds: [mine.subject.id], open: true }).expect(200);
-    await api("post", "/student/requests", newcomer.cookie, { subjectId: mine.subject.id, registrationNumber: unique("R"), gender: "MALE" }).expect(201);
-    const [request] = (await api("get", "/requests", teacher.cookie)).body.data;
-    const { studentId } = (await api("post", `/requests/${request.id}/accept`, teacher.cookie).expect(200)).body.data;
-    expect(await record(studentId)).toMatchObject({ ...own, name: "Bilal Newcomer" });
-    expect((await api("get", `/students/${studentId}/photo`, teacher.cookie)).body.equals(jpeg(11))).toBe(true);
+    const colleague = await signUp({ name: "Kamran Shah", portal: "teacher" });
+    for (const { cookie } of [newcomer, colleague]) {
+      await api("patch", "/account/card", cookie, own).expect(200);
+      await api("put", "/account/photo", cookie, upload(jpeg(11))).expect(200);
+    }
+    const { id } = await enroll(head, newcomer, semester.id);
+    expect(await record(id)).toMatchObject({ ...own, name: "Bilal Newcomer" });
+    expect((await api("get", `/students/${id}/photo`, head.cookie)).body.equals(jpeg(11))).toBe(true);
+
+    const request = await create("/teacher/request", colleague.cookie, { departmentId });
+    const accepted = (await api("post", `/department/requests/${request.id}/accept`, head.cookie, { number: "K-1" }).expect(200)).body.data;
+    expect(await prisma.teacher.findUnique({ where: { id: accepted.id } })).toMatchObject({ ...own, name: "Kamran Shah", employeeId: "K-1" });
+    expect((await api("get", `/teachers/${accepted.id}/photo`, head.cookie)).body.equals(jpeg(11))).toBe(true);
   });
 
-  it("stays out of records when the account is a teacher's", async () => {
-    const lookalike = (await api("post", "/students", teacher.cookie, { name: "Same Address", registrationNumber: unique("R"), gender: "MALE", departmentId: mine.department.id, email: teacher.email }).expect(201)).body.data.id;
+  it("stays out of a student's record when the account is a teacher's", async () => {
+    const lookalike = (await prisma.student.create({ data: { departmentId, name: "Same Address", registrationNumber: unique("R"), gender: "MALE", email: teacher.email } })).id;
     await api("patch", "/account/card", teacher.cookie, { address: "The teacher's own home" }).expect(200);
     await api("put", "/account/photo", teacher.cookie, upload(jpeg(12))).expect(200);
     expect(await record(lookalike)).toMatchObject({ address: null, photoId: null });

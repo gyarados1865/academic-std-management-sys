@@ -2,23 +2,26 @@ import { Router } from "express";
 import Joi from "joi";
 
 import { logActivity } from "../lib/activity.js";
-import { accountDecided, accountRemoved, roleChanged } from "../lib/notify.js";
-import { choice } from "../lib/fields.js";
+import { accountDecided, accountRemoved, headChanged, roleChanged } from "../lib/notify.js";
+import { choice, id } from "../lib/fields.js";
 import { sendPhoto } from "../lib/photo.js";
 import { requireAdmin } from "../middleware/session.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
 import {
+  appointHead,
+  deleteDepartment,
   deleteUser,
   getActivity,
   getOverview,
   getUser,
+  listDepartments,
   listUsers,
   signOutUser,
   updateUser,
 } from "../services/admin.service.js";
 import { getUserPhoto } from "../services/profile.service.js";
 
-const role = choice("Role", ["teacher", "student", "admin"]);
+const role = choice("Role", ["student", "teacher", "hod", "admin"]);
 
 export const schemas = {
   users: Joi.object({
@@ -35,6 +38,7 @@ export const schemas = {
     approval: choice("Approval", ["APPROVED", "DISAPPROVED"]),
     suspended: Joi.boolean().label("Suspended"),
   }).min(1),
+  department: Joi.object({ headId: id("Head").allow(null).required() }),
   activity: Joi.object({ days: Joi.number().valid(7, 30, 90).default(30) }),
 };
 
@@ -84,6 +88,25 @@ router.delete("/users/:id", async (req, res) => {
   await accountRemoved(req.params.id);
   await logActivity(req.user.id, "admin.user.deleted", "user");
   res.json({ success: true, message: "User deleted." });
+});
+
+router.get("/departments", async (req, res) => {
+  res.json({ success: true, data: await listDepartments() });
+});
+
+router.patch("/departments/:id", validateBody(schemas.department), async (req, res) => {
+  const { before, department: data } = await appointHead(req.params.id, req.body);
+  if (before.head?.id !== data.head?.id) {
+    await logActivity(req.user.id, "admin.department.updated", "department");
+    await headChanged(data, before.head);
+  }
+  res.json({ success: true, message: "Department updated.", data });
+});
+
+router.delete("/departments/:id", async (req, res) => {
+  await deleteDepartment(req.params.id);
+  await logActivity(req.user.id, "admin.department.deleted", "department");
+  res.json({ success: true, message: "Department deleted." });
 });
 
 router.get("/activity", validateQuery(schemas.activity), async (req, res) => {

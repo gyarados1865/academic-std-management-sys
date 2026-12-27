@@ -7,48 +7,59 @@ export const literal = (text) => text.replace(/[\\%_]/g, "\\$&");
 /** nest("course.name", x) → { course: { name: x } } */
 const nest = (path, value) => path.split(".").reduceRight((inner, key) => ({ [key]: inner }), value);
 
-const whereFor = ({ search = [], filters = {}, dateRange }, ownerId, query) => {
-  const where = { ownerId };
+const whereFor = ({ within, search = [], filters = {}, filterWhere = {}, dateRange }, scope, query) => {
+  const all = [within(scope)];
 
   for (const key of Object.keys(filters)) {
-    if (query[key] !== undefined) where[key] = query[key];
+    if (query[key] !== undefined) all.push(filterWhere[key]?.(query[key], scope) ?? { [key]: query[key] });
   }
 
   if (dateRange && (query.from || query.to)) {
-    where[dateRange] = { gte: query.from, lte: query.to };
+    all.push({ [dateRange]: { gte: query.from, lte: query.to } });
   }
 
   if (query.search) {
     const contains = literal(query.search);
-    where.OR = search.map((path) => nest(path, { contains, mode: "insensitive" }));
+    all.push({ OR: search.map((path) => nest(path, { contains, mode: "insensitive" })) });
   }
 
-  return where;
+  return { AND: all };
 };
 
 /**
- * Every function takes the owner first and puts it in the query itself. A record
- * in another workspace is therefore "not found", the same as one that never existed.
+ * Every function takes the scope first and puts it in the query itself. A record
+ * outside it is therefore "not found", the same as one that never existed.
  */
 export const crudService = (resource) => {
   const table = prisma[resource.model];
-  const { include, detail = include, label } = resource;
+  const { within, include, detail = include, omit = () => ({}), label } = resource;
 
-  const findOrThrow = async (ownerId, id, args = {}) => {
-    const record = await table.findFirst({ where: { id, ownerId }, ...args });
+  const findOrThrow = async (scope, id, args = {}) => {
+    const record = await table.findFirst({ where: { AND: [{ id }, within(scope)] }, ...args });
     if (!record) throw notFound(label);
     return record;
   };
 
+  /** Saves, and lets the resource bring everything that depends on it along in the same step. */
+  const save = async (scope, before, write) => {
+    const [record, followed] = await prisma.$transaction(async (tx) => {
+      const saved = await write(tx[resource.model], { include: include(scope), omit: omit(scope) });
+      return [saved, await resource.follow?.(tx, saved, before)];
+    });
+    await resource.afterSave?.(record, before, followed);
+    return record;
+  };
+
   return {
-    async list(ownerId, query) {
+    async list(scope, query) {
       const { page, limit, sortBy, sortOrder } = query;
-      const where = whereFor(resource, ownerId, query);
+      const where = whereFor(resource, scope, query);
 
       const [data, total] = await Promise.all([
         table.findMany({
           where,
-          include,
+          include: include(scope),
+          omit: omit(scope),
           // The id breaks ties, so a record never shows up on two pages.
           orderBy: [nest(resource.sortPaths?.[sortBy] ?? sortBy, sortOrder), { id: "asc" }],
           skip: (page - 1) * limit,
@@ -63,32 +74,29 @@ export const crudService = (resource) => {
       };
     },
 
-    get: (ownerId, id) => findOrThrow(ownerId, id, { include: detail }),
+    get: (scope, id) => findOrThrow(scope, id, { include: detail(scope), omit: omit(scope) }),
 
-    async create(ownerId, body) {
-      await resource.check?.(body, ownerId, prisma);
+    async create(scope, body) {
+      await resource.check?.(body, scope, prisma);
       const data = resource.prepare?.(body, body) ?? body;
-      const record = await table.create({ data: { ...data, ownerId }, include });
-      await resource.afterSave?.(ownerId, record, "created");
-      return record;
+      return save(scope, undefined, (rows, shape) => rows.create({ data: { ...data, departmentId: scope.departmentId }, ...shape }));
     },
 
-    async update(ownerId, id, body) {
-      const merged = { ...(await findOrThrow(ownerId, id)), ...body };
-      await resource.check?.(merged, ownerId, prisma);
+    async update(scope, id, body) {
+      const before = await findOrThrow(scope, id);
+      const merged = { ...before, ...body };
+      await resource.check?.(merged, scope, prisma, before);
       const data = resource.prepare?.(body, merged) ?? body;
-      const record = await table.update({ where: { id, ownerId }, data, include });
-      await resource.afterSave?.(ownerId, record, "updated");
-      return record;
+      return save(scope, before, (rows, shape) => rows.update({ where: { id, departmentId: before.departmentId }, data, ...shape }));
     },
 
-    async remove(ownerId, id) {
-      const record = await findOrThrow(ownerId, id);
+    async remove(scope, id) {
+      const record = await findOrThrow(scope, id);
       await prisma.$transaction(async (tx) => {
-        await resource.beforeRemove?.(tx, ownerId, id);
-        await tx[resource.model].delete({ where: { id, ownerId } });
+        await resource.beforeRemove?.(tx, record);
+        await tx[resource.model].delete({ where: { id, departmentId: record.departmentId } });
       });
-      await resource.afterRemove?.(ownerId, record);
+      await resource.afterRemove?.(record);
     },
   };
 };

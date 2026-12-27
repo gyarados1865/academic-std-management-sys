@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, expect, it } from "vitest";
 
 import prisma from "../src/lib/prisma.js";
-import { PASSWORD, api, resetLimits, signUp } from "./helpers.js";
+import { PASSWORD, api, resetLimits, seed, signUp } from "./helpers.js";
 
 let admin, person;
 
@@ -62,11 +62,12 @@ it("reports sign-ups and activity", async () => {
   expect(body.data.recent[0]).toHaveProperty("action");
 });
 
-it("deletes an account with its workspace, and keeps the activity count", async () => {
-  const gone = await signUp({ name: "Gone Soon" });
-  await api("post", "/account/sample-data", gone.cookie).expect(201);
-  await api("delete", `/admin/users/${gone.id}`, admin.cookie).expect(200);
-  expect(await prisma.student.count({ where: { ownerId: gone.id } })).toBe(0);
+it("deletes accounts, and keeps the department's records and the activity count", async () => {
+  const { head, teacher, student, department } = await seed();
+  for (const gone of [head, teacher, student]) {
+    await api("delete", `/admin/users/${gone.id}`, admin.cookie).expect(200);
+    expect((await api("get", "/notifications", gone.cookie)).status).toBe(401);
+  }
+  for (const table of ["student", "teacher", "attendance", "result"]) expect(await prisma[table].count({ where: { departmentId: department.id } })).toBe(1);
   expect(await prisma.activity.count({ where: { userId: null } })).toBeGreaterThan(0);
-  expect((await api("get", "/students", gone.cookie)).status).toBe(401);
 });

@@ -1,16 +1,17 @@
 import Joi from "joi";
 
-import { day, email, id, optionalPhone, optionalText, optionalUrl, text } from "../lib/fields.js";
+import { day, email, optionalPhone, optionalText, optionalUrl, text } from "../lib/fields.js";
+import { departmentOnly } from "../lib/scope.js";
 
 export default {
   model: "teacher",
   label: "Teacher",
   tag: "Teachers",
+  within: departmentOnly,
   body: Joi.object({
     name: text("Name", { min: 2 }),
     employeeId: text("Employee ID", { max: 40 }),
-    departmentId: id("Department"),
-    email: email().allow(null, ""),
+    email: email().allow(null, "").description("A teacher account with this address teaches their subjects"),
     phone: optionalPhone(),
     address: optionalText("Address", 300),
     designation: optionalText("Designation", 100),
@@ -19,14 +20,14 @@ export default {
     profileImage: optionalUrl("Profile image"),
     isActive: Joi.boolean().label("Active"),
   }),
-  required: ["name", "employeeId", "departmentId"],
+  required: ["name", "employeeId"],
   search: ["name", "employeeId", "designation", "email"],
   sort: ["createdAt", "name", "employeeId"],
-  filters: { departmentId: id("Department"), isActive: Joi.boolean() },
-  include: { department: true, _count: { select: { subjects: true } } },
-  detail: { department: true, subjects: { orderBy: { code: "asc" } } },
+  filters: { isActive: Joi.boolean() },
+  include: () => ({ _count: { select: { subjects: true } } }),
+  detail: () => ({ subjects: { orderBy: { code: "asc" } } }),
 
   /** Their subjects stay, without a teacher. */
-  beforeRemove: (tx, ownerId, id) =>
-    tx.subject.updateMany({ where: { ownerId, teacherId: id }, data: { teacherId: null } }),
+  beforeRemove: (tx, { id, departmentId }) =>
+    tx.subject.updateMany({ where: { departmentId, teacherId: id }, data: { teacherId: null } }),
 };

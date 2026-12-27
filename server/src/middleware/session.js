@@ -3,6 +3,8 @@ import { fromNodeHeaders } from "better-auth/node";
 import { env } from "../config/env.js";
 import { auth } from "../lib/auth.js";
 import { AppError, forbidden, notApproved, unauthorized } from "../lib/errors.js";
+import prisma from "../lib/prisma.js";
+import { headScope, teacherScope } from "../lib/scope.js";
 import { throttle } from "../lib/throttle.js";
 
 /** Reads the session from the database every time, so a suspension takes effect at once. */
@@ -22,15 +24,31 @@ export const requireAdmin = (req, res, next) => {
   next();
 };
 
-/** Only teachers keep a workspace. Admins look after accounts, and students read their own records. */
-export const requireTeacher = (req, res, next) => {
-  if (req.user.role !== "teacher") throw forbidden("This is for teacher accounts.");
-  next();
-};
+const roleNames = { student: "student", teacher: "teacher", hod: "head of department" };
 
 /** Records are matched by address, so the address has to be confirmed. */
-export const requireStudent = (req, res, next) => {
-  if (req.user.role !== "student" || !req.user.emailVerified) throw forbidden("This is for student accounts.");
+export const requireRole =
+  (...roles) =>
+  (req, res, next) => {
+    if (!roles.includes(req.user.role) || !req.user.emailVerified) {
+      throw forbidden(`This is for ${roles.map((role) => roleNames[role]).join(" and ")} accounts.`);
+    }
+    next();
+  };
+
+/** Works out what the caller may reach. Admins look after accounts, and never get this far. */
+export const loadScope = async (req, res, next) => {
+  const { id, role, email } = req.user;
+  if (role === "hod") {
+    const department = await prisma.department.findUnique({ where: { headId: id }, select: { id: true } });
+    if (!department) throw new AppError(409, "NO_DEPARTMENT", "Set up your department first.");
+    req.scope = headScope(department.id);
+  } else if (role === "teacher") {
+    const teachers = await prisma.teacher.findMany({ where: { email: email.toLowerCase(), isActive: true }, select: { id: true } });
+    req.scope = teacherScope(teachers.map((teacher) => teacher.id));
+  } else {
+    throw forbidden();
+  }
   next();
 };
 

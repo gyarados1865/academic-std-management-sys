@@ -5,9 +5,12 @@ import { day } from "./fields.js";
 export const createSchema = ({ body, required }) =>
   body.fork(required, (field) => field.required());
 
-/** Updates may send any subset of the fields. */
-export const updateSchema = ({ body }) =>
-  body.min(1).messages({ "object.min": "Send at least one field to update" });
+/** Updates may send any subset of the fields, except the ones that say what the record is about. */
+export const updateSchema = ({ body, fixed = [] }) =>
+  body
+    .fork(fixed, (field) => field.strip())
+    .min(1)
+    .messages({ "object.min": "Send at least one field to update" });
 
 export const listSchema = ({ sort, filters = {}, dateRange }) =>
   Joi.object({

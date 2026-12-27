@@ -26,7 +26,7 @@ describe("signing up", () => {
 
   it("signs in once the code is confirmed", async () => {
     const { cookie, email } = await signUp();
-    expect((await me(cookie)).user).toMatchObject({ email, role: "teacher", emailVerified: true, minimumAttendance: 75 });
+    expect((await me(cookie)).user).toMatchObject({ email, role: "teacher", emailVerified: true });
     expect((await api("get", "/students", cookie)).status).toBe(200);
   });
 
@@ -194,19 +194,16 @@ describe("sessions and accounts", () => {
   it("refuse changes sent from another website", async () => {
     const { cookie } = await signUp();
     const evil = "https://evil.example";
-    expect((await api("post", "/departments", cookie, { name: "X1", code: "X1" }).set("Origin", evil)).status).toBe(403);
+    expect((await api("post", "/department", cookie, { name: "X1", code: "X1" }).set("Origin", evil)).status).toBe(403);
     expect((await api("post", "/auth/update-user", cookie, { name: "Hacked" }).set("Origin", evil)).status).toBe(403);
   });
 
-  it("let people change their name and minimum attendance, but not their role", async () => {
+  it("let people change their name, but not their role", async () => {
     const { cookie } = await signUp();
-    await api("post", "/auth/update-user", cookie, { name: "  New   Name ", minimumAttendance: 80 }).expect(200);
-    await api("post", "/auth/update-user", cookie, { role: "admin" });
-    expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 80, role: "teacher" });
-    // Changing one setting leaves the rest alone.
-    await api("post", "/auth/update-user", cookie, { minimumAttendance: 70 }).expect(200);
-    expect((await me(cookie)).user).toMatchObject({ name: "New Name", minimumAttendance: 70 });
-    expect((await api("post", "/auth/update-user", cookie, { minimumAttendance: 500 })).status).toBe(400);
+    await api("post", "/auth/update-user", cookie, { name: "  New   Name " }).expect(200);
+    await api("post", "/auth/update-user", cookie, { role: "hod" });
+    await api("post", "/auth/update-user", cookie, { portal: "hod" });
+    expect((await me(cookie)).user).toMatchObject({ name: "New Name", role: "teacher" });
     expect((await api("post", "/auth/update-user", cookie, { name: "x" })).status).toBe(400);
   });
 
@@ -220,13 +217,13 @@ describe("sessions and accounts", () => {
     expect((await signIn(next)).status).toBe(200);
   });
 
-  it("delete the account and everything in it, with the password", async () => {
-    const { cookie, id } = await signUp();
-    await api("post", "/departments", cookie, { name: "Physics", code: "PHY" }).expect(201);
+  it("delete the account with the password, and leave the department to the next head", async () => {
+    const { cookie, id } = await signUp({ portal: "hod" });
+    await api("post", "/department", cookie, { name: "Physics", code: "PHY" }).expect(201);
     expect((await api("post", "/auth/delete-user", cookie, { password: "wrong password" })).status).toBe(400);
     await api("post", "/auth/delete-user", cookie, { password: PASSWORD }).expect(200);
     expect(await prisma.user.findUnique({ where: { id } })).toBeNull();
-    expect(await prisma.department.count({ where: { ownerId: id } })).toBe(0);
+    expect(await prisma.department.findUnique({ where: { code: "PHY" } })).toMatchObject({ headId: null });
   });
 
   it("have no routes for features the app does not use", async () => {

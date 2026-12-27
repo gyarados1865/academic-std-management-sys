@@ -1,16 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import prisma from "../src/lib/prisma.js";
-import { api, resetLimits, seed, signUp, unique } from "./helpers.js";
+import { api, create, resetLimits, seed, signUp, unique } from "./helpers.js";
 
-let teacher, student, stranger, records;
+let head, teacher, student, stranger, department, records;
 beforeAll(async () => {
-  teacher = await signUp({ name: "Imran Rafiq" });
-  student = await signUp({ name: "Ayesha Malik", portal: "student" });
+  ({ head, teacher, student, department, records } = await seed());
   stranger = await signUp({ name: "Hamza Sheikh", portal: "student" });
-  records = await seed(teacher.cookie);
-  await prisma.attendance.deleteMany({ where: { ownerId: teacher.id } });
-  await api("patch", `/students/${records.student.id}`, teacher.cookie, { email: student.email }).expect(200);
+  await prisma.attendance.deleteMany({ where: { departmentId: department.id } });
 });
 beforeEach(async () => {
   await resetLimits();
@@ -46,20 +43,22 @@ describe("attendance", () => {
     await mark("PRESENT", ago(40));
   });
 
-  it("warns both sides below the minimum, and stops above it", async () => {
+  it("warns the student and the teacher below the minimum, and stops above it", async () => {
     for (const days of [30, 29, 28, 27]) await mark("ABSENT", ago(days));
     expect(await titles(student)).toEqual(["Your attendance in Databases is below 75%"]);
     const [warning] = (await news(teacher)).items;
-    expect(warning).toMatchObject({ title: "1 student is below 75% in Databases", body: "Ayesha Malik", link: "/analytics" });
+    expect(warning).toMatchObject({ title: "1 student is below 75% in Databases", body: "Ayesha Malik", link: `/analytics?subject=${records.subject.id}` });
     for (const days of [30, 29, 28, 27]) await mark("PRESENT", ago(days));
     expect(await titles(student)).toEqual([]);
     expect(await titles(teacher)).toEqual([]);
   });
 
   it("follows single records too, including deleted ones", async () => {
-    const { body } = await api("post", "/attendances", teacher.cookie, { studentId: records.student.id, subjectId: records.subject.id, date: ago(3), status: "ABSENT" }).expect(201);
+    await mark("PRESENT", ago(3));
+    const { id } = await prisma.attendance.findFirst({ where: { studentId: records.student.id, date: new Date(ago(3)) } });
+    await api("patch", `/attendances/${id}`, teacher.cookie, { status: "ABSENT" }).expect(200);
     expect(await titles(student)).toEqual(["Marked absent in Databases"]);
-    await api("delete", `/attendances/${body.data.id}`, teacher.cookie).expect(200);
+    await api("delete", `/attendances/${id}`, teacher.cookie).expect(200);
     expect(await titles(student)).toEqual([]);
   });
 });
@@ -76,21 +75,56 @@ it("tells the student about a result, and again when it changes", async () => {
   expect((await news(student)).items[0].id).not.toBe(first.id);
 });
 
-it("carries a class request from the student to the teacher and back", async () => {
-  await api("put", "/requests/open", teacher.cookie, { subjectIds: [records.subject.id], open: true }).expect(200);
-  const ask = () => api("post", "/student/requests", stranger.cookie, { subjectId: records.subject.id, registrationNumber: unique("FA26"), gender: "MALE" }).expect(201);
+describe("a request", () => {
+  it("goes from the student to the head and back", async () => {
+    const ask = () => api("post", "/student/request", stranger.cookie, { semesterId: records.semester.id, gender: "MALE" });
+    await ask().expect(201);
+    expect((await news(head)).items).toEqual([expect.objectContaining({ kind: "request", title: "Hamza Sheikh asks to enroll in Semester 1", body: records.course.name, link: "/requests" })]);
+    await api("delete", "/student/request", stranger.cookie).expect(200);
+    expect(await titles(head)).toEqual([]);
 
-  const { id: withdrawn } = (await ask()).body.data;
-  expect((await news(teacher)).items).toEqual([expect.objectContaining({ kind: "request", title: "Hamza Sheikh asks to join Databases", link: "/requests" })]);
-  await api("delete", `/student/requests/${withdrawn}`, stranger.cookie).expect(200);
-  expect(await titles(teacher)).toEqual([]);
+    const { id } = (await ask().expect(201)).body.data;
+    await api("post", `/department/requests/${id}/decline`, head.cookie).expect(200);
+    expect(await titles(head)).toEqual([]);
+    expect((await news(stranger)).items).toEqual([expect.objectContaining({ title: "Your request for Semester 1 was declined", link: "/student/enroll" })]);
+    await api("post", `/department/requests/${id}/accept`, head.cookie, { number: unique("R") }).expect(200);
+    expect((await news(stranger)).items).toEqual([expect.objectContaining({ title: `You're enrolled in Semester 1 of ${records.course.name}`, body: "Databases", link: "/student" })]);
+    // The teacher gets a new face in the register, not a notification about it.
+    expect(await titles(teacher)).toEqual([]);
+  });
 
-  const { id } = (await ask()).body.data;
-  await api("post", `/requests/${id}/decline`, teacher.cookie).expect(200);
-  expect(await titles(teacher)).toEqual([]);
-  expect(await titles(stranger)).toEqual(["Your request to join Databases was declined"]);
-  await api("post", `/requests/${id}/accept`, teacher.cookie).expect(200);
-  expect(await titles(stranger)).toEqual(["You're now in Databases"]);
+  it("goes from the teacher to the head and back, and so do the subjects they get", async () => {
+    const newcomer = await signUp({ name: "Kamran Shah", portal: "teacher" });
+    const { id } = await create("/teacher/request", newcomer.cookie, { departmentId: department.id });
+    expect(await titles(head)).toEqual(["Kamran Shah asks to join as a teacher"]);
+    const accepted = (await api("post", `/department/requests/${id}/accept`, head.cookie, { number: "K-1" }).expect(200)).body.data;
+    expect(await titles(head)).toEqual([]);
+    expect(await titles(newcomer)).toEqual([`You're now a teacher in ${department.name}`]);
+
+    await prisma.notification.deleteMany();
+    const give = (teacherId) => api("patch", `/subjects/${records.subject.id}`, head.cookie, { teacherId }).expect(200);
+    await give(accepted.id);
+    expect((await news(newcomer)).items).toEqual([expect.objectContaining({ title: "You now teach Databases", body: `${records.course.name}, Semester 1`, link: `/attendance?subject=${records.subject.id}` })]);
+    await give(records.teacher.id);
+    expect(await titles(newcomer)).toEqual([]);
+    expect(await titles(teacher)).toEqual(["You now teach Databases"]);
+  });
+
+  it("isn't needed for a subject that is added to the semester", async () => {
+    const { id } = await create("/subjects", head.cookie, { name: "Compilers", code: unique("K").slice(-20), creditHours: 3, semesterId: records.semester.id });
+    expect(await titles(student)).toEqual(["You're now in Compilers"]);
+    await api("delete", `/subjects/${id}`, head.cookie).expect(200);
+  });
+});
+
+it("tells a head about the department an admin gives them", async () => {
+  const admin = await signUp({ name: "Admin", email: "admin@example.test" });
+  const heir = await signUp({ name: "New Head", portal: "hod" });
+  await prisma.notification.deleteMany();
+  await api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId: heir.id }).expect(200);
+  expect(await titles(heir)).toEqual([`You're now the head of ${department.name}`]);
+  await api("patch", `/admin/departments/${department.id}`, admin.cookie, { headId: head.id }).expect(200);
+  expect(await titles(heir)).toEqual([]);
 });
 
 describe("the list", () => {
