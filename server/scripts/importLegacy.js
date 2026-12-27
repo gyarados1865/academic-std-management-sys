@@ -4,7 +4,7 @@
  *
  *   npm run db:import
  *
- * The departments arrive without a head. An admin then gives each one to a head of department.
+ * The departments arrive without a head. An admin then chooses a teacher to head each one.
  */
 import "dotenv/config";
 
@@ -131,7 +131,7 @@ try {
     WHERE NOT EXISTS (SELECT 1 FROM "Student" s WHERE s."userId" = u."id")
       AND NOT EXISTS (SELECT 1 FROM "Teacher" t WHERE t."userId" = u."id")`);
   console.log(`\nDone. ${logins} old logins had no student or teacher record and were left behind.`);
-  console.log("Sign in as an admin and open Departments to give each one to a head of department.");
+  console.log("Sign in as an admin and open Departments to choose a teacher to head each one.");
 } catch (error) {
   console.error("Nothing was imported:", error.message);
   process.exitCode = 1;

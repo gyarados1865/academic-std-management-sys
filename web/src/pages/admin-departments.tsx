@@ -124,7 +124,7 @@ export const AdminDepartments = () => {
                       <StatusDot tone="amber">Needs a head</StatusDot>
                     )}
                   </span>
-                  <span className="flex gap-2 lg:justify-end">
+                  <span className="flex justify-end gap-2 max-lg:flex-row-reverse">
                     {empty && (
                       <Button variant="quiet" onClick={() => setRemoving(department)}>
                         Delete
