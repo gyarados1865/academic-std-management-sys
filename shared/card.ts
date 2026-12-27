@@ -56,6 +56,10 @@ export const cardWords = {
   hod: { title: "Head of department", number: "Employee ID", field: "Employee ID" },
 };
 
+/** What someone could still add to their own card. */
+export const missingFrom = ({ of, photo, number, phone, address }: CardInfo) =>
+  [!photo && "your picture", !number && `your ${of === "student" ? "roll number" : "employee ID"}`, !phone && "your phone number", !address && "your address"].filter((word) => word !== false);
+
 /** Read out instead of the drawing. */
 export const cardLabel = ({ of, name, number, phone, address }: CardInfo) =>
   [`${cardWords[of].title}: ${name}`, number && `${cardWords[of].number} ${number}`, phone && `Phone ${phone}`, address && `Address ${address}`].filter(Boolean).join(". ");

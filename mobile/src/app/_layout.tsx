@@ -87,14 +87,23 @@ const App = () => {
       >
         <Stack.Protected redirectTo={home} guard={inside && portal === "teacher"}>
           <Stack.Screen name="(teacher)" options={{ headerShown: false }} />
-          <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
-          <Stack.Screen name="requests" options={{ title: "Requests" }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside && portal === "hod"}>
+          <Stack.Screen name="hod" options={{ headerShown: false }} />
+          <Stack.Screen name="registers" options={{ title: "Attendance" }} />
+          <Stack.Screen name="marksheets" options={{ title: "Results" }} />
           <Stack.Screen name="cards" options={{ title: "Cards" }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside && (portal === "teacher" || portal === "hod")}>
+          <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
+          <Stack.Screen name="department" options={{ title: "Department" }} />
           <Stack.Screen name="students/[id]" options={{ title: "" }} />
           <Stack.Screen name="records/[name]" options={{ title: "" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "student"}>
           <Stack.Screen name="student" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected redirectTo={home} guard={inside && portal !== "admin"}>
           <Stack.Screen name="card" options={{ title: "Your card" }} />
         </Stack.Protected>
         <Stack.Protected redirectTo={home} guard={inside && portal === "admin"}>

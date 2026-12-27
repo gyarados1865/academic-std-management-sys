@@ -9,7 +9,7 @@ import IdCardIcon from "lucide-react-native/icons/id-card";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { PhotoButton } from "@/components/avatar";
+import { Avatar, PhotoButton } from "@/components/avatar";
 import { CardHead, Quiet } from "@/components/board";
 import { BarList } from "@/components/charts";
 import { MarkHistory } from "@/components/history";
@@ -30,7 +30,8 @@ type Detail = Row & {
   name: string;
   photoId: string | null;
   registrationNumber: string;
-  department: { name: string };
+  department: { name: string; minimumAttendance: number };
+  semester: { name: string; course: { name: string } } | null;
   enrollments: { id: Id; status: string; subject: Subject }[];
   attendances: { id: Id; date: string; status: AttendanceStatus; subjectId: Id }[];
   results: { id: Id; marks: number; totalMarks: number; grade: Grade; remarks: string | null; subject: Subject }[];
@@ -40,7 +41,8 @@ export default function Student() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useColors();
-  const { minimumAttendance } = useUser();
+  // Only the head of department changes a student.
+  const isHead = useUser().role === "hod";
   const toast = useToast();
   const [dialog, setDialog] = useState<"card" | "edit" | "delete" | null>(null);
   const query = useQuery({
@@ -58,6 +60,7 @@ export default function Student() {
     toast(photo ? "Photo saved" : "Photo removed", { saved: true });
   };
   const { attendances, results, enrollments } = student;
+  const { minimumAttendance } = student.department;
   const overall = attendanceRate(attendances);
   const average = averageOf(results.map(({ marks, totalMarks }) => (marks / totalMarks) * 100));
   const subjects = [...new Map([...enrollments, ...results].map(({ subject }) => [subject.id, subject])).values()];
@@ -70,9 +73,9 @@ export default function Student() {
 
   return (
     <Page refresh={query.refetch} refreshing={query.isRefetching}>
-      <Stack.Screen options={{ title: "Student", headerRight: () => <HeaderButton onPress={() => setDialog("edit")}>Edit</HeaderButton> }} />
+      <Stack.Screen options={{ title: "Student", headerRight: isHead ? () => <HeaderButton onPress={() => setDialog("edit")}>Edit</HeaderButton> : undefined }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingVertical: 6 }}>
-        <PhotoButton person={student} onChange={savePhoto} />
+        {isHead ? <PhotoButton person={student} onChange={savePhoto} /> : <Avatar person={student} size={88} />}
         <View style={{ flex: 1, gap: 4 }}>
           <Text medium size="xl" accessibilityRole="header">
             {student.name}
@@ -83,16 +86,23 @@ export default function Student() {
             </Text>
             <StatusDot tone={student.isActive ? "green" : "grey"}>{student.isActive ? "Active" : "Inactive"}</StatusDot>
           </View>
+          {student.semester && (
+            <Text size="sm" tone="text2">
+              {student.semester.name}, {student.semester.course.name}
+            </Text>
+          )}
         </View>
       </View>
-      <Button variant="secondary" icon={IdCardIcon} onPress={() => setDialog("card")}>
-        Student card
-      </Button>
+      {isHead && (
+        <Button variant="secondary" icon={IdCardIcon} onPress={() => setDialog("card")}>
+          Student card
+        </Button>
+      )}
       <StatGrid>
         <Stat label="Attendance" value={overall} unit="%">
           {overall === null ? null : overall < minimumAttendance ? (
             <Text size="sm" tone="danger">
-              Below your {minimumAttendance}% minimum
+              Below the {minimumAttendance}% minimum
             </Text>
           ) : (
             `Minimum ${minimumAttendance}%`
@@ -150,13 +160,15 @@ export default function Student() {
             ["Phone", student.phone],
             ["Date of birth", day(student.dateOfBirth)],
             ["Address", student.address],
-            ["Added", day(student.createdAt)],
+            ["Here since", day(student.createdAt)],
           ]}
         />
       </Card>
-      <Button variant="danger" onPress={() => setDialog("delete")}>
-        Delete student
-      </Button>
+      {isHead && (
+        <Button variant="danger" onPress={() => setDialog("delete")}>
+          Delete student
+        </Button>
+      )}
       {dialog === "card" && <CardSheet card={studentCard(student)} onClose={() => setDialog(null)} onEdit={() => setDialog("edit")} />}
       {dialog === "edit" && <RecordForm config={resources.students} row={student} onClose={() => setDialog(null)} />}
       {dialog === "delete" && <DeleteRecord config={resources.students} row={student} onClose={() => setDialog(null)} onDeleted={() => router.back()} />}

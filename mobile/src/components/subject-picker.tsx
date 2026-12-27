@@ -2,6 +2,7 @@ import { type Choice, choicesFor } from "@shared/resources";
 import type { Options } from "@shared/types";
 import { useRouter } from "expo-router";
 
+import { useUser } from "@/lib/hooks";
 import { Select } from "./fields";
 import { Button, Card, Empty } from "./ui";
 
@@ -13,22 +14,26 @@ export const SubjectPicker = ({ options, value, onChange }: { options: Options; 
 
 export const NoSubjects = () => {
   const router = useRouter();
+  const isHead = useUser().role === "hod";
   return (
     <Card>
-      <Empty drawing="register" title="Add a subject first" action={<Button onPress={() => router.push("/records/subjects")}>Go to subjects</Button>}>
-        Each subject has its own register and marksheet.
-      </Empty>
+      {isHead ? (
+        <Empty drawing="register" title="Add a subject first" action={<Button onPress={() => router.push("/records/subjects")}>Go to subjects</Button>}>
+          Each subject has its own register and marksheet.
+        </Empty>
+      ) : (
+        <Empty drawing="register" title="You don't have a subject yet">
+          The head of department chooses who teaches what. Yours appear here as soon as you get one.
+        </Empty>
+      )}
     </Card>
   );
 };
 
-export const NobodyEnrolled = () => {
-  const router = useRouter();
-  return (
-    <Card>
-      <Empty drawing="graduate" title="Nobody is enrolled in this subject" action={<Button onPress={() => router.push("/records/enrollments")}>Enroll students</Button>}>
-        Choose the students who take it, and they'll appear here.
-      </Empty>
-    </Card>
-  );
-};
+export const NobodyEnrolled = () => (
+  <Card>
+    <Empty drawing="graduate" title="Nobody takes this subject yet">
+      Students appear here by themselves once the head of department lets them into its semester.
+    </Empty>
+  </Card>
+);

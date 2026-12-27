@@ -5,10 +5,8 @@ import NotebookPen from "lucide-react-native/icons/notebook-pen";
 import UserCheck from "lucide-react-native/icons/user-check";
 
 import { PortalTabs } from "@/components/tabs";
-import { useRequests } from "@/lib/hooks";
 
 export default function TeacherTabs() {
-  const waiting = useRequests().data?.filter(({ status }) => status === "PENDING").length;
   return (
     <PortalTabs
       tabs={[
@@ -16,7 +14,7 @@ export default function TeacherTabs() {
         { name: "attendance", title: "Attendance", icon: UserCheck },
         { name: "results", title: "Results", icon: NotebookPen },
         { name: "students", title: "Students", icon: GraduationCap },
-        { name: "more", title: "More", icon: Menu, count: waiting },
+        { name: "more", title: "More", icon: Menu },
       ]}
     />
   );

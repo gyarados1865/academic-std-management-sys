@@ -2,6 +2,7 @@ import { must } from "@shared/auth";
 import type { Portal } from "@shared/types";
 import { type Href, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { type ReactNode, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,10 +35,12 @@ type AuthScreenProps = {
   portal: Portal | null;
   children: ReactNode;
   footer?: { text?: string; link?: string; onPress?: () => void; to?: Href };
+  /** The admins' own way in, kept apart from the three portals. */
+  onAdmin?: () => void;
 };
 
 /** The photograph of a portal, and a form on a card that lies over its lower edge. */
-export const AuthScreen = ({ title, note, portal, children, footer }: AuthScreenProps) => {
+export const AuthScreen = ({ title, note, portal, children, footer, onAdmin }: AuthScreenProps) => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -51,7 +54,21 @@ export const AuthScreen = ({ title, note, portal, children, footer }: AuthScreen
         <OnCard value>
           <View style={{ flex: 1, marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.card, paddingTop: 18, paddingBottom: insets.bottom + 28, paddingHorizontal: 20 }}>
             <View style={{ width: "100%", maxWidth: 440, alignSelf: "center" }}>
-              <Brand />
+              <View style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Brand />
+                {onAdmin && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Admin sign-in"
+                    accessibilityState={{ selected: portal === "admin" }}
+                    onPress={onAdmin}
+                    hitSlop={6}
+                    style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: portal === "admin" ? colors.pill : colors.raised, opacity: pressed ? 0.8 : 1 })}
+                  >
+                    <ShieldCheck size={19} color={portal === "admin" ? colors.onPill : colors.text} strokeWidth={1.6} />
+                  </Pressable>
+                )}
+              </View>
               <Text size="xl" medium accessibilityRole="header" style={{ marginTop: 22 }}>
                 {title}
               </Text>

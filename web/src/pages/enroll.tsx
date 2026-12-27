@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GraduationCap } from "lucide-react";
 import { useState } from "react";
 
+import { plural } from "@shared/format";
 import { genders } from "@shared/resources";
 import { requestPlace } from "@shared/student";
 import type { Id, OpenSemester, Programme, StudentHome } from "@shared/types";
@@ -13,7 +14,6 @@ import { Button, Card, Empty, Failed, Loading, Notice, PageHeader, Select, Statu
 import { api, queryClient } from "../lib/api";
 import { useOwnRequest, useStudentHome, useSubmit } from "../lib/hooks";
 
-const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 const hoursIn = ({ subjects }: OpenSemester) => subjects.reduce((sum, { creditHours }) => sum + creditHours, 0);
 
 /** What comes with a semester: every subject, and who teaches it. */

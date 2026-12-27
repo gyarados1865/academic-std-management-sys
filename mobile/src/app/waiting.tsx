@@ -1,4 +1,5 @@
 import { strokes } from "@shared/marks";
+import { accountKind } from "@shared/portals";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 
@@ -9,7 +10,6 @@ import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
 import { useSession } from "@/lib/auth";
 import { signOut, useSubmit, useUser } from "@/lib/hooks";
-import { portalOf } from "@/lib/portal";
 import { useColors } from "@/lib/theme";
 
 const steps = ["Account created", "Email address confirmed", "Approved by an admin"];
@@ -30,12 +30,12 @@ export default function Waiting() {
 
   return (
     <AuthScreen
-      portal={portalOf(role)}
+      portal={role}
       title={refused ? "Your account was not approved" : `Almost there, ${name.split(" ")[0]}`}
       note={
         refused
           ? "An admin looked at your account and did not approve it. If you think this is a mistake, contact your school."
-          : `An admin has to approve your ${role} account. We'll email ${email} when that's done, and this screen opens your portal by itself.`
+          : `You asked for ${accountKind[role]} account, and an admin has to approve it. We'll email ${email} when that's done, and this screen opens your portal by itself.`
       }
     >
       <View>

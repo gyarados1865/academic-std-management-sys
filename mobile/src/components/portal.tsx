@@ -11,7 +11,7 @@ import { Text } from "./text";
 import { Card } from "./ui";
 
 /** Every portal has one photograph, used wherever it is offered or opened. */
-export const portalPhoto: Record<Portal, PhotoName> = { student: "archway", teacher: "lecturer", admin: "columns" };
+export const portalPhoto: Record<Portal, PhotoName> = { student: "archway", teacher: "lecturer", hod: "columns", admin: "library" };
 
 /** Choosing a portal by its photograph. */
 export const PortalPicker = ({ options, value, onChange }: { options: Portal[]; value: Portal; onChange: (portal: Portal) => void }) => {

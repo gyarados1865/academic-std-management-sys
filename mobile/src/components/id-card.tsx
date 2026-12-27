@@ -1,4 +1,4 @@
-import { CARD, type CardInfo, cardEmblem, cardFile, cardInk, cardLabel, cardLooks, cardPhoto, cardTexts, cardTints, cardWords } from "@shared/card";
+import { CARD, type CardInfo, cardEmblem, cardFile, cardInk, cardLabel, cardLooks, cardPhoto, cardTexts, cardTints, cardWords, missingFrom } from "@shared/card";
 import { emblem, logo } from "@shared/logo";
 import { initials, tintOf } from "@shared/people";
 import { useQuery } from "@tanstack/react-query";
@@ -117,7 +117,7 @@ const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).jo
 export const OwnCard = ({ card }: { card: CardInfo }) => {
   const router = useRouter();
   const { svg, share } = useShare(card);
-  const missing = [!card.photo && "your picture", !card.number && `your ${cardWords[card.of].field.toLowerCase()}`, !card.phone && "your phone number", !card.address && "your address"].filter(Boolean) as string[];
+  const missing = missingFrom(card);
   return (
     <Card style={{ gap: 16 }}>
       <IdCard card={card} svg={svg} />
@@ -141,7 +141,7 @@ export const OwnCard = ({ card }: { card: CardInfo }) => {
   );
 };
 
-/** The card of someone in a teacher's records. */
+/** The card of someone in the department. */
 export const CardSheet = ({ card, onClose, onEdit }: { card: CardInfo; onClose: () => void; onEdit?: () => void }) => {
   const { svg, share } = useShare(card);
   const missing = [!card.photo && "a photo", !card.phone && "a phone number", !card.address && "an address"].filter(Boolean) as string[];

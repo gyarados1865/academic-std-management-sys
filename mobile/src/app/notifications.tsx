@@ -15,7 +15,7 @@ import { View } from "react-native";
 
 import { Text } from "@/components/text";
 import { Button, Card, Empty, Failed, HeaderButton, Loading, Notice, Page, Row } from "@/components/ui";
-import { useSubmit } from "@/lib/hooks";
+import { useSubmit, useUser } from "@/lib/hooks";
 import { clearNotifications, markRead, useNotifications } from "@/lib/notifications";
 import { screenOf } from "@/lib/portal";
 import { useColors } from "@/lib/theme";
@@ -34,6 +34,7 @@ const icons: Record<string, LucideIcon> = {
 const Item = ({ item, last }: { item: Notification; last: boolean }) => {
   const router = useRouter();
   const colors = useColors();
+  const { role } = useUser();
   const Icon = icons[item.kind] ?? Bell;
   const warning = item.kind === "warning";
   return (
@@ -42,7 +43,7 @@ const Item = ({ item, last }: { item: Notification; last: boolean }) => {
       accessibilityLabel={`${item.readAt ? "" : "New. "}${item.title}. ${item.body ?? ""}`}
       onPress={() => {
         if (!item.readAt) void markRead([item.id]);
-        router.dismissTo(screenOf(item.link));
+        router.dismissTo(screenOf(item.link, role));
       }}
       style={{ alignItems: "flex-start", paddingVertical: 14 }}
     >

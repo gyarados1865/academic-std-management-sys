@@ -1,6 +1,7 @@
 import { must } from "@shared/auth";
 import { cardWords, ownCard } from "@shared/card";
-import { ago, day, deviceName, number } from "@shared/format";
+import { ago, day, deviceName } from "@shared/format";
+import type { Portal } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Stack } from "expo-router";
@@ -14,16 +15,14 @@ import { DeleteAccount } from "@/components/delete-account";
 import { Input } from "@/components/fields";
 import { IdCard } from "@/components/id-card";
 import { Logo } from "@/components/logo";
-import { Confirm, Sheet } from "@/components/sheet";
+import { Sheet } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Button, HeaderButton, Loading, Notice, Page, Section, Segmented } from "@/components/ui";
 import { api, queryClient } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth";
-import { signOut, useOptions, useOwnCard, useStudentHome, useSubmit, useUser } from "@/lib/hooks";
+import { signOut, useOwnCard, useOwnRecords, useSubmit, useUser } from "@/lib/hooks";
 import { deletePhoto, uploadPhoto } from "@/lib/photo";
-import { portalOf } from "@/lib/portal";
-import { canShare, shareFile } from "@/lib/share";
 import { type Theme, useColors, useTheme } from "@/lib/theme";
 
 const Picture = () => {
@@ -42,17 +41,17 @@ const Picture = () => {
       <View style={{ flex: 1 }}>
         <Text medium>Profile picture</Text>
         <Text size="sm" tone="text2">
-          {photoId ? "Tap it to change or remove it" : person.photoId ? "From your teacher's records. Tap it to add your own" : "Tap it to take or choose one"}
+          {photoId ? "Tap it to change or remove it" : person.photoId ? "From your department's records. Tap it to add your own" : "Tap it to take or choose one"}
         </Text>
       </View>
     </View>
   );
 };
 
-const CardDetails = ({ role }: { role: "student" | "teacher" }) => {
+const CardDetails = ({ role }: { role: Exclude<Portal, "admin"> }) => {
   const user = useUser();
-  const { data } = useStudentHome(role === "student");
-  const record = data?.records[0];
+  const records = useOwnRecords();
+  const record = records?.[0];
   const [idNumber, setNumber] = useState(user.idNumber ?? "");
   const [phone, setPhone] = useState(user.phone ?? "");
   const [address, setAddress] = useState(user.address ?? "");
@@ -66,16 +65,23 @@ const CardDetails = ({ role }: { role: "student" | "teacher" }) => {
   const words = cardWords[role];
   const same = (value: string, saved?: string | null) => value.trim() === (saved ?? "");
   return (
-    <Section title={words.title} note={role === "student" ? "Teachers who have you in their records also see your picture, phone number and address" : "Only you can open your card"}>
-      <IdCard card={ownCard({ ...user, idNumber, phone, address }, data?.records)} />
+    <Section
+      title={words.title}
+      note={
+        role === "hod"
+          ? "Only you can open your card"
+          : `The head of your department also sees your picture, phone number and address${role === "student" ? ". Your teachers see the picture and the number" : ""}`
+      }
+    >
+      <IdCard card={ownCard({ ...user, idNumber, phone, address }, records)} />
       {record ? (
         <View>
           <Text size="sm" tone="text2">
             {words.field}
           </Text>
           <Text>
-            {record.registrationNumber}
-            <Text tone="muted">, kept by {record.keptBy}</Text>
+            {record.registrationNumber ?? record.employeeId}
+            <Text tone="muted">, given by your department</Text>
           </Text>
         </View>
       ) : (
@@ -165,32 +171,7 @@ const ChangeEmail = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-/** The line under which a teacher's students are listed. */
-const Minimum = () => {
-  const user = useUser();
-  const { refetch } = useSession();
-  const toast = useToast();
-  const [minimum, setMinimum] = useState(String(user.minimumAttendance));
-  const value = Number(minimum);
-  const valid = Number.isInteger(value) && value >= 1 && value <= 100;
-  const { submit, busy, message } = useSubmit(async () => {
-    await must(authClient.updateUser({ minimumAttendance: value }));
-    await Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: ["analytics"] })]);
-    toast("Minimum attendance saved", { saved: true });
-  });
-  return (
-    <>
-      <Input label="Minimum attendance, percent" keyboardType="number-pad" value={minimum} onChangeText={setMinimum} tnum error={valid ? undefined : "Enter a whole number from 1 to 100"} hint="Students below this are listed on your overview and in analytics" />
-      {message ? <Notice>{message}</Notice> : null}
-      <Button busy={busy} disabled={!valid || value === user.minimumAttendance} onPress={() => submit()}>
-        Save minimum
-      </Button>
-    </>
-  );
-};
-
 const Preferences = () => {
-  const { role } = useUser();
   const { theme, setTheme } = useTheme();
   return (
     <Section title="Preferences">
@@ -200,7 +181,6 @@ const Preferences = () => {
         </Text>
         <Segmented<Theme> label="Theme" value={theme} onChange={setTheme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]} />
       </View>
-      {portalOf(role) === "teacher" && <Minimum />}
     </Section>
   );
 };
@@ -282,69 +262,23 @@ const Devices = () => {
   );
 };
 
-const shareExport = async () =>
-  shareFile(`sms-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await api<Record<string, unknown>>("/account/export"), null, 2), { title: "Save your data", mimeType: "application/json", UTI: "public.json" });
-
-const Data = () => {
-  const { data: options } = useOptions();
-  const toast = useToast();
-  const [clearing, setClearing] = useState(false);
-  const empty = options?.departments.length === 0;
-  const download = useSubmit(shareExport);
-  const sample = useSubmit(async () => {
-    await api("/account/sample-data", { method: "POST" });
-    await queryClient.invalidateQueries();
-    toast("Sample data added");
-  });
-  return (
-    <Section title="Your data" note="Other teachers can't open your workspace, and admins only see totals. A student sees the records that hold their email address. Photos aren't part of the download">
-      {canShare && (
-        <Button variant="secondary" busy={download.busy} onPress={() => download.submit()}>
-          Download everything
-        </Button>
-      )}
-      {empty ? (
-        <Button variant="secondary" busy={sample.busy} onPress={() => sample.submit()}>
-          Add sample data
-        </Button>
-      ) : (
-        <Button variant="danger" onPress={() => setClearing(true)}>
-          Clear workspace
-        </Button>
-      )}
-      {download.message || sample.message ? <Notice>{download.message || sample.message}</Notice> : null}
-      {clearing && (
-        <Confirm
-          title="Clear your workspace?"
-          action="Clear workspace"
-          body="Every department, course, student, teacher, attendance mark and result in your workspace will be deleted for good. Your account stays. Download a copy first if you might need it."
-          onClose={() => setClearing(false)}
-          onConfirm={async () => {
-            const { data } = await api<{ data: { count: number } }>("/account/clear", { method: "POST", body: { confirm: "DELETE" } });
-            await queryClient.invalidateQueries();
-            toast(`${number(data.count)} records deleted`);
-          }}
-        />
-      )}
-    </Section>
-  );
-};
-
-const deletion = {
-  student: { goes: "Your account and class requests, for good", body: "Your account will be deleted straight away. The attendance and marks your teachers keep stay with them. This can't be undone." },
-  teacher: { goes: "Your account and everything in it, for good", body: "Your account and every record in it will be deleted straight away. This can't be undone." },
-  admin: { goes: "Your account, for good", body: "Your account will be deleted straight away. This can't be undone." },
+/** What stays when an account goes. */
+const after: Record<Portal, string> = {
+  student: "The attendance and marks your department keeps stay with it. ",
+  teacher: "The registers and marks of your classes stay with the department. ",
+  hod: "Your department and its records stay, and an admin chooses the next head. ",
+  admin: "",
 };
 
 const Delete = () => {
-  const { goes, body } = deletion[portalOf(useUser().role)];
+  const { role } = useUser();
   const [open, setOpen] = useState(false);
   return (
-    <Section title="Delete account" note={goes}>
+    <Section title="Delete account" note="Your account, for good">
       <Button variant="danger" onPress={() => setOpen(true)}>
         Delete account
       </Button>
-      {open && <DeleteAccount body={body} onClose={() => setOpen(false)} />}
+      {open && <DeleteAccount body={`Your account will be deleted straight away. ${after[role]}This can't be undone.`} onClose={() => setOpen(false)} />}
     </Section>
   );
 };
@@ -368,7 +302,7 @@ const Version = () => {
 };
 
 export default function Account() {
-  const role = portalOf(useUser().role);
+  const { role } = useUser();
   return (
     <Page>
       <Stack.Screen options={{ headerRight: () => <HeaderButton onPress={() => void signOut()}>Sign out</HeaderButton> }} />
@@ -377,7 +311,6 @@ export default function Account() {
       <Preferences />
       <Password />
       <Devices />
-      {role === "teacher" && <Data />}
       <Delete />
       <Version />
     </Page>

@@ -55,7 +55,7 @@ It has three separate portals. Teachers keep registers and marksheets, students 
 
 **Everyone**
 
-- **Cards.** Student and teacher cards with a picture, full name, roll or staff number, phone number and address. Print them at the size of a bank card, eight to a page, download them as pictures, or share them from the app.
+- **Cards.** Student and teacher cards with a picture, full name, roll number or employee ID, phone number and address. Print them at the size of a bank card, eight to a page, download them as pictures, or share them from the app.
 - **Profile picture.** Add one from your computer, your phone's gallery or its camera.
 - **Notifications.** Approvals, class requests, attendance and new results, on the website and in the app.
 - **Your account.** Sign in with a password or an emailed code, reset your password, change your email address, sign out other devices, or delete everything.

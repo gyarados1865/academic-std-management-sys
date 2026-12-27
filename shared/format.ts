@@ -44,6 +44,7 @@ export const ago = (value: string) => {
 };
 
 export const number = (value: number) => value.toLocaleString("en-GB");
+export const plural = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;
 export const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
 
 const grades: Record<Grade, string> = { A_PLUS: "A+", A: "A", B_PLUS: "B+", B: "B", C_PLUS: "C+", C: "C", D: "D", F: "F" };

@@ -1,5 +1,5 @@
-import { ownCard } from "@shared/card";
-import type { AdminOverview, Analytics, JoinRequest, Options, Page, Row, StudentHome } from "@shared/types";
+import { type OwnRecord, ownCard } from "@shared/card";
+import type { AdminOverview, Analytics, JoinRequest, Options, OwnDepartment, OwnRequest, Page, Portal, Row, StudentHome, TeacherHome } from "@shared/types";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -10,7 +10,7 @@ import { portalOf } from "./portal";
 export const UserContext = createContext<SessionUser | null>(null);
 export const useUser = () => {
   const user = useContext(UserContext)!;
-  return { ...user, minimumAttendance: user.minimumAttendance ?? 75 };
+  return { ...user, role: portalOf(user.role) as Portal };
 };
 
 export const signOut = async () => {
@@ -57,16 +57,35 @@ export const useOptions = () =>
 export const useStudentHome = (enabled = true) =>
   useQuery({ queryKey: ["student-home"], queryFn: () => api<{ data: StudentHome }>("/student").then(({ data }) => data), enabled });
 
+/** Where a teacher works, and the request that is still waiting. */
+export const useTeacherHome = (enabled = true) =>
+  useQuery({ queryKey: ["teacher-home"], queryFn: () => api<{ data: TeacherHome }>("/teacher").then(({ data }) => data), enabled });
+
+/** What a department keeps about the person who is signed in. */
+export const useOwnRecords = (): OwnRecord[] | undefined => {
+  const { role } = useUser();
+  const student = useStudentHome(role === "student").data;
+  const teacher = useTeacherHome(role === "teacher").data;
+  return (student ?? teacher)?.records;
+};
+
+/** A student's request to be enrolled, waiting or declined. */
+export const useOwnRequest = () =>
+  useQuery({ queryKey: ["own-request"], queryFn: () => api<{ data: OwnRequest | null }>("/student/request").then(({ data }) => data) });
+
+/** The head's own department, or nothing if it still has to be set up. */
+export const useDepartment = (enabled = true) =>
+  useQuery({ queryKey: ["department"], queryFn: () => api<{ data: OwnDepartment | null }>("/department").then(({ data }) => data), enabled });
+
 /** The card of whoever is signed in, with the picture that goes beside their name. */
 export const useOwnCard = () => {
   const user = useUser();
-  const { data } = useStudentHome(portalOf(user.role) === "student");
-  return ownCard(user, data?.records);
+  return ownCard(user, useOwnRecords());
 };
 
-/** Students asking to join one of the teacher's classes. */
+/** Students and teachers asking to be let into the department. */
 export const useRequests = () =>
-  useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/requests").then(({ data }) => data) });
+  useQuery({ queryKey: ["requests"], queryFn: () => api<{ data: JoinRequest[] }>("/department/requests").then(({ data }) => data) });
 
 export const useAdminOverview = () =>
   useQuery({ queryKey: ["admin", "overview"], queryFn: () => api<{ data: AdminOverview }>("/admin/overview").then(({ data }) => data) });

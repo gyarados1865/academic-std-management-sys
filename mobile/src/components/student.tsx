@@ -1,10 +1,10 @@
-import { allowanceLine, isBelow, rateOf, recentOf } from "@shared/student";
+import { allowanceLine, classLine, isBelow, rateOf, recentOf, requestPlace } from "@shared/student";
 import type { StudentClass, StudentHome } from "@shared/types";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { useStudentHome, useUser } from "@/lib/hooks";
+import { useOwnRequest, useStudentHome } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 import { Mark } from "./marks";
 import { Meter } from "./motion";
@@ -23,11 +23,18 @@ export const StudentPage = ({ children }: { children: (home: StudentHome) => Rea
 
 export const NoRecords = () => {
   const router = useRouter();
-  const { email } = useUser();
+  const { data: request } = useOwnRequest();
+  const waiting = request?.status === "PENDING";
   return (
     <Card>
-      <Empty drawing="register" title="No teacher has you in their records yet" action={<Button onPress={() => router.navigate("/student/classes")}>Find a class</Button>}>
-        {`Your attendance and marks appear here once a teacher saves ${email} on your record. You can also ask to join a class yourself.`}
+      <Empty
+        drawing={waiting ? "calendar" : "school"}
+        title={waiting ? "Your request is on its way" : "Choose your semester to begin"}
+        action={<Button onPress={() => router.navigate("/student/enroll")}>{waiting ? "See your request" : "Choose semester"}</Button>}
+      >
+        {waiting
+          ? `The head of ${request.department.name} decides about ${requestPlace(request)}. Your subjects and teachers appear here as soon as they accept.`
+          : "Ask to be enrolled in it, and all its subjects and teachers come along. Your attendance and marks then appear here."}
       </Empty>
     </Card>
   );
@@ -47,7 +54,7 @@ export const ClassRow = ({ row, home, index }: { row: StudentClass; home: Studen
             {row.name}
           </Text>
           <Text size="sm" tone="muted" numberOfLines={1}>
-            {row.code}, {row.teacher}
+            {classLine(row)}
           </Text>
         </View>
         <Text medium tnum tone={below ? "danger" : "text"}>

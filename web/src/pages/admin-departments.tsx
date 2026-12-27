@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { day, number } from "@shared/format";
+import { day, plural } from "@shared/format";
 import type { AdminDepartment, AdminDepartments as Data } from "@shared/types";
 import { PersonLine } from "../components/avatar";
 import { Presence } from "../components/motion";
@@ -12,7 +12,6 @@ import { api, queryClient } from "../lib/api";
 import { useSubmit } from "../lib/hooks";
 
 const refresh = () => queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "admin" || queryKey[1] === "admin/users" });
-const plural = (count: number, one: string) => `${number(count)} ${count === 1 ? one : `${one}s`}`;
 
 const HeadDialog = ({ department, free, onClose }: { department: AdminDepartment; free: Data["free"]; onClose: () => void }) => {
   const toast = useToast();

@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { ownCard } from "@shared/card";
-import { daysAgo, longDay, number, percent, today } from "@shared/format";
+import { daysAgo, longDay, number, percent, plural, today } from "@shared/format";
 import { isNewDepartment, setupSteps } from "@shared/setup";
 import { attendanceParts, trendPoints } from "@shared/trend";
 import type { Analytics, Options, OwnDepartment } from "@shared/types";
@@ -102,7 +102,6 @@ const Weeks = ({ data }: { data: Analytics }) => {
   );
 };
 
-const plural = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;
 
 const isMarked = ({ students, marked }: Analytics["classes"][number]) => marked >= students;
 

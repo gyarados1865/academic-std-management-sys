@@ -1,5 +1,5 @@
 import { AuthFailure, must } from "@shared/auth";
-import { PORTALS, portals } from "@shared/portals";
+import { PUBLIC_PORTALS, portals } from "@shared/portals";
 import type { Portal } from "@shared/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -55,14 +55,16 @@ export default function SignIn() {
   }
 
   const withPassword = mode === "password";
+  const isAdmin = portal === "admin";
   return (
     <AuthScreen
       portal={portal}
-      title="Sign in"
-      note={withPassword ? portals[portal].does : "We'll email you a code, so you don't need your password."}
-      footer={portal === "admin" ? { text: "Admin accounts are given out by another admin" } : { text: "New here?", link: "Create an account", to: `/sign-up?portal=${portal}` }}
+      title={isAdmin ? "Admin sign-in" : "Sign in"}
+      note={!withPassword ? "We'll email you a code, so you don't need your password." : isAdmin ? "Admin accounts are given out by another admin" : portals[portal].does}
+      onAdmin={() => setPortal("admin")}
+      footer={isAdmin ? { text: "Not an admin?", link: "Student, teacher and HOD sign-in", onPress: () => setPortal(PUBLIC_PORTALS[0]!) } : { text: "New here?", link: "Create an account", to: `/sign-up?portal=${portal}` }}
     >
-      <PortalPicker options={PORTALS} value={portal} onChange={setPortal} />
+      {!isAdmin && <PortalPicker options={PUBLIC_PORTALS} value={portal} onChange={setPortal} />}
       <EmailInput value={email} onChange={setEmail} autoComplete="username" onSubmit={withPassword ? undefined : () => void submit()} />
       {withPassword && (
         <View style={{ gap: 12 }}>

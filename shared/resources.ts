@@ -25,6 +25,8 @@ export type TableColumn = {
   value: (row: Row) => string | number | null | undefined;
   /** Second, quieter line in the same cell. */
   note?: (row: Row) => string | null | undefined;
+  /** What the second line is, for places that list every fact by name. */
+  noteLabel?: string;
   tone?: (row: Row) => "green" | "red" | "amber" | "grey";
   tnum?: boolean;
   numeric?: boolean;
@@ -62,7 +64,7 @@ const attendanceStatuses: Choice[] = [["PRESENT", "Present"], ["LATE", "Late"], 
 const gradeChoices: Choice[] = (["A_PLUS", "A", "B_PLUS", "B", "C_PLUS", "C", "D", "F"] as const).map((grade) => [grade, gradeLabel(grade)]);
 
 const activeColumn: TableColumn = { label: "Status", value: (row) => (row.isActive ? "Active" : "Inactive"), tone: (row) => (row.isActive ? "green" : "grey"), wide: true };
-const studentColumn: TableColumn = { label: "Student", sort: "student", value: (row) => row.student.name, note: (row) => row.student.registrationNumber };
+const studentColumn: TableColumn = { label: "Student", sort: "student", value: (row) => row.student.name, note: (row) => row.student.registrationNumber, noteLabel: "Roll number" };
 const subjectColumn: TableColumn = { label: "Subject", sort: "subject", value: (row) => row.subject.name, note: (row) => row.subject.code, wide: true };
 const recordFilters = { name: "subjectId", label: "Subject", from: "subjects" } as const;
 
@@ -164,7 +166,7 @@ export const resources = {
     sort: "number",
     order: "asc",
     columns: [
-      { label: "Semester", sort: "name", value: (row) => row.name, note: (row) => row.course.name },
+      { label: "Semester", sort: "name", value: (row) => row.name, note: (row) => row.course.name, noteLabel: "Course" },
       { label: "Number", sort: "number", value: (row) => row.number, numeric: true, wide: true },
       { label: "Subjects", value: (row) => row._count.subjects, numeric: true, wide: true },
       { label: "Students", value: (row) => row._count.students, numeric: true, wide: true },
@@ -194,7 +196,7 @@ export const resources = {
     sort: "code",
     order: "asc",
     columns: [
-      { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.teacher?.name ?? "No teacher yet" },
+      { label: "Name", sort: "name", value: (row) => row.name, note: (row) => row.teacher?.name ?? "No teacher yet", noteLabel: "Teacher" },
       { label: "Code", sort: "code", value: (row) => row.code, tnum: true },
       { label: "Semester", value: (row) => row.semester.name, note: (row) => row.semester.course.code, wide: true },
       { label: "Credit hours", sort: "creditHours", value: (row) => row.creditHours, numeric: true, wide: true },

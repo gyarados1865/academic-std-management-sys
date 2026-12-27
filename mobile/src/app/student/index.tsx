@@ -1,4 +1,4 @@
-import { gradeLabel, longDay, shortDay, today, weekday } from "@shared/format";
+import { gradeLabel, longDay, plural, shortDay, today, weekday } from "@shared/format";
 import { allowanceLine, classToWatch, countParts, isCurrent, scoreOf, summaryOf } from "@shared/student";
 import { weeklyPoints } from "@shared/trend";
 import type { StudentHome } from "@shared/types";
@@ -6,7 +6,7 @@ import BookOpen from "lucide-react-native/icons/book-open";
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
 import IdCard from "lucide-react-native/icons/id-card";
 import NotebookPen from "lucide-react-native/icons/notebook-pen";
-import Search from "lucide-react-native/icons/search";
+import School from "lucide-react-native/icons/school";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import UserCheck from "lucide-react-native/icons/user-check";
 import { View } from "react-native";
@@ -40,7 +40,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
       portal="student"
       lead={<Avatar person={person} size={48} />}
       title={record?.name ?? name}
-      note={record ? `${record.registrationNumber}, ${record.department}` : longDay(today())}
+      note={record ? `${record.registrationNumber}, ${record.semester ? `${record.semester.name}, ` : ""}${record.department}` : longDay(today())}
     />
   );
   if (!record)
@@ -66,7 +66,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
         links={[
           { to: "/student/attendance", label: "Attendance", icon: UserCheck },
           { to: "/student/results", label: "Results", icon: NotebookPen },
-          { to: "/student/classes", label: "Classes", icon: Search },
+          { to: "/student/enroll", label: "Enroll", icon: School },
           { to: "/card", label: "Card", icon: IdCard },
         ]}
       />
@@ -76,8 +76,8 @@ const Overview = ({ home }: { home: StudentHome }) => {
           <Tile to="/student/results" tone="violet" icon={NotebookPen} title={average === null ? "Results" : `${average}% average`}>
             {results ? `${results} ${results === 1 ? "subject" : "subjects"} marked` : "Nothing marked yet"}
           </Tile>
-          <Tile to="/student/classes" tone="peach" icon={BookOpen} title={`${current} ${current === 1 ? "class" : "classes"} now`}>
-            Find another one
+          <Tile to="/student/enroll" tone="peach" icon={BookOpen} title={record.semester?.name ?? "No semester"}>
+            {`${plural(current, "subject")} now`}
           </Tile>
         </Tiles>
         {watch && (
@@ -90,7 +90,7 @@ const Overview = ({ home }: { home: StudentHome }) => {
       </Card>
       {banner}
       <Card>
-        <CardHead title="Your classes" to="/student/classes" link="Find a class" />
+        <CardHead title="Your classes" note={record.semester?.course.name} />
         {now.length ? now.map((row, index) => <ClassRow key={row.id} row={row} home={home} index={index} />) : <Quiet>You aren't enrolled in a class at the moment</Quiet>}
       </Card>
       {total > 0 && (

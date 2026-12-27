@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { type CardInfo, cardWords, ownCard, studentCard, teacherCard } from "@shared/card";
+import { type CardInfo, missingFrom, ownCard, studentCard, teacherCard } from "@shared/card";
 import { choicesFor, resources } from "@shared/resources";
 import { CardDialog, DownloadButton, IdCard, PrintButton } from "../components/id-card";
 import { Presence } from "../components/motion";
@@ -11,7 +11,7 @@ import { useList, useOptions, useOwnRecords, useUrlState, useUser } from "../lib
 
 /** Someone's own card, large, with what can be done with it. */
 const Own = ({ card }: { card: CardInfo }) => {
-  const missing = [!card.photo && "your picture", !card.number && `your ${cardWords[card.of].field.toLowerCase()}`, !card.phone && "your phone number", !card.address && "your address"].filter(Boolean) as string[];
+  const missing = missingFrom(card);
   return (
     <Card className="mx-auto max-w-190">
       <IdCard card={card} className="ring-1 ring-line" />

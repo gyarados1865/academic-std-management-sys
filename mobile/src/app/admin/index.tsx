@@ -4,9 +4,8 @@ import type { AdminActivity } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import ActivityIcon from "lucide-react-native/icons/activity";
-import CircleUser from "lucide-react-native/icons/circle-user";
+import Building2 from "lucide-react-native/icons/building-2";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
-import ShieldX from "lucide-react-native/icons/shield-x";
 import UserCheck from "lucide-react-native/icons/user-check";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import { View } from "react-native";
@@ -34,9 +33,10 @@ export default function AdminOverview() {
   if (!query.data) return <Page>{query.error ? <Failed error={query.error} retry={refresh} /> : <Loading rows={8} />}</Page>;
 
   const { people, totals, waiting, newest } = query.data;
-  const all = people.student + people.teacher + people.admin;
+  const all = Object.values(people).reduce((sum, count) => sum + count, 0);
   const kept: [string, number][] = [
-    ["Classes", totals.classes],
+    ["Departments", totals.departments],
+    ["Subjects", totals.classes],
     ["Attendance marks", totals.attendances],
     ["Results", totals.results],
   ];
@@ -53,14 +53,14 @@ export default function AdminOverview() {
         links={[
           { to: "/admin/users?status=waiting", label: "Approve", icon: UserCheck, count: totals.waiting },
           { to: "/admin/users?status=", label: "Users", icon: ShieldCheck },
+          { to: "/admin/departments", label: "Departments", icon: Building2, count: totals.headless },
           { to: "/admin/activity", label: "Activity", icon: ActivityIcon },
-          { to: "/account", label: "Account", icon: CircleUser },
         ]}
       />
       <Banner
         portal="admin"
         title={totals.waiting ? `${totals.waiting} ${totals.waiting === 1 ? "account is" : "accounts are"} waiting for you` : "Nobody is waiting"}
-        note={totals.waiting ? "New students and teachers get in once you approve them" : "New accounts appear here for your approval"}
+        note={totals.waiting ? "They get in once you approve them" : "New accounts appear here for your approval"}
       >
         {totals.waiting > 0 && <Button onPress={() => router.navigate("/admin/users?status=waiting")}>Look at all</Button>}
       </Banner>
@@ -101,8 +101,8 @@ export default function AdminOverview() {
           <Tile to="/admin/users?status=" tone="violet" icon={UserPlus} title={`${number(totals.newUsers)} new`}>
             {`${totals.newUsers === 1 ? "Account" : "Accounts"} created`}
           </Tile>
-          <Tile to="/admin/users?status=suspended" tone="peach" icon={ShieldX} title={`${number(totals.suspended)} suspended`}>
-            Can't sign in
+          <Tile to="/admin/departments" tone="peach" icon={Building2} title={totals.headless ? `${number(totals.headless)} without a head` : "All led"}>
+            {totals.headless ? `${totals.headless === 1 ? "Department needs" : "Departments need"} someone` : "Every department has a head"}
           </Tile>
         </Tiles>
         <View style={{ marginTop: 10 }}>
@@ -125,6 +125,7 @@ export default function AdminOverview() {
           parts={[
             { label: "Students", value: people.student, tone: "accent" },
             { label: "Teachers", value: people.teacher, tone: "accent" },
+            { label: "HODs", value: people.hod, tone: "accent" },
             { label: "Admins", value: people.admin, tone: "accent" },
           ]}
         />

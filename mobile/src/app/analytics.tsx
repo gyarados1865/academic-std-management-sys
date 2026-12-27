@@ -14,13 +14,13 @@ import { useAnalytics, useOptions } from "@/lib/hooks";
 export default function Analytics() {
   const [period, setPeriod] = useState("90");
   const [dates, setDates] = useState({ from: daysAgo(89), to: today() });
-  const [departmentId, setDepartment] = useState("");
+  const [semesterId, setSemester] = useState("");
   const [subjectId, setSubject] = useState("");
   const custom = period === "custom";
   const { from, to } = custom ? dates : { from: daysAgo(Number(period) - 1), to: today() };
 
   const { data: options } = useOptions();
-  const query = useAnalytics({ from, to, today: today(), departmentId, subjectId });
+  const query = useAnalytics({ from, to, today: today(), semesterId, subjectId });
   const data = query.data;
 
   return (
@@ -33,8 +33,23 @@ export default function Analytics() {
             <DateField bare label="To" value={to} min={from} onChange={(value) => value && setDates({ ...dates, to: value })} />
           </>
         )}
-        <Filter label="Department" all="All departments" value={departmentId} choices={choicesFor({ from: "departments" }, options)} onChange={setDepartment} />
-        <Filter label="Subject" all="All subjects" value={subjectId} choices={choicesFor({ from: "subjects" }, options)} onChange={setSubject} />
+        <Filter
+          label="Semester"
+          all="All semesters"
+          value={semesterId}
+          choices={choicesFor({ from: "semesters" }, options)}
+          onChange={(id) => {
+            setSemester(id);
+            setSubject("");
+          }}
+        />
+        <Filter
+          label="Subject"
+          all="All subjects"
+          value={subjectId}
+          choices={(options?.subjects ?? []).filter((subject) => !semesterId || subject.semesterId === semesterId).map(({ id, code, name }) => [id, `${code} ${name}`])}
+          onChange={setSubject}
+        />
       </ScrollView>
 
       {query.error && !data ? (

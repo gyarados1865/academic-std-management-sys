@@ -52,7 +52,7 @@ export const Avatar = ({ person, size = 36, src }: { person: Person; size?: numb
 type PhotoButtonProps = { person: Person; size?: number; src?: string | null; /** Who can see it. */ note?: string; /** Whether there is one to take away. */ removable?: boolean; onChange: (dataUrl: string | null) => unknown };
 
 /** The photo itself is the button: take one, choose one, or remove it. */
-export const PhotoButton = ({ person, size = 76, src, note = "Only you and the student can see it", removable, onChange }: PhotoButtonProps) => {
+export const PhotoButton = ({ person, size = 76, src, note = "You, their teachers and the student can see it", removable, onChange }: PhotoButtonProps) => {
   const colors = useColors();
   const [open, setOpen] = useState(false);
   const has = Boolean(src === undefined ? person.photoId : src);

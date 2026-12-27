@@ -6,31 +6,31 @@ import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
 
 import { Filter, SearchBox } from "@/components/fields";
-import { CardSheet, IdCard, OwnCard } from "@/components/id-card";
+import { CardSheet, IdCard } from "@/components/id-card";
 import { RecordForm } from "@/components/record-form";
 import { Text } from "@/components/text";
 import { Button, Empty, Failed, Loading, Segmented } from "@/components/ui";
-import { useDebounced, useList, useOptions, useOwnCard } from "@/lib/hooks";
+import { useDebounced, useList, useOptions } from "@/lib/hooks";
 import { useColors } from "@/lib/theme";
 
-type Of = "students" | "teachers" | "yours";
 const make = { students: studentCard, teachers: teacherCard };
+type Of = keyof typeof make;
 const inset = { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 28, width: "100%", maxWidth: 560, alignSelf: "center" } as const;
 
-const Whose = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => <Segmented<Of> label="Whose cards" value={of} onChange={onChange} options={[["students", "Students"], ["teachers", "Teachers"], ["yours", "Yours"]]} />;
+const Whose = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => <Segmented<Of> label="Whose cards" value={of} onChange={onChange} options={[["students", "Students"], ["teachers", "Teachers"]]} />;
 
-const People = ({ of, onChange }: { of: "students" | "teachers"; onChange: (of: Of) => void }) => {
+const People = ({ of, onChange }: { of: Of; onChange: (of: Of) => void }) => {
   const router = useRouter();
   const colors = useColors();
   const { data: options } = useOptions();
   const [search, setSearch] = useState("");
-  const [departmentId, setDepartment] = useState("");
+  const [semesterId, setSemester] = useState("");
   const [showing, setShowing] = useState<Row | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);
   const config = resources[of];
   const term = useDebounced(search.trim());
-  const filtered = Boolean(term || departmentId);
-  const list = useList(config.path, { search: term, departmentId, sortBy: "name", sortOrder: "asc" });
+  const filtered = Boolean(term || semesterId);
+  const list = useList(config.path, { search: term, ...(semesterId && { semesterId }), sortBy: "name", sortOrder: "asc" });
   const { rows, total } = list;
   const cardOf = (row: Row): CardInfo => make[of](row);
 
@@ -53,8 +53,8 @@ const People = ({ of, onChange }: { of: "students" | "teachers"; onChange: (of: 
               <>
                 <SearchBox value={search} onChange={setSearch} placeholder={config.search} />
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <Filter label="Department" value={departmentId} choices={choicesFor({ from: "departments" }, options)} onChange={setDepartment} />
-                  <Text size="sm" tone="text2">
+                  {of === "students" && <Filter label="Semester" value={semesterId} choices={choicesFor({ from: "semesters" }, options)} onChange={setSemester} />}
+                  <Text size="sm" tone="text2" style={{ marginLeft: 4 }}>
                     {total} {total === 1 ? "card" : "cards"}
                   </Text>
                 </View>
@@ -69,11 +69,11 @@ const People = ({ of, onChange }: { of: "students" | "teachers"; onChange: (of: 
             <Failed error={list.error} retry={list.refetch} />
           ) : filtered ? (
             <Empty drawing="search" title="Nothing matches">
-              Try a different search or another department.
+              Try a different search or another semester.
             </Empty>
           ) : (
-            <Empty drawing="register" title={`No ${of} yet`} action={<Button onPress={() => (of === "students" ? router.navigate("/students") : router.push("/records/teachers"))}>{`Go to ${of}`}</Button>}>
-              Everyone you add gets a card with their photo, {of === "students" ? "roll number" : "staff number"}, phone number and address.
+            <Empty drawing="register" title={`No ${of} yet`} action={<Button onPress={() => router.navigate(of === "students" ? "/hod/requests" : "/hod/teachers")}>{of === "students" ? "Go to requests" : "Go to teachers"}</Button>}>
+              Everyone in the department gets a card with their photo, {of === "students" ? "roll number" : "employee ID"}, phone number and address.
             </Empty>
           )
         }
@@ -102,21 +102,13 @@ const People = ({ of, onChange }: { of: "students" | "teachers"; onChange: (of: 
   );
 };
 
-/** The cards of everyone in a teacher's workspace, and their own. */
+/** The cards of everyone in the department. */
 export default function Cards() {
   const colors = useColors();
   const [of, setOf] = useState<Of>("students");
-  const own = useOwnCard();
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      {of === "yours" ? (
-        <View style={[inset, { gap: 12 }]}>
-          <Whose of={of} onChange={setOf} />
-          <OwnCard card={own} />
-        </View>
-      ) : (
-        <People key={of} of={of} onChange={setOf} />
-      )}
+      <People key={of} of={of} onChange={setOf} />
     </View>
   );
 }

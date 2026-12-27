@@ -37,7 +37,7 @@ export const RecordForm = ({ config, row, onClose }: { config: ResourceConfig; r
     onClose();
   });
   const pictured = config.path === "students" || config.path === "teachers" ? config.path : null;
-  const seen = pictured === "teachers" ? "Only you can see it" : "Only you and the student can see it";
+  const seen = pictured === "teachers" ? "You and the teacher can see it" : "You, their teachers and the student can see it";
   const shown = config.fields.some(({ name }) => errors[name]);
   const incomplete = config.fields.some(({ name, optional, type }) => !optional && type !== "checkbox" && !String(values[name]).trim());
 
@@ -95,24 +95,25 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
   const colors = useColors();
   const toast = useToast();
   const [subjectId, setSubjectId] = useState(subject);
-  const [departmentId, setDepartmentId] = useState("");
+  const [semesterId, setSemesterId] = useState("");
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
-  const students = useList("students", { search: useDebounced(search.trim()), departmentId, isActive: "true", limit: 100, sortBy: "name", sortOrder: "asc" });
+  const students = useList("students", { search: useDebounced(search.trim()), semesterId, isActive: "true", limit: 100, sortBy: "name", sortOrder: "asc" });
   const { rows } = students;
   const allChosen = rows.length > 0 && rows.every(({ id }) => chosen.includes(id));
 
   const { submit, busy, message } = useSubmit(async () => {
-    const { data } = await api<{ data: { count: number } }>("/enrollments/bulk", { method: "POST", body: { subjectId, studentIds: chosen } });
+    const { data } = await api<{ data: { count: number } }>("/department/enroll", { method: "POST", body: { subjectId, studentIds: chosen } });
     await queryClient.invalidateQueries();
     const already = chosen.length - data.count;
-    toast(`${data.count} enrolled${already ? `, ${already} already in this subject` : ""}`);
+    toast(`${data.count} enrolled${already ? `, ${already} already in this subject` : ""}`, { saved: true });
     onClose();
   });
 
   return (
     <Sheet
       title="Enroll students"
+      note="For a subject outside their semester, like one they take again"
       onClose={onClose}
       fixed
       footer={
@@ -131,10 +132,10 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
           <Select label="Subject" value={subjectId} choices={choicesFor({ from: "subjects" }, options)} onChange={setSubjectId} />
         </View>
         <View style={{ flex: 1 }}>
-          <Select label="Department" value={departmentId} choices={[["", "All"], ...choicesFor({ from: "departments" }, options)]} onChange={setDepartmentId} />
+          <Select label="Students of" value={semesterId} choices={[["", "All semesters"], ...choicesFor({ from: "semesters" }, options)]} onChange={setSemesterId} />
         </View>
       </View>
-      <SearchBox value={search} onChange={setSearch} placeholder="Name or registration number" />
+      <SearchBox value={search} onChange={setSearch} placeholder="Name or roll number" />
       <FlatList
         data={rows}
         extraData={chosen}
@@ -154,7 +155,7 @@ export const EnrollForm = ({ subject = "", onClose }: { subject?: string; onClos
             <ActivityIndicator color={colors.muted} style={{ paddingVertical: 64 }} />
           ) : (
             <Text size="sm" tone="muted" style={{ textAlign: "center", paddingVertical: 64 }}>
-              {search || departmentId ? "No students match" : "Add students first"}
+              {search || semesterId ? "No students match" : "No students yet"}
             </Text>
           )
         }
