@@ -3,7 +3,7 @@
     "name": "SMS",
     "slug": "academic",
     "owner": "sibtain65",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "academic",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
